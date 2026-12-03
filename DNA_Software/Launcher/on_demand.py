@@ -1782,7 +1782,11 @@ def _install(tool, license_reviewed=False):
         apt("openjdk-21-jre-headless")
         wrapper(
             "gatk",
-            "exec /usr/bin/java -jar " + Q(linux_path(jar)) + ' "$@"',
+            "exec env DNA_GATK_JAVA=/usr/bin/java DNA_GATK_JAR="
+            + Q(linux_path(jar))
+            + " sh "
+            + Q(linux_path(ROOT / "DNA_Software/Start/gatk-validation.sh"))
+            + ' "$@"',
         )
         lines.append("/opt/dna/bin/gatk --version")
         return {

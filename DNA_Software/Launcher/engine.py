@@ -1573,7 +1573,7 @@ class Job:
             names = [reference + ".fai", "referenz.dict"]
             if reference.endswith(".gz"):
                 names.append(reference + ".gzi")
-            gatk = "java -Djava.io.tmpdir=/tmp -jar /opt/gatk/gatk-package-4.7.0.0-local.jar"
+            gatk = "gatk"
             local_vcf = vcf.removeprefix("/")
             index = (
                 f" && {gatk} IndexFeatureFile -I {local_vcf}"

@@ -419,8 +419,11 @@ def update_installed_images():
         "alignment-qc": system_tools.KIRI_ALIGNMENT_IMAGE,
     }
     for tool, image in images.items():
-        old = "dna-workbench/" + tool + ":security-20261203"
-        if old not in installed or image in installed:
+        previous = {
+            "dna-workbench/" + tool + ":" + version
+            for version in ("security-20261203", "security-1.0.11")
+        }
+        if not (previous & installed) or image in installed:
             continue
         record(tool, active=False, state="repairing", image=image, error="")
         try:

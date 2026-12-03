@@ -24,4 +24,5 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 COPY --from=samtools /opt/samtools /opt/samtools
 ENV PATH="/opt/samtools/bin:${PATH}"
 COPY --from=repair /build/repaired.jar /opt/gatk/gatk-package-4.7.0.0-local.jar
-RUN test -r "$JAVA_HOME/lib/security/cacerts" && java -version && samtools --version && java -jar /opt/gatk/gatk-package-4.7.0.0-local.jar --version
+COPY gatk-validation.sh /usr/local/bin/gatk
+RUN chmod 0555 /usr/local/bin/gatk && test -r "$JAVA_HOME/lib/security/cacerts" && java -version && samtools --version && gatk --version

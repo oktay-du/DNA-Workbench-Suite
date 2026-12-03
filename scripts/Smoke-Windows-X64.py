@@ -125,6 +125,14 @@ def main():
     policy = ROOT / "DNA_Software/Start/runtime-patches.json"
     repair_store = args.store / "repairs"
     gatk = runtime_patch.build(policy, "gatk", gatk_zip, repair_store)
+    with zipfile.ZipFile(gatk) as package:
+        if any(
+            "jetty/" in name.lower() and name.endswith(".class")
+            for name in package.namelist()
+        ):
+            raise RuntimeError(
+                "The GATK validation profile still includes Jetty classes"
+            )
     run = subprocess.run(
         [
             str(java),

@@ -368,6 +368,18 @@ def fat_jar(original, output, recipe, libraries, provenance):
     backport = recipe.get("backport")
     if backport:
         additions.update(compile_backport(backport, libraries))
+    excluded = tuple(
+        safe_name(prefix.rstrip("/")) + "/"
+        for prefix in recipe.get("excluded_prefixes", [])
+    )
+    additions = {
+        name: raw
+        for name, raw in additions.items()
+        if not name.startswith(excluded) and not class_path(name).startswith(excluded)
+    }
+    if excluded:
+        provenance["restricted_profile"] = recipe["profile"]
+        provenance["excluded_prefixes"] = list(excluded)
     with zipfile.ZipFile(original) as source:
         if any(
             re.fullmatch(r"META-INF/[^/]+\.(?:SF|RSA|DSA|EC)", n, re.I)
@@ -387,6 +399,8 @@ def fat_jar(original, output, recipe, libraries, provenance):
                 name = safe_name(entry.filename)
                 if (
                     name in written
+                    or name.startswith(excluded)
+                    or class_path(name).startswith(excluded)
                     or name.startswith(tuple(metadata))
                     or class_path(name).startswith(tuple(roots))
                 ):
@@ -554,6 +568,17 @@ def build(policy_path, tool, original, store):
                     executable = fat_jar(
                         stream, temporary, recipe, libraries, provenance
                     )
+            forbidden = tuple(recipe.get("forbidden_class_tokens", []))
+            if forbidden:
+                with zipfile.ZipFile(temporary) as package:
+                    if any(
+                        name.endswith(".class")
+                        and any(token in "/" + class_path(name) for token in forbidden)
+                        for name in package.namelist()
+                    ):
+                        raise ValueError(
+                            "Restricted profile still contains a disabled library"
+                        )
             if recipe.get("backport"):
                 verify_backport(recipe["backport"], libraries, temporary)
                 provenance["backport_regression"] = (

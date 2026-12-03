@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "app_version": "1.0.12",
+  "date": "2026-12-03",
+  "base_revision": "88116b0e80eb211eb0c5599ac43ec8f2c6f863a0",
+  "scope": "Managed GATK validation profile and GrampsWeb sandbox. Public software and synthetic fixtures only; no personal DNA or production family database was opened.",
+  "source_checks": {
+    "python_tests": 559,
+    "python_tests_skipped": 21,
+    "bandit_findings": 117,
+    "bandit_severities": {"LOW": 100, "MEDIUM": 17, "HIGH": 0},
+    "bearer_findings": 223,
+    "unreviewed_source_findings": 0,
+    "review_policy": "Exact-source boundary review in security/ReviewedFindings.json; raw findings retained. CI rescans the committed source. This does not suppress third-party runtime findings."
+  },
+  "jetty": {
+    "decision": "Exclude unused HTTP/Jetty code from the managed validation profile; this is not an upstream Jetty patch.",
+    "source_advisories": [
+      "https://github.com/advisories/GHSA-355h-qmc2-wpwf",
+      "https://github.com/advisories/GHSA-2fvj-hgj9-j2gr"
+    ],
+    "original_archive": "Unchanged; exact manufacturer SHA-256 required before local repair",
+    "profile": "local-validation-without-jetty",
+    "excluded_prefixes": [
+      "org/eclipse/jetty/",
+      "org/sparkproject/jetty/",
+      "META-INF/maven/org.eclipse.jetty/",
+      "org/sparkproject/META-INF/maven/org.eclipse.jetty/",
+      "org/apache/hadoop/shaded/org/eclipse/jetty/",
+      "org/apache/hadoop/shaded/META-INF/maven/org.eclipse.jetty/"
+    ],
+    "tripwire": "Any remaining /jetty/ class namespace blocks the local build",
+    "allowed_commands": [
+      "CreateSequenceDictionary",
+      "IndexFeatureFile",
+      "ValidateVariants",
+      "--version"
+    ],
+    "unsupported": "Other managed GATK commands, including Spark/HTTP services, exit with code 64. Original vendor archives remain available.",
+    "native_jar_sha256": "aa5ea768c599c52fe079ce62a2a44407a6b558d658703542857f6925d291cf3c",
+    "native_scan": {
+      "scanner": "Trivy 0.77.0 rootfs",
+      "report_sha256": "046b73d75206bbbc19ff518e3a732ac3a7111c78a67386fcabf4723d0c331f6a",
+      "raw_counts": {"HIGH": 1, "CRITICAL": 0, "MEDIUM": 16, "LOW": 5},
+      "remaining_high": "com.google.guava:guava 14.0.1 / CVE-2026-102554; existing exact-source bounded-allocation backport retained and regression checked"
+    },
+    "image_scan": {
+      "image": "sha256:244302abd7743902c56cf15f8670feac82b33de50a6e43cbf47b6e23002f2a82",
+      "scanner": "Trivy 0.77.0 image",
+      "report_sha256": "f02291a377a983ad133ed13e3ae37812da4ef6a0952382ac2a56b0e8f6a6e39f",
+      "raw_counts": {"HIGH": 1, "CRITICAL": 0, "MEDIUM": 71, "LOW": 20},
+      "remaining_high": "The same backported Guava 14 version record; no Jetty finding remains in this artifact"
+    },
+    "functional_proof": {
+      "native_windows_variants": 100,
+      "container_variants": 100,
+      "sequence_dictionary": "passed",
+      "bgzf_index": "passed",
+      "jetty_classes": 0,
+      "unsupported_command_exit": 64,
+      "container_network": "none"
+    }
+  },
+  "gramps_web": {
+    "manufacturer_image": "sha256:bf672745c0428ec37f398f51a89e07a0dabe4f2abc1038fd0952e358ae0228a3",
+    "manufacturer_version": "26.11.3",
+    "api_version": "3.26.0",
+    "raw_image_inventory": {
+      "recorded_scan_date": "2026-12-03",
+      "counts": {"HIGH": 672, "CRITICAL": 15, "MEDIUM": 1764, "LOW": 856, "UNKNOWN": 134},
+      "reference": "security/runtime-audit-1.0.11.json, grampsweb-candidate: the same immutable manufacturer digest",
+      "critical_components": ["FFmpeg", "libsoup", "libxml2"],
+      "critical_cves": ["CVE-2026-135736", "CVE-2026-102560", "CVE-2026-2369", "CVE-2026-6653"],
+      "qualification": "Isolation does not patch these native libraries or remove their inventory findings"
+    },
+    "previous_image_counts": {"HIGH": 742, "CRITICAL": 15},
+    "controls": [
+      "Non-root web, worker and broker; read-only system filesystems",
+      "All Linux capabilities dropped and no-new-privileges",
+      "CPU, RAM, PID and file-descriptor bounds; actual running-container checks",
+      "Dedicated internal bridge, disabled external DNS forwarding, HTTP bound only to 127.0.0.1",
+      "Trusted Host/CORS allowlists, bounded request/media sizes, disabled server telemetry/Sentry",
+      "Only the seven existing Gramps data directories and shared temporary storage mounted",
+      "No Docker socket or whole-workspace mount",
+      "Missing mandatory runtime controls stop the managed stack without removing volumes",
+      "Inaccessible existing data blocks setup; no root fallback or automatic ownership change"
+    ],
+    "functional_proof": {
+      "synthetic_login_http": 200,
+      "synthetic_person_create_http": 201,
+      "synthetic_persons_read": 1,
+      "record_preserved_after_restart": true,
+      "background_task": "passed",
+      "system_filesystem_write_blocked": true,
+      "internal_redis": "passed",
+      "direct_internet_tcp_blocked": true,
+      "external_dns_blocked": true,
+      "untrusted_host_http": 400,
+      "untrusted_origin_cors_allow_header": null,
+      "full_guarded_startup": "passed with only test namespace and loopback-port constants isolated"
+    },
+    "runtime_limits": {
+      "web_and_worker": {"cpus_each": 2, "ram_each": 1073741824, "pids_each": 256, "file_descriptors_each": 1024},
+      "broker": {"cpus": 0.5, "ram": 268435456, "pids": 128, "file_descriptors": 1024},
+      "swap_limit_supported_on_test_host": false,
+      "cgroup_memory_max": "1073741824",
+      "cgroup_memory_swap_max": "max",
+      "qualification": "No-swap is requested but not enforced by this WSL Docker host. Startup reports the limitation; global WSL/swap settings are unchanged."
+    },
+    "data_handling": "The seven existing host data locations are retained; only the database destination inside the container moves under the non-root home. Preflight creates missing service directories but does not read records, chown, migrate or delete existing data. The normal upstream user-DB migration still runs on explicit service start.",
+    "activation": "After updating the suite, settings apply on the next managed GrampsWeb start. The app does not silently launch a family service at startup."
+  },
+  "source_hashes": {
+    "DNA_Software/Start/runtime_patch.py": "a8c8754300d6da0b4bf17d321d2b355315087ece68aadaf03e183071a0760f0b",
+    "DNA_Software/Start/runtime-patches.json": "3672d70e291122dcc8dffaab2c104c80b48e6295e81e1c3d5c62ba8e7a0fc4c1",
+    "DNA_Software/Start/gatk-validation.sh": "8f68bed9962b776b29b41f136b60498ce178c981c6abe13f92e58358de2f4399",
+    "DNA_Software/Start/gramps_web_guard.py": "600f5a389750c3059e0162631b3ff2634ef6901ba2a91f547ae4631b201e7837",
+    "DNA_Software/Start/containers-compose.yaml": "742b58d5a3f09dfff1d6a37885136e18e83ae80ce751d0452a93f2b8a159f725"
+  },
+  "limits": [
+    "GrampsWeb still has 672 high and 15 critical inventory records. Native FFmpeg/libsoup/libxml2 parsers are not patched by network or process isolation.",
+    "A successful exploit could still read/modify family files legitimately mounted by the service. Host-kernel/container-runtime defects and reachable host/bridge services remain outside this guarantee.",
+    "This WSL host cannot enforce container swap limits; actual RAM/CPU/PID limits are enforced but host swap settings are unchanged.",
+    "SMTP and server-side remote integrations are unavailable in this sandbox. The user browser has separate network access.",
+    "Separate pipeline-supplied GATK/Spark images, native Gramps installations and other optional services do not inherit this restricted profile's proof.",
+    "No locally repacked vendor JAR/container is a published asset. Original vendor inputs remain unchanged.",
+    "Synthetic checks are not clinical validation; Windows x64 remains primary and other architecture packages remain previews."
+  ]
+}

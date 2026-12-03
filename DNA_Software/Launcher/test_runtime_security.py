@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import copy
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -24,6 +25,7 @@ def load(name, file):
 
 builder = load("test_local_runtime_builder", "runtime_patch.py")
 compat = load("test_deepvariant_compat", "deepvariant_compat.py")
+gramps_guard = load("test_gramps_guard", "gramps_web_guard.py")
 
 
 def archive(entries, prefix=b""):
@@ -36,6 +38,68 @@ def archive(entries, prefix=b""):
 
 
 class RuntimeRepairTests(unittest.TestCase):
+    def test_validation_profile_refuses_an_unreviewed_embedded_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path, original, store = self.fixture(Path(temp))
+            with zipfile.ZipFile(original, "a") as source:
+                source.writestr("another/shaded/jetty/Server.class", b"disabled copy")
+            config = json.loads(path.read_bytes())
+            config["tools"]["pharmcat"].update(
+                input_sha256=builder.sha256(original),
+                forbidden_class_tokens=["/jetty/"],
+            )
+            path.write_text(json.dumps(config))
+            with self.assertRaisesRegex(ValueError, "still contains"):
+                builder.build(path, "pharmcat", original, store)
+
+    def test_validation_profile_removes_code_and_metadata_but_preserves_original(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path, original, store = self.fixture(Path(temp))
+            with zipfile.ZipFile(original, "a") as source:
+                source.writestr(
+                    "org/sparkproject/jetty/server/Server.class", b"disabled"
+                )
+                source.writestr(
+                    "META-INF/versions/9/org/eclipse/jetty/http/HttpParser.class",
+                    b"disabled",
+                )
+                source.writestr(
+                    "META-INF/maven/org.eclipse.jetty/jetty-http/pom.properties",
+                    b"disabled",
+                )
+                source.writestr("META-INF/NOTICE.jetty", b"retain notice")
+            config = json.loads(path.read_bytes())
+            config["tools"]["pharmcat"].update(
+                input_sha256=builder.sha256(original),
+                profile="synthetic-validation-only",
+                excluded_prefixes=[
+                    "org/sparkproject/jetty/",
+                    "org/eclipse/jetty/",
+                    "META-INF/maven/org.eclipse.jetty/",
+                ],
+            )
+            path.write_text(json.dumps(config))
+            before = original.read_bytes()
+            output = builder.build(path, "pharmcat", original, store)
+            self.assertEqual(original.read_bytes(), before)
+            with zipfile.ZipFile(output) as package:
+                self.assertFalse(
+                    any(
+                        "/jetty/" in n or "maven/org.eclipse.jetty/" in n
+                        for n in package.namelist()
+                    )
+                )
+                self.assertEqual(package.read("app/Main.class"), b"application")
+                self.assertEqual(
+                    package.read("META-INF/NOTICE.jetty"), b"retain notice"
+                )
+                self.assertEqual(
+                    json.loads(package.read("META-INF/dna-workbench-security.json"))[
+                        "restricted_profile"
+                    ],
+                    "synthetic-validation-only",
+                )
+
     def fixture(self, root, *, signed=False):
         coordinate = "commons-beanutils:commons-beanutils:1.11.0"
         library = archive(
@@ -226,6 +290,208 @@ class RuntimeRepairTests(unittest.TestCase):
             ):
                 runtime_security.startup()
                 repair.assert_not_called()
+
+
+class GrampsContainmentTests(unittest.TestCase):
+    def test_running_daemon_limits_are_checked_and_unsupported_swap_is_reported(self):
+        rows = []
+        for name in ("grampsweb", "grampsweb-worker", "redis"):
+            rows.append(
+                {
+                    "Config": {
+                        "User": "1000:1000",
+                        "Labels": {"com.docker.compose.service": name},
+                    },
+                    "HostConfig": {
+                        "ReadonlyRootfs": True,
+                        "CapDrop": ["ALL"],
+                        "SecurityOpt": ["no-new-privileges:true"],
+                        "Memory": 1024**3,
+                        "MemorySwap": 1024**3,
+                        "NanoCpus": 2_000_000_000,
+                        "PidsLimit": 256,
+                        "Ulimits": [{"Name": "nofile", "Soft": 1024, "Hard": 1024}],
+                        "PortBindings": {
+                            "5000/tcp": [{"HostIp": "127.0.0.1", "HostPort": "5055"}]
+                        }
+                        if name == "grampsweb"
+                        else {},
+                    },
+                    "NetworkSettings": {
+                        "Networks": {"private": {"NetworkID": "a" * 64}}
+                    },
+                }
+            )
+        self.assertEqual(gramps_guard.validate_runtime(rows), (True, "a" * 64))
+        rows[0]["HostConfig"]["MemorySwap"] = -1
+        self.assertEqual(gramps_guard.validate_runtime(rows), (False, "a" * 64))
+        for key, value in [
+            ("ReadonlyRootfs", False),
+            ("Memory", 0),
+            ("PidsLimit", 0),
+            ("NanoCpus", 0),
+            ("CapDrop", []),
+        ]:
+            changed = copy.deepcopy(rows)
+            changed[0]["HostConfig"][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                gramps_guard.validate_runtime(changed)
+        changed = copy.deepcopy(rows)
+        changed[0]["HostConfig"]["PortBindings"]["5000/tcp"][0]["HostIp"] = "0.0.0.0"
+        with self.assertRaises(ValueError):
+            gramps_guard.validate_runtime(changed)
+
+    def config(self, root):
+        service = {
+            "image": gramps_guard.IMAGE,
+            "user": "1000:1000",
+            "read_only": True,
+            "cap_drop": ["ALL"],
+            "security_opt": ["no-new-privileges:true"],
+            "cpus": 2,
+            "mem_limit": 1024**3,
+            "memswap_limit": 1024**3,
+            "pids_limit": 256,
+            "dns": ["127.0.0.1"],
+            "networks": {"gramps-private": None},
+            "ulimits": {"nofile": {"soft": 1024, "hard": 1024}},
+            "tmpfs": [
+                "/home/gramps/.gramps:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000"
+            ],
+            "environment": {
+                "GRAMPSHOME": "/home/gramps",
+                "GRAMPS_DATABASE_PATH": "/home/gramps/.gramps/grampsdb",
+                "GRAMPSWEB_DISABLE_TELEMETRY": "true",
+                "GRAMPSWEB_SENTRY_DSN": "",
+                "GRAMPSWEB_MAX_CONTENT_LENGTH": "104857600",
+                "GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES": "16777216",
+                "GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS": "16000000",
+                "GRAMPSWEB_TRUSTED_HOSTS": '["127.0.0.1", "localhost"]',
+                "GRAMPSWEB_CORS_ORIGINS": '["http://127.0.0.1:5055", "http://localhost:5055"]',
+            },
+            "volumes": [
+                {
+                    "type": "bind",
+                    "source": str(path),
+                    "target": gramps_guard.FOLDERS[name],
+                }
+                for name, path in gramps_guard.data_paths(root).items()
+            ]
+            + [{"type": "volume", "source": "gramps_tmp", "target": "/tmp"}],
+        }
+        worker = copy.deepcopy(service)
+        broker = copy.deepcopy(service)
+        broker.update(
+            image=gramps_guard.VALKEY,
+            user="valkey",
+            volumes=[],
+            tmpfs=["/tmp:rw,noexec,nosuid,nodev,size=16m"],
+        )
+        service["ports"] = [
+            {
+                "host_ip": "127.0.0.1",
+                "target": 5000,
+                "published": "5055",
+                "protocol": "tcp",
+            }
+        ]
+        return {
+            "services": {
+                "grampsweb": service,
+                "grampsweb-worker": worker,
+                "redis": broker,
+            },
+            "networks": {"gramps-private": {"internal": True}},
+            "volumes": {"gramps_tmp": {}},
+        }
+
+    def test_refuses_weakened_network_privileges_limits_and_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config = self.config(Path(temp))
+            gramps_guard.validate_config(config, temp)
+            for key, value in [
+                ("read_only", False),
+                ("privileged", True),
+                ("cap_add", ["SYS_ADMIN"]),
+                ("security_opt", ["no-new-privileges:true", "seccomp=unconfined"]),
+                ("network_mode", "host"),
+                ("pid", "host"),
+                ("devices", ["/dev/sda"]),
+                ("tmpfs", ["/etc:rw"]),
+                ("mem_limit", 0),
+                ("memswap_limit", -1),
+                ("pids_limit", 0),
+                ("cpus", 0),
+                ("dns", ["8.8.8.8"]),
+                ("user", "0:0"),
+                ("user", "1000:0"),
+                (
+                    "ports",
+                    [
+                        {
+                            "host_ip": "0.0.0.0",
+                            "target": 5000,
+                            "published": "5055",
+                            "protocol": "tcp",
+                        }
+                    ],
+                ),
+                (
+                    "volumes",
+                    [
+                        {
+                            "type": "bind",
+                            "source": "/var/run/docker.sock",
+                            "target": "/var/run/docker.sock",
+                        }
+                    ],
+                ),
+            ]:
+                changed = copy.deepcopy(config)
+                changed["services"]["grampsweb"][key] = value
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    gramps_guard.validate_config(changed, temp)
+
+    def test_refuses_cross_origin_hosts_and_remote_volume_overrides(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config = self.config(Path(temp))
+            for key, value in [
+                ("GRAMPSWEB_TRUSTED_HOSTS", '["*"]'),
+                ("GRAMPSWEB_CORS_ORIGINS", '["*"]'),
+                ("GRAMPSWEB_MAX_CONTENT_LENGTH", "0"),
+            ]:
+                changed = copy.deepcopy(config)
+                changed["services"]["grampsweb"]["environment"][key] = value
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    gramps_guard.validate_config(changed, temp)
+            for field in ("internal", "external"):
+                changed = copy.deepcopy(config)
+                changed["networks"]["gramps-private"][field] = field == "external"
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    gramps_guard.validate_config(changed, temp)
+            changed = copy.deepcopy(config)
+            changed["volumes"]["gramps_tmp"]["driver_opts"] = {
+                "type": "nfs",
+                "device": ":/external",
+            }
+            with self.assertRaises(ValueError):
+                gramps_guard.validate_config(changed, temp)
+
+    def test_preflight_preserves_existing_data_and_refuses_permission_fallback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths = gramps_guard.data_paths(temp)
+            paths["database"].mkdir(parents=True)
+            original = paths["database"] / "synthetic.keep"
+            original.write_bytes(b"synthetic existing database placeholder")
+            gramps_guard.prepare_data(temp)
+            self.assertEqual(
+                original.read_bytes(), b"synthetic existing database placeholder"
+            )
+            with (
+                patch.object(gramps_guard.os, "access", return_value=False),
+                self.assertRaisesRegex(ValueError, "ownership is preserved"),
+            ):
+                gramps_guard.prepare_data(temp)
 
 
 if __name__ == "__main__":

@@ -55,6 +55,13 @@ jobs:
           python-version: '3.12'
       - name: Build the Linux release zip
         run: |
+          sh DNA_Software/Start/gatk-validation.sh --help
+          if DNA_GATK_JAVA=/does/not/exist sh DNA_Software/Start/gatk-validation.sh Spark; then
+            echo 'Unsupported GATK command unexpectedly accepted' >&2
+            exit 1
+          else
+            test "$?" -eq 64
+          fi
           python3 -m unittest discover -s DNA_Software/Launcher -p "test_linux_release.py"
           sh DNA_Software/Launcher/build_linux.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -290,6 +297,8 @@ jobs:
           ruff format --check DNA_Software/Launcher scripts fuzz
           ruff check DNA_Software/Start/runtime_patch.py DNA_Software/Start/build_pillow310.py DNA_Software/Start/deepvariant_compat.py
           ruff format --check DNA_Software/Start/runtime_patch.py DNA_Software/Start/build_pillow310.py DNA_Software/Start/deepvariant_compat.py
+          ruff check DNA_Software/Start/gramps_web_guard.py
+          ruff format --check DNA_Software/Start/gramps_web_guard.py
           node tools/quality/run.mjs
       - name: Synthetic job-view benchmark
         run: python scripts/Benchmark-Workflows.py --output quality-reports/benchmarks.json

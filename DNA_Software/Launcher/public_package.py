@@ -289,6 +289,8 @@ LAUNCHER += [
     ]
 ]
 START = [
+    "gatk-validation.sh",
+    "gramps_web_guard.py",
     "runtime_patch.py",
     "runtime-patches.json",
     "build_pillow310.py",
@@ -581,6 +583,7 @@ def package():
         "security/runtime-audit-1.0.10.json",
         "security/runtime-audit-1.0.11.json",
         "security/upstream-audit-1.0.11.json",
+        "security/containment-audit-1.0.12.json",
     ]:
         source = ROOT / name
         if source.is_file():

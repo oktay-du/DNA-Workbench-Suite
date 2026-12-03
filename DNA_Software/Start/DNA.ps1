@@ -64,7 +64,7 @@ switch($Action){
         $taskDrive=([IO.Path]::GetPathRoot($taskSsd)).Substring(0,1).ToLowerInvariant()
         & wsl.exe -d $taskDistro -u root -- bash ($taskMount+'/DNA_Software/Start/docker-dna.sh')
         if($LASTEXITCODE -ne 0){throw 'Die SSD-Containerlaufzeit konnte nicht gestartet werden.'}
-        & wsl.exe -d $taskDistro -u dna -- /usr/bin/docker -H unix:///run/docker-dna.sock compose -f ($taskMount+'/DNA_Software/Start/containers-compose.yaml') up -d --force-recreate
+        & wsl.exe -d $taskDistro -u dna -- python3 ($taskMount+'/DNA_Software/Start/gramps_web_guard.py') --root $taskMount
         if($LASTEXITCODE -ne 0){throw 'Gramps Web konnte nicht gestartet werden.'}
         Start-Process 'http://localhost:5055'
     }

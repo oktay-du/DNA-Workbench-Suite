@@ -160,6 +160,7 @@ def main():
             "DNA_Software/Start/runtime_patch.py",
             "DNA_Software/Start/build_pillow310.py",
             "DNA_Software/Start/deepvariant_compat.py",
+            "DNA_Software/Start/gramps_web_guard.py",
             "scripts",
             "fuzz",
             "-x",
