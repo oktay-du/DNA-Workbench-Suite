@@ -37,7 +37,7 @@ services:
       GRAMPSWEB_CELERY_CONFIG__broker_url: "redis://redis:6379/0"
       GRAMPSWEB_CELERY_CONFIG__result_backend: "redis://redis:6379/0"
       GRAMPSWEB_RATELIMIT_STORAGE_URI: "redis://redis:6379/1"
-      GUNICORN_NUM_WORKERS: "2"
+      GUNICORN_NUM_WORKERS: "${GRAMPS_WEB_WORKERS:-2}"
     volumes:
       - ${DNA_GRAMPS_ROOT:-/opt/dna/ssd}/DNA_Software/Benutzerdaten/GrampsWeb/users:/app/users
       - ${DNA_GRAMPS_ROOT:-/opt/dna/ssd}/DNA_Software/Benutzerdaten/GrampsWeb/index:/app/indexdir
@@ -52,7 +52,7 @@ services:
   grampsweb-worker:
     <<: *grampsweb
     ports: []
-    command: celery -A gramps_webapi.celery worker --loglevel=INFO --concurrency=2
+    command: celery -A gramps_webapi.celery worker --loglevel=INFO --concurrency=${GRAMPS_TASK_WORKERS:-2}
     depends_on:
       - redis
   redis:

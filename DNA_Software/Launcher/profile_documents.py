@@ -2,7 +2,7 @@ import security_paths
 
 """Local, page-cited document retrieval. Extracted reports are unreviewed evidence."""
 from pathlib import Path
-import hashlib, re, shutil, uuid, datetime, collections
+import hashlib, re, shutil, uuid, datetime, collections, heapq
 import family, source_store, profile_identity
 import portable_json as json
 
@@ -22,6 +22,8 @@ def schema(db):
     CREATE TABLE IF NOT EXISTS document_chunks(id TEXT PRIMARY KEY,document TEXT NOT NULL,page INTEGER,part INTEGER,text TEXT,topics TEXT);
     CREATE INDEX IF NOT EXISTS chunks_document ON document_chunks(document);
     CREATE TABLE IF NOT EXISTS profile_facts(id TEXT PRIMARY KEY,person TEXT,question TEXT,value TEXT,source_type TEXT,created TEXT);
+    CREATE INDEX IF NOT EXISTS documents_person_updated ON profile_documents(person,updated DESC);
+    CREATE INDEX IF NOT EXISTS facts_person_created ON profile_facts(person,created DESC);
     """)
 
 
@@ -324,44 +326,45 @@ def search(person, query, limit=8):
     for key, terms in TOPICS.items():
         if any(any(term in w for w in words) for term in terms):
             words.update(terms)
-    found = []
-    with family.connect() as db:
-        schema(db)
+
+    def matches(db):
         for row in db.execute(
             "SELECT c.* FROM document_chunks c JOIN profile_documents d ON c.document=d.id WHERE d.person=?",
             (person,),
         ):
             if row["document"] not in docs:
                 continue
-            score = sum(min(4, row["text"].casefold().count(w)) for w in words)
+            folded = row["text"].casefold()
+            score = sum(min(4, folded.count(w)) for w in words)
             if score:
                 d = docs[row["document"]]
-                found.append(
-                    {
-                        "document": d["id"],
-                        "name": d["name"],
-                        "provider": d["provider"],
-                        "report_date": d["report_date"],
-                        "kind": d["kind"],
-                        "review": (
-                            "unreviewed_machine_translation"
-                            if d["kind"].startswith("machine_translation")
-                            else "unreviewed_ocr"
-                            if d["kind"] == "ocr_extraction"
-                            else "unreviewed_analysis_output"
-                            if d["kind"] in ("analysis_output", "calculated_research")
-                            else "unreviewed_extraction"
-                        ),
-                        "page": row["page"],
-                        "quote": row["text"],
-                        "sha256": d["sha256"],
-                        "processing_notes": d.get("notes", ""),
-                        "score": score,
-                    }
-                )
-    return sorted(found, key=lambda r: r["score"], reverse=True)[
-        : max(1, min(int(limit), 20))
-    ]
+                yield {
+                    "document": d["id"],
+                    "name": d["name"],
+                    "provider": d["provider"],
+                    "report_date": d["report_date"],
+                    "kind": d["kind"],
+                    "review": (
+                        "unreviewed_machine_translation"
+                        if d["kind"].startswith("machine_translation")
+                        else "unreviewed_ocr"
+                        if d["kind"] == "ocr_extraction"
+                        else "unreviewed_analysis_output"
+                        if d["kind"] in ("analysis_output", "calculated_research")
+                        else "unreviewed_extraction"
+                    ),
+                    "page": row["page"],
+                    "quote": row["text"],
+                    "sha256": d["sha256"],
+                    "processing_notes": d.get("notes", ""),
+                    "score": score,
+                }
+
+    with family.connect() as db:
+        schema(db)
+        return heapq.nlargest(
+            max(1, min(int(limit), 20)), matches(db), key=lambda r: r["score"]
+        )
 
 
 def analysis_passages(person, query, limit=4):

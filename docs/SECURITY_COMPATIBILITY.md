@@ -1,5 +1,21 @@
 # Security repairs with preserved functionality (unreleased)
 
+## Open security status checked on 2026-12-04
+
+GitHub API pagination was followed through the last page: zero open Dependabot alerts and 144 open code-scanning alerts (66 Bandit and 78 Bearer). Bandit supplies 59 low and 7 medium severity labels; the 78 Bearer alerts have no GitHub security-severity field. This is not a claim that the source has no exploitable defects. Open scanner alerts and confirmed unpatched runtime vulnerabilities are different inventories; no alerts were dismissed or comments posted during this check.
+
+| Runtime | Remaining unpatched finding | Status / evidence |
+| --- | --- | --- |
+| Restored GATK Jetty 9.4 | CVE-2026-2332: HTTP chunk-extension parser/request smuggling | [Manufacturer advisory](https://github.com/jetty/jetty.project/security/advisories/GHSA-355h-qmc2-wpwf). Full Jetty remains available; no local parser backport is certified. |
+| Restored GATK Jetty 9.4 | CVE-2026-10050: lossy Digest-authentication encoding | [Manufacturer advisory](https://github.com/jetty/jetty.project/security/advisories/GHSA-2fvj-hgj9-j2gr). Do not replace the 9.x ABI with 12.x jars blindly. |
+| Gramps FFmpeg | CVE-2026-135736: deband runtime-command heap corruption | [Debian tracker](https://security-tracker.debian.org/tracker/CVE-2026-135736) still marks the relevant trixie package vulnerable. The trigger's reachability is separate from package presence. |
+| Gramps libsoup | CVE-2026-102560 and CVE-2026-2369: WebSocket compression overflow / content buffer overread | [Compression tracker](https://security-tracker.debian.org/tracker/CVE-2026-102560), [overread tracker](https://security-tracker.debian.org/tracker/CVE-2026-2369). Newer upstream/unstable packages exist, but the pinned trixie image is not thereby repaired. |
+| Gramps libxml2 | CVE-2026-6653: XML parser use-after-free | [Debian tracker](https://security-tracker.debian.org/tracker/CVE-2026-6653) still lists the pinned trixie version as vulnerable. No ABI-sensitive replacement is presented as tested. |
+
+The latest recorded immutable Gramps image scan is dated 2026-12-03: 672 high and 15 critical package records, including four distinct critical CVEs above. Those counts are historical inventory records, not 687 demonstrated attacks or a fresh scan of this working tree. Other high findings remain in the full audit. GATK's relocated Guava allocation issue and DeepVariant's Protobuf recursion issue have recorded source-bound backports; the old version strings still generate scanner records and should not be confused with the unpatched Jetty/media cases. Metadata-poor JARs, optional GPU images and untested routes still have coverage limits.
+
+The seven medium GitHub source alerts refer to fixed container `/tmp` paths and the two checksum-pinned Python-package downloads. They require source-bound review; their labels alone do not establish an exploitable host temporary-file or arbitrary-URL flaw. Fresh full CI scanning is still required before release. See [performance work](PERFORMANCE.md) for the separate synthetic database measurements.
+
 ## Scope and evidence
 
 This source review compares the security changes after `cd3d20a98c229c14f143cf86b7b54aec5cdd1114` (1.0.10), including the working-tree corrections after `7560e89`. All 47 tool IDs, 74 main download IDs and 21 container recipes remain present. The task catalog is byte-identical to that baseline. The foundation Python lock retains every previously declared package name; it adds five dependency pins. The current source inventory contains 401 distinct component records. These checks establish inventory coverage, not successful execution of every scientific workflow or architecture.
@@ -66,4 +82,4 @@ Current checks include synthetic repair/route/isolation regressions and real Doc
 
 See [release validation](RELEASE_VALIDATION.md) for historical native calculations and their exact limits. Passing the source tests does not establish that every external tool, OS, CPU or GPU combination works, nor that an unpatched tool cannot cause harm.
 
-The current Windows source regression run completes 566 tests with 21 explicitly skipped. All 23 runtime/security repair regressions pass. Ruff passes. A targeted Bandit run on the four changed production Python files reports 32 low and 2 medium findings and no high findings; these are retained for review, not suppressed or treated as zero vulnerabilities. The complete release security pipeline and new live container calculations have not been rerun for this unreleased source.
+The earlier compatibility correction at commit `20507d2` completed 566 tests with 21 explicitly skipped. All 23 runtime/security repair regressions pass. Ruff passes. A targeted Bandit run on the four changed production Python files reports 32 low and 2 medium findings and no high findings; these are retained for review, not suppressed or treated as zero vulnerabilities. The complete release security pipeline and new live container calculations have not been rerun for this unreleased source.

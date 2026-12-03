@@ -46,6 +46,64 @@ def path(value, root):
 
 _updated = set()
 
+# These are evidence values/IDs in the source-store and comparison calls tables,
+# not workspace paths. Valid sample/contig names may contain slashes and words
+# from the old UI; never reinterpret or translate them as directories.
+CALL_EVIDENCE_COLUMNS = {
+    "file_id",
+    "sample",
+    "build",
+    "chrom",
+    "pos",
+    "ref",
+    "alt",
+    "gt",
+    "dp",
+    "gq",
+    "filter",
+    "info_dp",
+    "source",
+    "rsid",
+    "high",
+    "valid",
+}
+
+
+def path_candidates(columns, root):
+    """Filter in SQLite before transferring possible paths to Python.
+
+    The existing path() function remains the authority for actual changes.
+    Normal genotype/text cells cannot be workspace paths. Scan each table once
+    rather than loading every TEXT column separately into the Python process.
+    """
+    normalized_root = str(root).replace("\\", "/")
+    if not normalized_root.startswith("/") and normalized_root[1:2] != ":":
+        return " OR ".join(
+            "typeof(" + security_sql.identifier(column) + ")='text'"
+            for column in columns
+        ), []
+    prefixes = ("Profiles", "DNA_Software", "Projects", *layout()["directories"])
+    clauses, parameters = [], []
+    for column in columns:
+        field = security_sql.identifier(column)
+        normalized = "replace(" + field + ",char(92),'/')"
+        first = "substr(" + normalized + ",1,instr(" + normalized + "||'/','/')-1)"
+        clauses.append(
+            "(typeof("
+            + field
+            + ")='text' AND (substr("
+            + normalized
+            + ",1,1)='/' OR substr("
+            + normalized
+            + ",2,1)=':' OR "
+            + first
+            + " IN ("
+            + ",".join("?" for _ in prefixes)
+            + ")))"
+        )
+        parameters.extend(prefixes)
+    return " OR ".join(clauses), parameters
+
 
 def database(connection, root):
     """Upgrade only stored app paths, backing up the database before its first edit."""
@@ -68,23 +126,36 @@ def database(connection, root):
             )
             if "TEXT" in row[2].upper()
         ]
+        safe_columns = []
         for column in columns:
+            if (
+                table.casefold() == "calls"
+                and column.casefold() in CALL_EVIDENCE_COLUMNS
+            ):
+                continue
             try:
                 security_sql.identifier(column)
             except ValueError:
                 continue
-            for rowid, value in connection.execute(
+            safe_columns.append(column)
+        # Keep bind counts below older SQLite limits, even for wide tables.
+        for offset in range(0, len(safe_columns), 64):
+            columns = safe_columns[offset : offset + 64]
+            where, parameters = path_candidates(columns, root)
+            for row in connection.execute(
                 "SELECT rowid,"
-                + security_sql.identifier(column)
+                + ",".join(security_sql.identifier(column) for column in columns)
                 + " FROM "
                 + security_sql.identifier(table)
-                + " WHERE typeof("
-                + security_sql.identifier(column)
-                + ")='text'"
+                + " WHERE "
+                + where,
+                parameters,
             ):
-                updated = path(value, root)
-                if updated != value:
-                    changes.append((table, column, rowid, updated))
+                rowid = row[0]
+                for column, value in zip(columns, row[1:]):
+                    updated = path(value, root)
+                    if updated != value:
+                        changes.append((table, column, rowid, updated))
     if changes:
         backup = Path(file).with_name(Path(file).name + ".before-english-migration.bak")
         if not backup.exists():

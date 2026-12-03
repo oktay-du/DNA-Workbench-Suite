@@ -754,8 +754,13 @@
     },
     {
       "path": "docs/SECURITY_COMPATIBILITY.md",
-      "sha256": "711324fffa73f51edf39a9aa50e574eec269c728441cc9e2c7c235193a45bc0f",
-      "bytes": 9718
+      "sha256": "540b90da24570130b4e2a70e7880626eb2b119adb3518881dc03dfc234090492",
+      "bytes": 12793
+    },
+    {
+      "path": "docs/PERFORMANCE.md",
+      "sha256": "fe0bba0c21af636094e92e7a2dac3a6ef86cc55925abecd43c10ed57255338e0",
+      "bytes": 7100
     }
   ]
 }

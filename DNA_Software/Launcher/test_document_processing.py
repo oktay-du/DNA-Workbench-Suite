@@ -5,6 +5,47 @@ import family, source_store, suite_api, profile_documents, document_processing, 
 
 
 class DocumentProcessingTests(unittest.TestCase):
+    def test_document_search_preserves_full_sort_ranking_with_bounded_results(self):
+        with family.connect() as db:
+            profile_documents.schema(db)
+            db.execute(
+                "DELETE FROM document_chunks WHERE document=?", (self.doc["id"],)
+            )
+            rows = [
+                (
+                    f"chunk-{i}",
+                    self.doc["id"],
+                    i + 1,
+                    0,
+                    ("lactose " * (i % 7 + 1)) + f" passage {i}",
+                    "[]",
+                )
+                for i in range(120)
+            ]
+            db.executemany("INSERT INTO document_chunks VALUES(?,?,?,?,?,?)", rows)
+            records = db.execute(
+                "SELECT c.* FROM document_chunks c JOIN profile_documents d ON c.document=d.id WHERE d.person=?",
+                ("TEST",),
+            ).fetchall()
+            plan = " ".join(
+                str(tuple(r))
+                for r in db.execute(
+                    "EXPLAIN QUERY PLAN SELECT * FROM profile_documents WHERE person=? AND status!='deleted' ORDER BY updated DESC",
+                    ("TEST",),
+                )
+            )
+            self.assertIn("documents_person_updated", plan)
+            self.assertNotIn("TEMP B-TREE", plan)
+        expected = sorted(
+            records,
+            key=lambda row: min(4, row["text"].casefold().count("lactose")),
+            reverse=True,
+        )[:8]
+        hits = profile_documents.search("TEST", "lactose", 8)
+        self.assertEqual([r["quote"] for r in hits], [r["text"] for r in expected])
+        self.assertEqual(len(profile_documents.search("TEST", "lactose", 100)), 20)
+        self.assertEqual(profile_documents.search("TEST", "no_matching_word_here"), [])
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)

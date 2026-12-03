@@ -73,11 +73,11 @@
   },
   {
     "path": "DNA_Software/Launcher/layout_migration.py",
-    "sha256": "5067040bd93377844b8e88806f5df6ecafbd7ccf7cca879f44a32be0b438ddc6"
+    "sha256": "e0a26cc9f2df4cede1367a5fffc077be160e062060b87497feca696c91ec29c5"
   },
   {
     "path": "DNA_Software/Launcher/test_localization.py",
-    "sha256": "2582f3ea1c6e750e0c0ff0264000e48e554928d15687def37683c5455ad18a14"
+    "sha256": "c9d2c866753b6d0e77213232169020be0b4a089f90514a2f5e96bbba25c78267"
   },
   {
     "path": "DNA_Software/Launcher/legacy-layout.json",
@@ -577,7 +577,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_document_processing.py",
-    "sha256": "d423d1780aabc7359d68bbc42de5fc1a233dfcace76f4fa6e155322edace8fef"
+    "sha256": "1bd93ae29a1d3022eef0745c0723aed2e22f19cbc52b57e85080388115d1ddae"
   },
   {
     "path": "DNA_Software/Launcher/document-packages.json",
@@ -689,7 +689,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "c26d0fe3c8659b0f2f5532d1c3cbc6058023079cfc923f9407fa115a3e354ef2"
+    "sha256": "550b8c3f07f611dfce15418f32bf335438b3284342360c0408aeddc8d4c7aa5f"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -801,7 +801,7 @@
   },
   {
     "path": "DNA_Software/Launcher/profile_documents.py",
-    "sha256": "145815922497a6ef1b6dcbf3597fd286bc5297c8d68705a392628fae462b1ce0"
+    "sha256": "c54b693c91565a03d7dd443e99be1271e3228b49febc644cc00259bc44a20255"
   },
   {
     "path": "DNA_Software/Launcher/profile-extras.js",
@@ -813,7 +813,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "607b30feb5124a7e06f4594ad1edd234b37617e48b85f841e3d1ccbf3c097b3f"
+    "sha256": "6230300a120555c5d721be013293b5b178d86ad87cb964871ba538cea92ce786"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -1485,7 +1485,7 @@
   },
   {
     "path": "DNA_Software/Start/containers-compose.yaml",
-    "sha256": "34f3a7ad9ade5b3862a8f4bc0ce50c39dcda26ab1c46cd67caf1b13723681dd8"
+    "sha256": "1d56a7eea8271c00cd8752c54844e2713cb7ff39b614a006900329e4736c35ef"
   },
   {
     "path": "DNA_Software/Start/kiri-bcftools.Dockerfile",
@@ -2293,6 +2293,10 @@
   },
   {
     "path": "docs/SECURITY_COMPATIBILITY.md",
-    "sha256": "711324fffa73f51edf39a9aa50e574eec269c728441cc9e2c7c235193a45bc0f"
+    "sha256": "540b90da24570130b4e2a70e7880626eb2b119adb3518881dc03dfc234090492"
+  },
+  {
+    "path": "docs/PERFORMANCE.md",
+    "sha256": "fe0bba0c21af636094e92e7a2dac3a6ef86cc55925abecd43c10ed57255338e0"
   }
 ]

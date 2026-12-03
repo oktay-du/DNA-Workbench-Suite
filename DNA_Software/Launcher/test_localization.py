@@ -3,9 +3,131 @@
 from pathlib import Path
 import json, sqlite3, tempfile, unittest
 import localization, layout_migration, portable_paths, portable_json
+from unittest.mock import patch
+from contextlib import closing
 
 
 class LocalizationTests(unittest.TestCase):
+    def test_path_like_sample_and_contig_names_are_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with closing(sqlite3.connect(root / "evidence.sqlite")) as db, db:
+                db.execute(
+                    "CREATE TABLE Calls(sample TEXT,CHROM TEXT,gt TEXT,metadata_path TEXT)"
+                )
+                values = (
+                    "DNA_Projekte/sample",
+                    "DNA_Projekte/contig",
+                    "0/1",
+                    "DNA_Projekte/Ergebnisse/notes.txt",
+                )
+                db.execute("INSERT INTO calls VALUES(?,?,?,?)", values)
+                db.commit()
+                layout_migration.database(db, root)
+                self.assertEqual(
+                    db.execute("SELECT * FROM calls").fetchone(),
+                    values[:3] + ("Projects/Results/notes.txt",),
+                )
+
+    def test_wide_schema_migration_supports_older_sqlite_parameter_limits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with closing(sqlite3.connect(root / "wide.sqlite")) as db, db:
+                db.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 999)
+                db.execute(
+                    "CREATE TABLE metadata("
+                    + ",".join(f"c{i} TEXT" for i in range(80))
+                    + ")"
+                )
+                values = ["0/1"] * 79 + ["DNA_Projekte/Ergebnisse/report.txt"]
+                db.execute(
+                    "INSERT INTO metadata VALUES("
+                    + ",".join("?" for _ in values)
+                    + ")",
+                    values,
+                )
+                db.commit()
+                layout_migration.database(db, root)
+                actual = db.execute("SELECT * FROM metadata").fetchone()
+                self.assertEqual(
+                    list(actual), values[:79] + ["Projects/Results/report.txt"]
+                )
+
+    def test_migration_filters_genotypes_and_keeps_mixed_path_forms(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            file = root / "synthetic.sqlite"
+            values = [
+                str(root / "DNA_Projekte/Ergebnisse/a.txt"),
+                str(root / "DNA_Projekte/Ergebnisse/b.txt").replace("/", "\\"),
+                "DNA_Projekte/Launcher_Importe/Ergebnisse/original.txt",
+                "Projects/Ergebnisse/c.txt",
+                "DNA_Software\\Benutzerdaten\\familie.sqlite",
+                "DNA_Projekte",
+                "unrelated/Ergebnisse/report.txt",
+                "0/1",
+                None,
+                b"DNA_Projekte/Ergebnisse",
+            ]
+            expected = [layout_migration.path(value, root) for value in values]
+            with closing(sqlite3.connect(file)) as db, db:
+                db.execute("CREATE TABLE metadata(value TEXT)")
+                db.executemany("INSERT INTO metadata VALUES(?)", ((v,) for v in values))
+                db.execute("CREATE TABLE calls(chrom TEXT,gt TEXT,ref TEXT,alt TEXT)")
+                db.executemany(
+                    "INSERT INTO calls VALUES(?,?,?,?)", [("1", "0/1", "A", "T")] * 2000
+                )
+                db.commit()
+                with patch.object(
+                    layout_migration, "path", wraps=layout_migration.path
+                ) as translate:
+                    layout_migration.database(db, root)
+                self.assertLess(translate.call_count, 20)
+                self.assertEqual(
+                    [
+                        r[0]
+                        for r in db.execute("SELECT value FROM metadata ORDER BY rowid")
+                    ],
+                    expected,
+                )
+                self.assertEqual(
+                    db.execute("SELECT count(*) FROM calls WHERE gt='0/1'").fetchone()[
+                        0
+                    ],
+                    2000,
+                )
+            with closing(
+                sqlite3.connect(str(file) + ".before-english-migration.bak")
+            ) as backup:
+                self.assertEqual(
+                    [
+                        r[0]
+                        for r in backup.execute(
+                            "SELECT value FROM metadata ORDER BY rowid"
+                        )
+                    ],
+                    values,
+                )
+
+    def test_relative_migration_root_keeps_legacy_matching_semantics(self):
+        with closing(sqlite3.connect(":memory:")) as db, db:
+            db.execute("CREATE TABLE metadata(value TEXT)")
+            values = [
+                "Workspace/DNA_Projekte/Ergebnisse/a.txt",
+                "workspace/DNA_Projekte/Ergebnisse/b.txt",
+            ]
+            db.executemany("INSERT INTO metadata VALUES(?)", ((v,) for v in values))
+            where, parameters = layout_migration.path_candidates(["value"], "Workspace")
+            self.assertEqual(
+                [
+                    r[0]
+                    for r in db.execute(
+                        "SELECT value FROM metadata WHERE " + where, parameters
+                    )
+                ],
+                values,
+            )
+
     def test_english_is_the_default_source_language(self):
         self.assertEqual(localization.text("Settings"), "Settings")
         self.assertEqual(localization.text("Settings", "de"), "Einstellungen")
@@ -13,7 +135,7 @@ class LocalizationTests(unittest.TestCase):
         self.assertFalse((app / "ui-strings.json").exists())
         catalog = json.loads((app / "catalog.json").read_text(encoding="utf-8"))
         self.assertEqual(catalog["categories"][0], "All steps")
-        self.assertTrue(all("ä" not in x["title"] for x in catalog["tasks"]))
+        self.assertTrue(all("Ã¤" not in x["title"] for x in catalog["tasks"]))
 
     def test_interface_languages_have_local_dictionaries_and_flags(self):
         languages = localization.languages()
