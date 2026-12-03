@@ -13,7 +13,6 @@ services:
     pids_limit: 256
     ulimits:
       nofile: {soft: 1024, hard: 1024}
-    dns: ["127.0.0.1"]
     networks: [gramps-private]
     tmpfs:
       - "/home/gramps/.gramps:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=${DNA_GRAMPS_UID:-1000},gid=${DNA_GRAMPS_GID:-1000}"
@@ -25,14 +24,14 @@ services:
       GRAMPS_DATABASE_PATH: /home/gramps/.gramps/grampsdb
       XDG_CACHE_HOME: /app/cache/xdg
       PYTHONDONTWRITEBYTECODE: "1"
-      GRAMPSWEB_DISABLE_TELEMETRY: "true"
-      GRAMPSWEB_SENTRY_DSN: ""
+      GRAMPSWEB_DISABLE_TELEMETRY: "${GRAMPSWEB_DISABLE_TELEMETRY:-true}"
+      GRAMPSWEB_SENTRY_DSN: "${GRAMPSWEB_SENTRY_DSN:-}"
       GRAMPSWEB_TRUSTED_HOSTS: '["127.0.0.1", "localhost"]'
       GRAMPSWEB_CORS_ORIGINS: '["http://127.0.0.1:5055", "http://localhost:5055"]'
-      GRAMPSWEB_MAX_CONTENT_LENGTH: "104857600"
-      GRAMPSWEB_MAX_MEDIA_ARCHIVE_UPLOAD_BYTES: "104857600"
-      GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES: "16777216"
-      GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS: "16000000"
+      GRAMPSWEB_MAX_CONTENT_LENGTH: "${GRAMPSWEB_MAX_CONTENT_LENGTH:-104857600}"
+      GRAMPSWEB_MAX_MEDIA_ARCHIVE_UPLOAD_BYTES: "${GRAMPSWEB_MAX_MEDIA_ARCHIVE_UPLOAD_BYTES:-104857600}"
+      GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES: "${GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES:-16777216}"
+      GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS: "${GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS:-16000000}"
       GRAMPSWEB_TREE: "Familie"
       GRAMPSWEB_BASE_URL: "http://localhost:5055"
       GRAMPSWEB_CELERY_CONFIG__broker_url: "redis://redis:6379/0"
@@ -69,12 +68,11 @@ services:
     pids_limit: 128
     ulimits:
       nofile: {soft: 1024, hard: 1024}
-    dns: ["127.0.0.1"]
     networks: [gramps-private]
     tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
 networks:
   gramps-private:
     driver: bridge
-    internal: true
+    internal: false
 volumes:
   gramps_tmp:

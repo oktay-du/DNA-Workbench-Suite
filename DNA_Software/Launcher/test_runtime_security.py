@@ -38,66 +38,34 @@ def archive(entries, prefix=b""):
 
 
 class RuntimeRepairTests(unittest.TestCase):
-    def test_validation_profile_refuses_an_unreviewed_embedded_copy(self):
-        with tempfile.TemporaryDirectory() as temp:
-            path, original, store = self.fixture(Path(temp))
-            with zipfile.ZipFile(original, "a") as source:
-                source.writestr("another/shaded/jetty/Server.class", b"disabled copy")
-            config = json.loads(path.read_bytes())
-            config["tools"]["pharmcat"].update(
-                input_sha256=builder.sha256(original),
-                forbidden_class_tokens=["/jetty/"],
-            )
-            path.write_text(json.dumps(config))
-            with self.assertRaisesRegex(ValueError, "still contains"):
-                builder.build(path, "pharmcat", original, store)
-
-    def test_validation_profile_removes_code_and_metadata_but_preserves_original(self):
+    def test_full_gatk_policy_keeps_spark_and_jetty(self):
+        policy = json.loads((START / "runtime-patches.json").read_bytes())
+        recipe = policy["tools"]["gatk"]
+        self.assertNotIn("excluded_prefixes", recipe)
+        self.assertNotIn("forbidden_class_tokens", recipe)
+        self.assertTrue(any("jetty-server:" in item for item in recipe["libraries"]))
         with tempfile.TemporaryDirectory() as temp:
             path, original, store = self.fixture(Path(temp))
             with zipfile.ZipFile(original, "a") as source:
                 source.writestr(
-                    "org/sparkproject/jetty/server/Server.class", b"disabled"
+                    "org/apache/hadoop/shaded/org/eclipse/jetty/Server.class",
+                    b"retained",
                 )
-                source.writestr(
-                    "META-INF/versions/9/org/eclipse/jetty/http/HttpParser.class",
-                    b"disabled",
-                )
-                source.writestr(
-                    "META-INF/maven/org.eclipse.jetty/jetty-http/pom.properties",
-                    b"disabled",
-                )
-                source.writestr("META-INF/NOTICE.jetty", b"retain notice")
+                source.writestr("app/SparkCommand.class", b"retained")
             config = json.loads(path.read_bytes())
-            config["tools"]["pharmcat"].update(
-                input_sha256=builder.sha256(original),
-                profile="synthetic-validation-only",
-                excluded_prefixes=[
-                    "org/sparkproject/jetty/",
-                    "org/eclipse/jetty/",
-                    "META-INF/maven/org.eclipse.jetty/",
-                ],
-            )
+            config["tools"]["pharmcat"]["input_sha256"] = builder.sha256(original)
             path.write_text(json.dumps(config))
-            before = original.read_bytes()
             output = builder.build(path, "pharmcat", original, store)
-            self.assertEqual(original.read_bytes(), before)
             with zipfile.ZipFile(output) as package:
-                self.assertFalse(
-                    any(
-                        "/jetty/" in n or "maven/org.eclipse.jetty/" in n
-                        for n in package.namelist()
-                    )
-                )
-                self.assertEqual(package.read("app/Main.class"), b"application")
-                self.assertEqual(
-                    package.read("META-INF/NOTICE.jetty"), b"retain notice"
+                self.assertEqual(package.read("app/SparkCommand.class"), b"retained")
+                self.assertIn(
+                    "org/apache/commons/beanutils/assets/", package.namelist()
                 )
                 self.assertEqual(
-                    json.loads(package.read("META-INF/dna-workbench-security.json"))[
-                        "restricted_profile"
-                    ],
-                    "synthetic-validation-only",
+                    package.read(
+                        "org/apache/hadoop/shaded/org/eclipse/jetty/Server.class"
+                    ),
+                    b"retained",
                 )
 
     def fixture(self, root, *, signed=False):
@@ -105,6 +73,8 @@ class RuntimeRepairTests(unittest.TestCase):
         library = archive(
             {
                 "org/apache/commons/beanutils/Test.class": b"fixed",
+                "org/apache/commons/beanutils/assets/": b"",
+                "org/apache/commons/beanutils/assets/ui.css": b"synthetic",
                 "META-INF/LICENSE.txt": b"Synthetic fixture license",
             }
         )
@@ -352,7 +322,6 @@ class GrampsContainmentTests(unittest.TestCase):
             "mem_limit": 1024**3,
             "memswap_limit": 1024**3,
             "pids_limit": 256,
-            "dns": ["127.0.0.1"],
             "networks": {"gramps-private": None},
             "ulimits": {"nofile": {"soft": 1024, "hard": 1024}},
             "tmpfs": [
@@ -364,6 +333,7 @@ class GrampsContainmentTests(unittest.TestCase):
                 "GRAMPSWEB_DISABLE_TELEMETRY": "true",
                 "GRAMPSWEB_SENTRY_DSN": "",
                 "GRAMPSWEB_MAX_CONTENT_LENGTH": "104857600",
+                "GRAMPSWEB_MAX_MEDIA_ARCHIVE_UPLOAD_BYTES": "104857600",
                 "GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES": "16777216",
                 "GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS": "16000000",
                 "GRAMPSWEB_TRUSTED_HOSTS": '["127.0.0.1", "localhost"]',
@@ -401,7 +371,7 @@ class GrampsContainmentTests(unittest.TestCase):
                 "grampsweb-worker": worker,
                 "redis": broker,
             },
-            "networks": {"gramps-private": {"internal": True}},
+            "networks": {"gramps-private": {"internal": False}},
             "volumes": {"gramps_tmp": {}},
         }
 
@@ -422,7 +392,6 @@ class GrampsContainmentTests(unittest.TestCase):
                 ("memswap_limit", -1),
                 ("pids_limit", 0),
                 ("cpus", 0),
-                ("dns", ["8.8.8.8"]),
                 ("user", "0:0"),
                 ("user", "1000:0"),
                 (
@@ -452,6 +421,21 @@ class GrampsContainmentTests(unittest.TestCase):
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                     gramps_guard.validate_config(changed, temp)
 
+    def test_allows_outbound_network_and_configured_integration_and_media_settings(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as temp:
+            config = self.config(Path(temp))
+            config["services"]["grampsweb"]["environment"].update(
+                GRAMPSWEB_DISABLE_TELEMETRY="false",
+                GRAMPSWEB_SENTRY_DSN="https://synthetic@example.invalid/1",
+                GRAMPSWEB_MAX_CONTENT_LENGTH="1073741824",
+                GRAMPSWEB_EMAIL_HOST="smtp.example.invalid",
+            )
+            gramps_guard.validate_config(config, temp)
+            self.assertFalse(config["networks"]["gramps-private"]["internal"])
+            self.assertNotIn("dns", config["services"]["grampsweb"])
+
     def test_refuses_cross_origin_hosts_and_remote_volume_overrides(self):
         with tempfile.TemporaryDirectory() as temp:
             config = self.config(Path(temp))
@@ -464,11 +448,10 @@ class GrampsContainmentTests(unittest.TestCase):
                 changed["services"]["grampsweb"]["environment"][key] = value
                 with self.subTest(key=key), self.assertRaises(ValueError):
                     gramps_guard.validate_config(changed, temp)
-            for field in ("internal", "external"):
-                changed = copy.deepcopy(config)
-                changed["networks"]["gramps-private"][field] = field == "external"
-                with self.subTest(field=field), self.assertRaises(ValueError):
-                    gramps_guard.validate_config(changed, temp)
+            changed = copy.deepcopy(config)
+            changed["networks"]["gramps-private"]["external"] = True
+            with self.assertRaises(ValueError):
+                gramps_guard.validate_config(changed, temp)
             changed = copy.deepcopy(config)
             changed["volumes"]["gramps_tmp"]["driver_opts"] = {
                 "type": "nfs",

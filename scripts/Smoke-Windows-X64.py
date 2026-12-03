@@ -126,13 +126,15 @@ def main():
     repair_store = args.store / "repairs"
     gatk = runtime_patch.build(policy, "gatk", gatk_zip, repair_store)
     with zipfile.ZipFile(gatk) as package:
-        if any(
-            "jetty/" in name.lower() and name.endswith(".class")
-            for name in package.namelist()
+        names = set(package.namelist())
+        for required in (
+            "org/sparkproject/jetty/server/Server.class",
+            "com/fasterxml/jackson/module/scala/DefaultScalaModule$.class",
+            "org/apache/spark/ui/static/",
+            "org/broadinstitute/hellbender/tools/spark/pipelines/PrintReadsSpark.class",
         ):
-            raise RuntimeError(
-                "The GATK validation profile still includes Jetty classes"
-            )
+            if required not in names:
+                raise RuntimeError("The complete GATK runtime is missing " + required)
     run = subprocess.run(
         [
             str(java),

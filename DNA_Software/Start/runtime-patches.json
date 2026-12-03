@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "2026-12-03.1",
+  "revision": "2026-12-03.2",
   "artifacts": {
     "com.fasterxml.jackson.core:jackson-annotations:2.18.12": {
       "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.12/jackson-annotations-2.18.12.jar",
@@ -505,6 +505,96 @@
       "sha256": "2bcbc3b9abaefbeba11409b9e30ec35ed7071a61a47c8c2a9c688e40e45b90f9",
       "bytes": 62996,
       "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-client:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-client/9.4.58.v20250814/jetty-client-9.4.58.v20250814.jar",
+      "sha256": "629371e5f65f321832930538bd485e5fd637d180412ea75f592881921e2d4b83",
+      "bytes": 331809,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-continuation:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-continuation/9.4.58.v20250814/jetty-continuation-9.4.58.v20250814.jar",
+      "sha256": "9583e70d6a8ea8773589da6bed1a069ca16a4834289afcbb8a4199358262a083",
+      "bytes": 25498,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-http:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-http/9.4.58.v20250814/jetty-http-9.4.58.v20250814.jar",
+      "sha256": "8f49b8583fc8dbbfe3a0ba80a04c97df64ebabca2981b56ee403c989aba9d4da",
+      "bytes": 253267,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-io:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-io/9.4.58.v20250814/jetty-io-9.4.58.v20250814.jar",
+      "sha256": "f55b2cc7c05244fd7b1773e99979b740002b0186e45b8a688243d89c7006fe21",
+      "bytes": 184953,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-plus:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-plus/9.4.58.v20250814/jetty-plus-9.4.58.v20250814.jar",
+      "sha256": "726fcc1d0591545f55390df270537f87a7e0445beec094c207385b7edbd0a46d",
+      "bytes": 66402,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-proxy:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-proxy/9.4.58.v20250814/jetty-proxy-9.4.58.v20250814.jar",
+      "sha256": "17f9be2a1c558f0236c33370e780b0bf60940559f4af6f6a7c30af36fba2332a",
+      "bytes": 98401,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-security:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-security/9.4.58.v20250814/jetty-security-9.4.58.v20250814.jar",
+      "sha256": "301548ebf008551a3a4312b04df0ea0468acc2780f863b83cc9cf0d668e62252",
+      "bytes": 119718,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-server:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-server/9.4.58.v20250814/jetty-server-9.4.58.v20250814.jar",
+      "sha256": "608dbd3e1c4184374f02c70704e5d1c9daaded45e6a31d07824f40dac6083ba9",
+      "bytes": 749129,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-servlet:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-servlet/9.4.58.v20250814/jetty-servlet-9.4.58.v20250814.jar",
+      "sha256": "1c6bb17326147e642c8a41e4657b32bca5057c8958db4da770d09c0904aefcff",
+      "bytes": 147612,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-servlets:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-servlets/9.4.58.v20250814/jetty-servlets-9.4.58.v20250814.jar",
+      "sha256": "263a678be14b56765bcf6722d63cf2eb93eb6a8b10a7e44b00e669f2ce9dedcb",
+      "bytes": 107516,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-util-ajax:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-util-ajax/9.4.58.v20250814/jetty-util-ajax-9.4.58.v20250814.jar",
+      "sha256": "185430a2eafcdffba18204dbf51cb18436ab4ca09b74d97c1dc13abbadd9704b",
+      "bytes": 67215,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-util:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-util/9.4.58.v20250814/jetty-util-9.4.58.v20250814.jar",
+      "sha256": "8d591679d318d20c8fb2b1e83900562b3c4571ff7a189696be700293e0204146",
+      "bytes": 595403,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-webapp:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-webapp/9.4.58.v20250814/jetty-webapp-9.4.58.v20250814.jar",
+      "sha256": "3f58ac238deb2218140ffa446661c1d1323752bc4b4ae01653d9500c3fca38aa",
+      "bytes": 141935,
+      "publisher_checksum": "sha512"
+    },
+    "org.eclipse.jetty:jetty-xml:9.4.58.v20250814": {
+      "url": "https://repo.maven.apache.org/maven2/org/eclipse/jetty/jetty-xml/9.4.58.v20250814/jetty-xml-9.4.58.v20250814.jar",
+      "sha256": "2fc7f7364ec009fe2bbae574554994cef16c4230de170bd6be51ecd6f6bb95d3",
+      "bytes": 69507,
+      "publisher_checksum": "sha512"
+    },
+    "com.fasterxml.jackson.module:jackson-module-scala_2.13:2.18.11": {
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/module/jackson-module-scala_2.13/2.18.11/jackson-module-scala_2.13-2.18.11.jar",
+      "sha256": "703d0f2aacaf6f41527b8465da1ffcf41fe1f8d95a6f5def0f116b573407fb67",
+      "bytes": 521241,
+      "publisher_checksum": "sha1"
     }
   },
   "tools": {
@@ -602,6 +692,20 @@
         "org.apache.spark:spark-unsafe_2.13:3.5.7",
         "org.apache.zookeeper:zookeeper-jute:3.9.5",
         "org.apache.zookeeper:zookeeper:3.9.5",
+        "org.eclipse.jetty:jetty-client:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-continuation:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-http:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-io:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-plus:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-proxy:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-security:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-server:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-servlet:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-servlets:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-util-ajax:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-util:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-webapp:9.4.58.v20250814",
+        "org.eclipse.jetty:jetty-xml:9.4.58.v20250814",
         "org.jline:jline-builtins:3.30.15",
         "org.jline:jline-reader:3.30.15",
         "org.jline:jline-remote-ssh:3.30.15",
@@ -615,13 +719,20 @@
         "io.netty:netty-transport-native-epoll:4.1.137.Final:linux-aarch_64",
         "io.netty:netty-transport-native-epoll:4.1.137.Final:linux-riscv64",
         "io.netty:netty-transport-native-kqueue:4.1.137.Final:osx-x86_64",
-        "io.netty:netty-transport-native-kqueue:4.1.137.Final:osx-aarch_64"
+        "io.netty:netty-transport-native-kqueue:4.1.137.Final:osx-aarch_64",
+        "com.fasterxml.jackson.module:jackson-module-scala_2.13:2.18.11"
       ],
       "relocations": [
         {
           "source": "com/fasterxml/jackson",
           "target": "shaded/parquet/com/fasterxml/jackson",
           "metadata_prefix": "shaded/parquet/"
+        },
+        {
+          "source": "org/eclipse/jetty",
+          "target": "org/sparkproject/jetty",
+          "metadata_prefix": "org/sparkproject/",
+          "metadata_group": "org.eclipse.jetty"
         }
       ],
       "resource_owners": {
@@ -644,19 +755,7 @@
         "relocate_from": "com/google/common",
         "relocate_to": "org/sparkproject/guava",
         "advisory": "https://github.com/google/guava/security/advisories/GHSA-xxph-c9ww-hj94"
-      },
-      "profile": "local-validation-without-jetty",
-      "excluded_prefixes": [
-        "org/eclipse/jetty/",
-        "org/sparkproject/jetty/",
-        "META-INF/maven/org.eclipse.jetty/",
-        "org/sparkproject/META-INF/maven/org.eclipse.jetty/",
-        "org/apache/hadoop/shaded/org/eclipse/jetty/",
-        "org/apache/hadoop/shaded/META-INF/maven/org.eclipse.jetty/"
-      ],
-      "forbidden_class_tokens": [
-        "/jetty/"
-      ]
+      }
     },
     "igv": {
       "artifact_id": "igv-2-19-8",

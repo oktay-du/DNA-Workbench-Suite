@@ -9,11 +9,11 @@
   },
   {
     "path": "DNA_Software/Launcher/runtime_security.py",
-    "sha256": "754f98492f3ce11984c7a0d885d868c9b3ca67a9ec06cc6f08a1b302feafefbc"
+    "sha256": "90041c95a10b8d395a56e3eb86a6ef3e65280c4b208e4c0e0319db3f7897b52b"
   },
   {
     "path": "DNA_Software/Launcher/test_runtime_security.py",
-    "sha256": "78e3382e4267423420f047c34a5d853f4a4ffbf3cd1dbc2dbe3d5e27baabf224"
+    "sha256": "419ccdad71e51a51d7381b67025e6895fb90239c5500b17a6d1ef3c7ca3ea8cd"
   },
   {
     "path": "DNA_Software/Launcher/test_upstream_inventory.py",
@@ -45,7 +45,7 @@
   },
   {
     "path": "DNA_Software/Launcher/system_tools.py",
-    "sha256": "70652e003b31877455fffb76836c5b865586ad433b312350ae1df12965d83e89"
+    "sha256": "82318ce0ae7748507608150374b52785ce00883adcf53a3463eae5bd01b8ad37"
   },
   {
     "path": "DNA_Software/Launcher/test_security_boundaries.py",
@@ -689,7 +689,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "f1174cd6f1b4bbdd2435bc73b394be2dc4a245b64b6d554509da6cd1691042a2"
+    "sha256": "172b0e16e061514b1ab7676c59df58fd5693904c2c70806a5265b61e798c1a01"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -813,7 +813,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "0b16bf8e7f7d5feb0ac6150341b98a8cac21df56225613a4ef259ad23e292778"
+    "sha256": "620cda3df0c47182a312ca7a9fef20ae55b2c8e65029ea34ede6657edc8c1409"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -1433,19 +1433,19 @@
   },
   {
     "path": "DNA_Software/Start/gatk-validation.sh",
-    "sha256": "8f68bed9962b776b29b41f136b60498ce178c981c6abe13f92e58358de2f4399"
+    "sha256": "be4ceb306b1008db68a0983392b4cadaaa05c4cb1e5abac64b88f8c305bd45b0"
   },
   {
     "path": "DNA_Software/Start/gramps_web_guard.py",
-    "sha256": "600f5a389750c3059e0162631b3ff2634ef6901ba2a91f547ae4631b201e7837"
+    "sha256": "9c47da20a4c0363141fb9a0eeca3d815bd7e0a4609ec43959ed4e3bbf991fbbb"
   },
   {
     "path": "DNA_Software/Start/runtime_patch.py",
-    "sha256": "a8c8754300d6da0b4bf17d321d2b355315087ece68aadaf03e183071a0760f0b"
+    "sha256": "d675040cac4720669661dad6c2022e55f18878324822c0178db3418adbdd453c"
   },
   {
     "path": "DNA_Software/Start/runtime-patches.json",
-    "sha256": "3672d70e291122dcc8dffaab2c104c80b48e6295e81e1c3d5c62ba8e7a0fc4c1"
+    "sha256": "2374cee1dec1ccf35358068abc1c835a72273a23f9ec627dafd722f51bf3bb87"
   },
   {
     "path": "DNA_Software/Start/build_pillow310.py",
@@ -1485,7 +1485,7 @@
   },
   {
     "path": "DNA_Software/Start/containers-compose.yaml",
-    "sha256": "742b58d5a3f09dfff1d6a37885136e18e83ae80ce751d0452a93f2b8a159f725"
+    "sha256": "59f1a18b4582fd8bafa4380681abeb8ca71d55b431cf7b8c542e6fcd6d4bfa2f"
   },
   {
     "path": "DNA_Software/Start/kiri-bcftools.Dockerfile",
@@ -2289,6 +2289,6 @@
   },
   {
     "path": "docs/RELEASE_VALIDATION.md",
-    "sha256": "f3cd95fc652a5835ff30d82498d82e63e9f6c62d744d314f7ca4e545fafc3f1a"
+    "sha256": "65b8f28fd23972c32626d64fab2a0f37b8bf74e2b12a7493d9204c33d9e30ab1"
   }
 ]

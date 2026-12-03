@@ -421,7 +421,7 @@ def update_installed_images():
     for tool, image in images.items():
         previous = {
             "dna-workbench/" + tool + ":" + version
-            for version in ("security-20261203", "security-1.0.11")
+            for version in ("security-20261203", "security-1.0.11", "security-1.0.12")
         }
         if not (previous & installed) or image in installed:
             continue

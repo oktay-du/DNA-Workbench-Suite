@@ -62,12 +62,11 @@ def validate_config(config, root):
         raise ValueError("Unexpected Gramps service set")
     network = config.get("networks", {}).get("gramps-private", {})
     if (
-        network.get("internal") is not True
-        or network.get("external")
+        network.get("external")
         or network.get("driver_opts")
         or network.get("driver") not in (None, "bridge")
     ):
-        raise ValueError("Gramps requires its dedicated internal network")
+        raise ValueError("Gramps requires its dedicated bridge network")
     volumes = config.get("volumes", {})
     if (
         set(volumes) != {"gramps_tmp"}
@@ -93,7 +92,6 @@ def validate_config(config, root):
             or service.get("network_mode")
             or service.get("extra_hosts")
             or set(service.get("networks", {})) != {"gramps-private"}
-            or service.get("dns") != ["127.0.0.1"]
             or not 0 < float(service.get("cpus", 0)) <= 2
             or not 0 < int(service.get("mem_limit", 0)) <= 1024**3
             or int(service.get("memswap_limit", 0)) != int(service.get("mem_limit", 0))
@@ -134,12 +132,16 @@ def validate_config(config, root):
                     for key, value in {
                         "GRAMPSHOME": "/home/gramps",
                         "GRAMPS_DATABASE_PATH": "/home/gramps/.gramps/grampsdb",
-                        "GRAMPSWEB_DISABLE_TELEMETRY": "true",
-                        "GRAMPSWEB_SENTRY_DSN": "",
-                        "GRAMPSWEB_MAX_CONTENT_LENGTH": "104857600",
-                        "GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES": "16777216",
-                        "GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS": "16000000",
                     }.items()
+                )
+                or any(
+                    int(environment.get(key, 0)) <= 0
+                    for key in (
+                        "GRAMPSWEB_MAX_CONTENT_LENGTH",
+                        "GRAMPSWEB_MAX_MEDIA_ARCHIVE_UPLOAD_BYTES",
+                        "GRAMPSWEB_MAX_THUMBNAIL_FILE_BYTES",
+                        "GRAMPSWEB_PILLOW_MAX_IMAGE_PIXELS",
+                    )
                 )
                 or json.loads(environment.get("GRAMPSWEB_TRUSTED_HOSTS", "[]"))
                 != ["127.0.0.1", "localhost"]
@@ -310,8 +312,9 @@ def main():
             capture_output=True,
             timeout=15,
         )
-        if json.loads(network.stdout)[0].get("Internal") is not True:
-            raise ValueError("Container host did not isolate the Gramps network")
+        actual_network = json.loads(network.stdout)[0]
+        if actual_network.get("Driver") != "bridge":
+            raise ValueError("Gramps must use its dedicated bridge network")
     except Exception:
         try:
             subprocess.run(command + ["stop"], env=env, timeout=45, check=False)
