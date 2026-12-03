@@ -7,12 +7,12 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    cpus: 2
-    mem_limit: 1g
-    memswap_limit: 1g
-    pids_limit: 256
+    cpus: "${GRAMPS_CPUS:-2}"
+    mem_limit: "${GRAMPS_MEMORY:-1g}"
+    memswap_limit: "${GRAMPS_MEMORY:-1g}"
+    pids_limit: ${GRAMPS_PIDS:-256}
     ulimits:
-      nofile: {soft: 1024, hard: 1024}
+      nofile: {soft: "${GRAMPS_NOFILE:-1024}", hard: "${GRAMPS_NOFILE:-1024}"}
     networks: [gramps-private]
     tmpfs:
       - "/home/gramps/.gramps:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=${DNA_GRAMPS_UID:-1000},gid=${DNA_GRAMPS_GID:-1000}"
@@ -62,12 +62,12 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    cpus: 0.5
-    mem_limit: 256m
-    memswap_limit: 256m
-    pids_limit: 128
+    cpus: "${GRAMPS_BROKER_CPUS:-0.5}"
+    mem_limit: "${GRAMPS_BROKER_MEMORY:-256m}"
+    memswap_limit: "${GRAMPS_BROKER_MEMORY:-256m}"
+    pids_limit: ${GRAMPS_BROKER_PIDS:-128}
     ulimits:
-      nofile: {soft: 1024, hard: 1024}
+      nofile: {soft: "${GRAMPS_NOFILE:-1024}", hard: "${GRAMPS_NOFILE:-1024}"}
     networks: [gramps-private]
     tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
 networks:

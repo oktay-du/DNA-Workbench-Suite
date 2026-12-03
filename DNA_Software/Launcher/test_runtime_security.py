@@ -38,6 +38,138 @@ def archive(entries, prefix=b""):
 
 
 class RuntimeRepairTests(unittest.TestCase):
+    def test_jackson_repair_preserves_unrelated_modules_in_both_namespaces(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path, original, store = self.fixture(Path(temp))
+            config = json.loads(path.read_bytes())
+            coordinate = "com.fasterxml.jackson.core:jackson-core:2.22.3"
+            library = archive({"com/fasterxml/jackson/core/new.properties": b"updated"})
+            digest = hashlib.sha256(library).hexdigest()
+            (store / "libraries" / (digest + ".jar")).write_bytes(library)
+            config["artifacts"] = {
+                coordinate: {
+                    "url": "https://repo.maven.apache.org/maven2/synthetic.jar",
+                    "sha256": digest,
+                    "bytes": len(library),
+                }
+            }
+            original.write_bytes(
+                archive(
+                    {
+                        "com/fasterxml/jackson/core/obsolete.class": b"old",
+                        "shaded/parquet/com/fasterxml/jackson/core/obsolete.class": b"old",
+                        "com/fasterxml/jackson/module/other/Feature.class": b"retain",
+                        "shaded/parquet/com/fasterxml/jackson/module/other/Feature.class": b"retain",
+                    }
+                )
+            )
+            recipe = config["tools"]["pharmcat"]
+            recipe.update(
+                input_sha256=builder.sha256(original),
+                libraries=[coordinate],
+                relocations=[
+                    {
+                        "source": "com/fasterxml/jackson",
+                        "target": "shaded/parquet/com/fasterxml/jackson",
+                        "metadata_prefix": "shaded/parquet/",
+                    }
+                ],
+            )
+            path.write_text(json.dumps(config))
+            output = builder.build(path, "pharmcat", original, store)
+            with zipfile.ZipFile(output) as package:
+                for prefix in ("", "shaded/parquet/"):
+                    root = prefix + "com/fasterxml/jackson/"
+                    self.assertEqual(
+                        package.read(root + "module/other/Feature.class"), b"retain"
+                    )
+                    self.assertEqual(
+                        package.read(root + "core/new.properties"), b"updated"
+                    )
+                    self.assertNotIn(root + "core/obsolete.class", package.namelist())
+
+    def test_native_package_manager_tools_are_not_reinstalled_as_managed_jars(self):
+        import on_demand
+
+        with (
+            patch.object(on_demand, "uses_host_tool_packages", return_value=True),
+            patch.object(on_demand, "host_tool_available", return_value=True),
+            patch.object(runtime_security, "wrapper_bytes", return_value=None),
+            patch.object(runtime_security, "record") as record,
+            patch.object(on_demand, "install") as install,
+        ):
+            for tool in ("gatk", "pharmcat"):
+                self.assertEqual(runtime_security.repair(tool)["state"], "host-managed")
+            install.assert_not_called()
+            self.assertFalse(record.call_args.kwargs["active"])
+
+    def test_host_installer_does_not_claim_a_suite_patch_was_applied(self):
+        import on_demand
+
+        with (
+            patch.object(on_demand, "uses_host_tool_packages", return_value=True),
+            patch.object(on_demand, "host_tool_available", return_value=True),
+            patch.object(on_demand, "host_command", return_value="/synthetic/bin/gatk"),
+            patch.object(runtime_security, "host_managed") as host,
+            patch.object(runtime_security, "mark_installed") as mark,
+        ):
+            result = on_demand.install("gatk")
+            self.assertEqual(result["runtime_owner"], "host")
+            host.assert_called_once_with("gatk")
+            mark.assert_not_called()
+
+    def test_gpu_job_does_not_require_an_unrelated_cpu_engine(self):
+        import on_demand
+        import system_tools
+
+        with (
+            patch.object(
+                system_tools, "windows_deepvariant_gpu", return_value=object()
+            ),
+            patch.object(on_demand, "status") as status,
+            patch.object(system_tools, "kiri_sequence_tool") as probe,
+            patch.object(on_demand, "install") as install,
+        ):
+            runtime_security.ensure_action(
+                {"id": "deepvariant", "action": "deepvariant"}
+            )
+            status.assert_not_called()
+            probe.assert_not_called()
+            install.assert_not_called()
+
+    def test_job_repairs_the_existing_host_route_before_considering_kiri(self):
+        import on_demand
+        import system_tools
+
+        with (
+            patch.object(on_demand, "status", return_value={"ready": True}),
+            patch.object(runtime_security, "repair") as repair,
+            patch.object(system_tools, "kiri_sequence_tool") as probe,
+            patch.object(on_demand, "install_kiri_image") as build,
+        ):
+            runtime_security.ensure_action(
+                {"id": "gatk_validate", "action": "gatk_validate"}
+            )
+            repair.assert_called_once_with("gatk")
+            probe.assert_not_called()
+            build.assert_not_called()
+
+    def test_ready_native_deepvariant_does_not_build_a_second_engine(self):
+        import on_demand
+        import system_tools
+
+        with (
+            patch.object(on_demand, "status", return_value={"ready": True}),
+            patch.object(system_tools, "windows_deepvariant_gpu", return_value=None),
+            patch.object(system_tools, "kiri_sequence_tool") as probe,
+            patch.object(on_demand, "install") as install,
+        ):
+            runtime_security.ensure_action(
+                {"id": "deepvariant", "action": "deepvariant"}
+            )
+            probe.assert_not_called()
+            install.assert_not_called()
+
     def test_full_gatk_policy_keeps_spark_and_jetty(self):
         policy = json.loads((START / "runtime-patches.json").read_bytes())
         recipe = policy["tools"]["gatk"]
@@ -293,6 +425,16 @@ class GrampsContainmentTests(unittest.TestCase):
                 }
             )
         self.assertEqual(gramps_guard.validate_runtime(rows), (True, "a" * 64))
+        expanded = copy.deepcopy(rows)
+        for row in expanded:
+            row["HostConfig"].update(
+                Memory=8 * 1024**3,
+                MemorySwap=8 * 1024**3,
+                NanoCpus=8_000_000_000,
+                PidsLimit=2048,
+                Ulimits=[{"Name": "nofile", "Soft": 65536, "Hard": 65536}],
+            )
+        self.assertEqual(gramps_guard.validate_runtime(expanded), (True, "a" * 64))
         rows[0]["HostConfig"]["MemorySwap"] = -1
         self.assertEqual(gramps_guard.validate_runtime(rows), (False, "a" * 64))
         for key, value in [
@@ -392,6 +534,8 @@ class GrampsContainmentTests(unittest.TestCase):
                 ("memswap_limit", -1),
                 ("pids_limit", 0),
                 ("cpus", 0),
+                ("cpus", float("inf")),
+                ("cpus", float("nan")),
                 ("user", "0:0"),
                 ("user", "1000:0"),
                 (
@@ -420,6 +564,19 @@ class GrampsContainmentTests(unittest.TestCase):
                 changed["services"]["grampsweb"][key] = value
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                     gramps_guard.validate_config(changed, temp)
+
+    def test_larger_bounded_gramps_jobs_keep_the_same_sandbox(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config = self.config(Path(temp))
+            for service in config["services"].values():
+                service.update(
+                    cpus=8,
+                    mem_limit=8 * 1024**3,
+                    memswap_limit=8 * 1024**3,
+                    pids_limit=2048,
+                    ulimits={"nofile": {"soft": 65536, "hard": 65536}},
+                )
+            gramps_guard.validate_config(config, temp)
 
     def test_allows_outbound_network_and_configured_integration_and_media_settings(
         self,

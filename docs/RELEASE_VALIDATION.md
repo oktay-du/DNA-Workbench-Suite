@@ -12,6 +12,8 @@ The historical [1.0.12 containment audit](../security/containment-audit-1.0.12.j
 
 Restoration verification on Windows x64: the native Beagle, GATK validation (100 variants), PharmCAT and IGV fixtures pass, as do the Windows launcher build and native startup contracts. In a local WSL Docker container, the restored GATK JAR and launcher run PrintReadsSpark with local[2], start the Jetty UI on loopback and preserve all 100 generated read records. The test uses no external network or personal data. This is not a Kiri, distributed Spark, GPU or cross-platform certification. The rendered Gramps Compose configuration passes preflight with outbound networking and normal DNS; no production family service was started. Sixteen runtime/security regressions and five release-package tests pass. Historical scan counts remain historical until the restored artifacts are rescanned.
 
+See the [suite-wide compatibility review](SECURITY_COMPATIBILITY.md) for additional corrections to repair routing, host-package ownership, dependency preservation and configurable Gramps resource limits. These corrections are unreleased.
+
 ## Whole-suite upstream check
 
 The 1.0.11 baseline check on December 3, 2026 inventories all 47 installable tools, 74 main download entries, Windows ARM64 companion pins, 21 local container recipes, service images and 400 distinct component/source records. It includes Python lockfiles, Java repair libraries, browser packages, AI runtimes, NuGet, CI actions and quality tools. GitHub releases, prereleases, recent tags and exact development commits are retained; PyPI, npm, NuGet and Maven candidates are checked separately. Manufacturer updates have priority over local repairs.

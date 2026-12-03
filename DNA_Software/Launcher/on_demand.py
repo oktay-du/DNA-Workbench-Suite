@@ -1547,7 +1547,10 @@ def install(tool, license_reviewed=False):
     if tool in {"gatk", "pharmcat", "nextflow"} or (tool == "igv" and os.name == "nt"):
         import runtime_security
 
-        runtime_security.mark_installed(tool)
+        if result.get("runtime_owner") == "host":
+            runtime_security.host_managed(tool)
+        else:
+            runtime_security.mark_installed(tool)
     return result
 
 
@@ -1633,6 +1636,7 @@ def _install(tool, license_reviewed=False):
                 "tool": tool,
                 "status": "Host program is available",
                 "path": host_command(tool) or sys.executable,
+                "runtime_owner": "host",
             }
         raise ValueError(
             "Install a compatible host build in PATH or in the workspace Python environment."

@@ -248,6 +248,13 @@ def repair(tool):
             "This IGV repair targets the managed Windows archive; update the host IGV package separately"
         )
     with LOCK:
+        if (
+            tool in {"gatk", "pharmcat"}
+            and on_demand.uses_host_tool_packages()
+            and on_demand.host_tool_available(tool)
+            and wrapper_bytes(tool) is None
+        ):
+            return host_managed(tool)
         if active(tool, verify=True):
             return {"tool": tool, "state": "verified"}
         record(tool, active=False, error="", state="repairing")
@@ -266,6 +273,17 @@ def repair(tool):
             record(tool, active=False, state="blocked", error=str(error))
             raise
         return {"tool": tool, "state": "verified"}
+
+
+def host_managed(tool):
+    """Keep package-manager installations usable without claiming a local patch."""
+    record(
+        tool,
+        active=False,
+        state="host-managed",
+        error="Update this host-owned installation with its package manager; no suite repair was applied.",
+    )
+    return {"tool": tool, "state": "host-managed"}
 
 
 def check_launcher(tool):
@@ -360,6 +378,17 @@ def ensure_action(task):
         else mapping.get(task.get("action"))
     )
     if tool is None:
+        return
+    if tool == "igv":
+        repair(tool)
+        return
+    # Match Job.run's route selection: a working GPU route has priority, then
+    # the native/WSL installation, then Kiri. Do not repair a different engine.
+    if tool == "deepvariant" and system_tools.windows_deepvariant_gpu():
+        return
+    if on_demand.status(task["id"], allow_kiri=False)["ready"]:
+        if tool != "deepvariant":
+            repair(tool)
         return
     route_name = "gatk_validate" if tool == "gatk" else tool
     # A newly versioned managed image contains the same repair recipe. It does

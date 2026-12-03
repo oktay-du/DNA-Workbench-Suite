@@ -231,6 +231,19 @@ ROOTS = {
 }
 
 
+JACKSON_ROOTS = {
+    "jackson-annotations": ("com/fasterxml/jackson/annotation/",),
+    "jackson-core": ("com/fasterxml/jackson/core/",),
+    "jackson-databind": ("com/fasterxml/jackson/databind/",),
+    "jackson-dataformat-yaml": ("com/fasterxml/jackson/dataformat/yaml/",),
+    "jackson-datatype-jsr310": ("com/fasterxml/jackson/datatype/jsr310/",),
+    "jackson-jaxrs-base": ("com/fasterxml/jackson/jaxrs/base/",),
+    "jackson-jaxrs-json-provider": ("com/fasterxml/jackson/jaxrs/json/",),
+    "jackson-module-jaxb-annotations": ("com/fasterxml/jackson/module/jaxb/",),
+    "jackson-module-scala_2.13": ("com/fasterxml/jackson/module/scala/",),
+}
+
+
 def class_path(name):
     return re.sub(r"^META-INF/versions/[0-9]+/", "", name)
 
@@ -281,6 +294,11 @@ def fat_jar(original, output, recipe, libraries, provenance):
             (v for k, v in ROOTS.items() if group == k or group.startswith(k + ".")),
             None,
         )
+        if group == "com.fasterxml.jackson" or group.startswith(
+            "com.fasterxml.jackson."
+        ):
+            # Updating core/databind must not erase unrelated format/modules.
+            matched = JACKSON_ROOTS.get(artifact)
         if matched is None:
             raise ValueError("Unreviewed Java dependency family")
         roots.update(matched)
@@ -349,7 +367,11 @@ def fat_jar(original, output, recipe, libraries, provenance):
     relocations = recipe.get("relocations", [])
     for relocation in relocations:
         old, new = relocation["source"], relocation["target"]
-        roots.add(new.rstrip("/") + "/")
+        roots.update(
+            new + root[len(old) :]
+            for root in tuple(roots)
+            if root.startswith(old + "/")
+        )
         for name, raw in list(additions.items()):
             if name.startswith(old + "/"):
                 relocated = new + name[len(old) :]

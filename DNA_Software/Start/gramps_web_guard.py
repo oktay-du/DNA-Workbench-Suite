@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -92,15 +93,16 @@ def validate_config(config, root):
             or service.get("network_mode")
             or service.get("extra_hosts")
             or set(service.get("networks", {})) != {"gramps-private"}
-            or not 0 < float(service.get("cpus", 0)) <= 2
-            or not 0 < int(service.get("mem_limit", 0)) <= 1024**3
+            or not math.isfinite(float(service.get("cpus", 0)))
+            or float(service.get("cpus", 0)) <= 0
+            or int(service.get("mem_limit", 0)) <= 0
             or int(service.get("memswap_limit", 0)) != int(service.get("mem_limit", 0))
-            or not 0 < int(service.get("pids_limit", 0)) <= 256
+            or int(service.get("pids_limit", 0)) <= 0
         ):
             raise ValueError("Gramps isolation or resource limits were weakened")
         user = service.get("user", "")
         nofile = service.get("ulimits", {}).get("nofile", {})
-        if not 0 < int(nofile.get("soft", 0)) <= int(nofile.get("hard", 0)) <= 1024:
+        if not 0 < int(nofile.get("soft", 0)) <= int(nofile.get("hard", 0)):
             raise ValueError("Gramps file descriptor limits were weakened")
         if (name == "redis" and user != "valkey") or (
             name != "redis"
@@ -206,15 +208,15 @@ def validate_runtime(containers):
             not host.get("ReadonlyRootfs")
             or set(host.get("CapDrop") or []) != {"ALL"}
             or "no-new-privileges:true" not in (host.get("SecurityOpt") or [])
-            or not 0 < host.get("Memory", 0) <= 1024**3
-            or not 0 < host.get("NanoCpus", 0) <= 2_000_000_000
-            or not 0 < host.get("PidsLimit", 0) <= 256
+            or host.get("Memory", 0) <= 0
+            or host.get("NanoCpus", 0) <= 0
+            or host.get("PidsLimit", 0) <= 0
         ):
             raise ValueError("Container host did not enforce required Gramps isolation")
         nofile = [
             limit for limit in host.get("Ulimits", []) if limit.get("Name") == "nofile"
         ]
-        if len(nofile) != 1 or not 0 < nofile[0]["Soft"] <= nofile[0]["Hard"] <= 1024:
+        if len(nofile) != 1 or not 0 < nofile[0]["Soft"] <= nofile[0]["Hard"]:
             raise ValueError("Container host did not enforce file descriptor limits")
         ports = host.get("PortBindings") or {}
         if service == "grampsweb":

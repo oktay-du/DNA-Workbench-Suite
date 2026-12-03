@@ -749,8 +749,13 @@
     },
     {
       "path": "docs/RELEASE_VALIDATION.md",
-      "sha256": "65b8f28fd23972c32626d64fab2a0f37b8bf74e2b12a7493d9204c33d9e30ab1",
-      "bytes": 13035
+      "sha256": "ba3184ac64a5cb248851dd1198eeba44dad8b1f054d2057e06e25b55b49199c4",
+      "bytes": 13274
+    },
+    {
+      "path": "docs/SECURITY_COMPATIBILITY.md",
+      "sha256": "711324fffa73f51edf39a9aa50e574eec269c728441cc9e2c7c235193a45bc0f",
+      "bytes": 9718
     }
   ]
 }
