@@ -2845,7 +2845,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0b97d3e29399fa2e56718640e121ab2f35e22926d72124db5237ab92578f39a4",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "The archive path is the release zip chosen by the build command. The zip is created from the public allowlist, not from a request path.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_linux_zip_contains_the_desktop_launcher"
@@ -3331,7 +3331,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B404",
       "code_sha256": "a3dcb9eb716a0dc36fd90b1fd7521d2fa3b3c67ce9ae3eac5cb3e694001b4f20",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
@@ -3343,7 +3343,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B603",
       "code_sha256": "ec1430c61b1aa8927dd7817a4c5672737cc740e03b3eb706078a83cd5d89a023",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "The macOS package builder invokes an absolute Apple tool path and a fixed compiler. The target is selected from the supported architecture pair, with fixed source and a temporary output path passed as separate arguments.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
@@ -4302,7 +4302,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0b97d3e29399fa2e56718640e121ab2f35e22926d72124db5237ab92578f39a4",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "The archive path is the release zip chosen by the build command. The zip is created from the public allowlist, not from a request path.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_linux_zip_contains_the_desktop_launcher"
@@ -4314,7 +4314,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B404",
       "code_sha256": "a3dcb9eb716a0dc36fd90b1fd7521d2fa3b3c67ce9ae3eac5cb3e694001b4f20",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
@@ -4326,7 +4326,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B603",
       "code_sha256": "ec1430c61b1aa8927dd7817a4c5672737cc740e03b3eb706078a83cd5d89a023",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "The macOS package builder invokes an absolute Apple tool path and a fixed compiler. The target is selected from the supported architecture pair, with fixed source and a temporary output path passed as separate arguments.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
@@ -4797,7 +4797,7 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "python_lang_file_permissions",
       "code_sha256": "9c168a0f7e359f9ff5f48e1266f1e9bc33fff425fa37238d570c34e47f25aa23",
-      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
       "reason": "The update now assigns only 0755 for executable source files or 0644 otherwise, clearing group/other write bits instead of copying source permissions. Source hashes and managed contained destinations are validated before writes.",
       "tests": [
         "test_linux_release"

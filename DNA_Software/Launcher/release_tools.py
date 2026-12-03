@@ -328,7 +328,7 @@ def install_appimage_payload(source, destination):
     import security_paths
     import tempfile
 
-    source, destination = Path(source).resolve(), Path(destination).absolute()
+    source, destination = Path(source).resolve(), Path(destination).resolve()
     manifest_path = source / "DNA_Software/Launcher/release-integrity.json"
     manifest_bytes = manifest_path.read_bytes()
     digest = hashlib.sha256(manifest_bytes).hexdigest()
