@@ -19,7 +19,9 @@ version = json.loads((app / "install-lock.json").read_text(encoding="utf-8"))[
     "app_version"
 ]
 (app / "release-integrity.json").write_text(
-    json.dumps({"version": version, "files": rows}, indent=2), encoding="utf-8"
+    json.dumps({"version": version, "files": rows}, indent=2),
+    encoding="utf-8",
+    newline="\n",
 )
 manifest = [
     {"path": target, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
@@ -30,6 +32,6 @@ for source, target in public_package.presentation_entries():
         {"path": target, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
     )
 (root / "source-manifest.json").write_text(
-    json.dumps(manifest, indent=2), encoding="utf-8"
+    json.dumps(manifest, indent=2), encoding="utf-8", newline="\n"
 )
 print(f"Sealed {len(rows)} allowlisted files. Checksums are not publisher signatures.")

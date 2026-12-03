@@ -28,6 +28,88 @@ class SecurityPathTests(unittest.TestCase):
                 security_paths.identifier(value)
         self.assertEqual(security_paths.identifier("P001_Ich"), "P001_Ich")
 
+    def test_configured_reference_store_never_falls_back_to_local_directory(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            settings = root / "DNA_Software/UserData/Launcher/reference-location.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text(
+                json.dumps({"schema": 1, "target": str(root / "shared")})
+            )
+            with patch.object(security_paths, "_ROOT", root):
+                with self.assertRaisesRegex(ValueError, "refusing a local copy"):
+                    security_paths.contained(root, "References/new-version/data.fa")
+                (root / "References").mkdir()
+                with self.assertRaisesRegex(ValueError, "refusing a local copy"):
+                    security_paths.contained(root, "References/new-version/data.fa")
+            self.assertFalse((root / "References/new-version").exists())
+
+    def test_shared_reference_link_accepts_only_configured_target(self):
+        import json
+        import os
+        import subprocess
+
+        def link(path, target):
+            if os.name == "nt":
+                subprocess.run(
+                    [
+                        system_tools.windows_executable("cmd.exe"),
+                        "/c",
+                        "mklink",
+                        "/J",
+                        str(path),
+                        str(target),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+            else:
+                path.symlink_to(target, target_is_directory=True)
+
+        def unlink(path):
+            if os.name == "nt":
+                path.rmdir()
+            else:
+                path.unlink()
+
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root, shared, other = (base / name for name in ("app", "shared", "other"))
+            for path in (root, shared, other):
+                path.mkdir()
+            settings = root / "DNA_Software/UserData/Launcher/reference-location.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text(json.dumps({"schema": 1, "target": str(shared)}))
+            reference = root / "References"
+            link(reference, shared)
+            try:
+                with patch.object(security_paths, "_ROOT", root):
+                    destination = security_paths.contained(
+                        root, "References/new-version/data.fa"
+                    )
+                    self.assertEqual(destination, shared / "new-version/data.fa")
+                    destination.parent.mkdir()
+                    destination.write_text("synthetic reference")
+                    self.assertEqual(
+                        security_paths.input_file(reference / "new-version/data.fa"),
+                        destination,
+                    )
+                    link(shared / "unexpected", other)
+                    try:
+                        with self.assertRaises(ValueError):
+                            security_paths.contained(
+                                root, "References/unexpected/data.fa"
+                            )
+                    finally:
+                        unlink(shared / "unexpected")
+                    settings.write_text(json.dumps({"schema": 1, "target": str(other)}))
+                    with self.assertRaisesRegex(ValueError, "configured target"):
+                        security_paths.contained(root, "References/new-version/data.fa")
+            finally:
+                unlink(reference)
+
     def test_artifact_names_cannot_escape_results(self):
         with tempfile.TemporaryDirectory() as folder:
             for value in (

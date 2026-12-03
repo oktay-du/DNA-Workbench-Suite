@@ -15,3 +15,25 @@ The current package is unsigned alpha software. Checksums are not signatures. Wi
 
 
 Support: [Buy Me a Coffee](https://buymeacoffee.com/okioki) · [NOWPayments donation](https://nowpayments.io/donation/oktayd). Supplied QR image belongs to the author-provided support assets.
+
+## Shared reference storage across updates
+
+Keep the installation's `References` link and
+`DNA_Software/UserData/Launcher/reference-location.json` when updating. Neither
+reference datasets nor this local configuration belong in release archives.
+Install the new launcher/source files into the existing application directory;
+do not replace the linked References directory with a copied folder.
+
+For example, a Windows installation can link `References` to
+`D:/DNA_Workbench/References` and use this local configuration:
+
+```json
+{"schema": 1, "target": "D:/DNA_Workbench/References"}
+```
+
+This is an explicitly configured storage location, not a requirement for other
+computers. Reference downloads, unpinned reference staging and update snapshots
+use that same store. Configured installations stop reference downloads if the
+link is missing or points somewhere else. Validated downloads are reused.
+On WSL, keep VEP/OpenCRAVAT cache and module directories linked to the shared
+store as well; link their parent directories so new versions also use it.
