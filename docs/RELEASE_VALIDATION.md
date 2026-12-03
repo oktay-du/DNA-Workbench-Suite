@@ -20,7 +20,7 @@ Windows CI also executes the native Beagle/GATK fixtures in `scripts/Smoke-Windo
 
 Interactive reports run in a sandbox without same-origin access, with restrictive content security policies. Desktop service stderr is drained with bounded storage to prevent pipe deadlocks. AppImage updates validate and refresh managed code files while preserving local configuration and reference links. AppImage build tools and WebView2 downloads have explicit checksum pins. Java runtimes use a version-specific installation path. Linux Python packages no longer share the Windows wheel directory.
 
-Managed container tags were renewed so old image caches are not silently reused. Recipes upgrade OS packages; the Nextflow recipe replaces its obsolete embedded Docker client with a checksum-pinned source build. VEP and DeepVariant use patched local recipes. DeepVariant omits unused Pillow image-file loading because upstream Python 3.10 cannot install the fixed Pillow 13 series. This does not constitute end-to-end DeepVariant validation.
+Managed container tags were renewed so old image caches are not silently reused. Recipes upgrade OS packages; the Nextflow recipe replaces its obsolete embedded Docker client with a checksum-pinned source build. VEP and DeepVariant use patched local recipes. Windows x64 setup can build the DeepVariant CPU recipe in the suite's WSL Docker engine as well as Kiri, and checks its version offline; WSL host preparation remains explicit. DeepVariant omits unused Pillow image-file loading because upstream Python 3.10 cannot install the fixed Pillow 13 series. This does not constitute end-to-end DeepVariant validation.
 
 ## Remaining upstream findings
 

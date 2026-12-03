@@ -149,8 +149,8 @@
     },
     {
       "path": "docs/TOOL_RUNTIME.md",
-      "sha256": "5da01163a79bcaa5064d541012a6411a61732f0b71afd35b51db902128a8d8ca",
-      "bytes": 19132
+      "sha256": "ab2dd72553d0958d838d90b9ef247071e6e3e3ef9de58c988e4f741d6b58dd94",
+      "bytes": 19137
     },
     {
       "path": "docs/VALIDATION.md",
@@ -749,8 +749,8 @@
     },
     {
       "path": "docs/RELEASE_VALIDATION.md",
-      "sha256": "d7e7e0d9e47c326ea0babb8c81607c4fa0cd6ff9e9a0bcb0886b9ce893c41ee9",
-      "bytes": 5678
+      "sha256": "292cc70e44f22448055e7c3e9b9870884d8a8de61a6e00043f1492adc1ade807",
+      "bytes": 5854
     }
   ]
 }

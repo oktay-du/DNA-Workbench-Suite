@@ -164,6 +164,26 @@ class DemandTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Stanford"):
                 demand.install("rfmix")
 
+    @unittest.skipUnless(os.name == "nt", "Windows WSL installer route")
+    def test_deepvariant_wsl_setup_builds_the_managed_cpu_recipe(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(demand, "LOG", Path(folder)),
+            patch.object(demand, "kiri_docker", return_value=None),
+            patch.object(demand.hardware, "windows_arm64", return_value=False),
+            patch.object(demand, "linux_state", return_value={"running": True}),
+            patch.object(
+                demand, "shell", return_value="synthetic installer log"
+            ) as shell,
+        ):
+            record = demand.install("deepvariant")
+        script = "\n".join(shell.call_args.args[0])
+        self.assertIn("kiri-deepvariant.Dockerfile", script)
+        self.assertIn(demand.KIRI_DEEPVARIANT_IMAGE, script)
+        self.assertIn("--network=none", script)
+        self.assertEqual(record["tool"], "deepvariant")
+        self.assertNotEqual(demand.TOOLS["deepvariant"][2], "manual")
+
     def test_deepvariant_setup_does_not_claim_an_unusable_image_is_ready(self):
         with (
             patch.object(demand, "kiri_docker", return_value=(["docker"], {})),

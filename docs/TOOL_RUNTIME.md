@@ -153,7 +153,7 @@ program version printed by the binary. The recipe names the branch in
 | `bcftools` | 1.25 | `09795cc2d3f9` | `samtools` | https://github.com/samtools/bcftools |
 | `beagle` | 5.5-27Feb25.75f | `` | `java` | https://faculty.washington.edu/browning/beagle/beagle.html |
 | `biopython` | — | `—` | `windows-pip` | https://github.com/biopython/biopython |
-| `deepvariant` | — | `—` | `manual` | https://github.com/google/deepvariant |
+| `deepvariant` | — | `—` | `deepvariant` | https://github.com/google/deepvariant |
 | `docker` | — | `—` | `docker` | https://github.com/moby/moby |
 | `document-ocr` | — | `—` | `document-ocr` | https://github.com/tesseract-ocr/tesseract |
 | `document-reader` | — | `—` | `windows-pip` | https://github.com/py-pdf/pypdf |

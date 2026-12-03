@@ -151,7 +151,7 @@ TOOLS = {
         "pgscatalog-pgsc-calc",
         "nextflow-pipeline",
     ),
-    "deepvariant": ("https://github.com/google/deepvariant", None, "manual"),
+    "deepvariant": ("https://github.com/google/deepvariant", None, "deepvariant"),
     "docker": ("https://github.com/moby/moby", None, "docker"),
     "linux-shell": ("https://github.com/microsoft/WSL", "ubuntu-wsl", "manual"),
     "admixtools": (
@@ -1003,6 +1003,10 @@ def status(task, filename="", *, allow_kiri=True):
             installable = not (os.name != "nt" and tool == "igv") and (
                 (os.name != "nt" and tool in LINUX_LOCAL)
                 or recipe not in ["manual", "windows-manual"]
+            )
+        if tool == "deepvariant":
+            installable = not arm_guest and (
+                os.name == "nt" or bool(allow_kiri and kiri_docker())
             )
         records.append(
             {
@@ -1892,6 +1896,29 @@ def install(tool, license_reviewed=False):
     elif tool == "docker":
         apt("docker.io")
         lines.append("usermod -aG docker dna")
+    elif tool == "deepvariant":
+        if arm_guest or (
+            os.name != "nt" and platform.machine().lower() not in {"amd64", "x86_64"}
+        ):
+            raise ValueError(
+                "The managed DeepVariant CPU image requires a Linux x64 engine."
+            )
+        apt("docker.io")
+        lines += [
+            "usermod -aG docker dna",
+            "bash " + Q(linux_path(ROOT / "DNA_Software/Start/docker-dna.sh")),
+            "/usr/bin/docker --host unix:///run/docker-dna.sock build -t "
+            + Q(KIRI_DEEPVARIANT_IMAGE)
+            + " -f "
+            + Q(linux_path(ROOT / "DNA_Software/Start/kiri-deepvariant.Dockerfile"))
+            + " "
+            + Q(linux_path(ROOT / "DNA_Software/Start")),
+            "/usr/bin/docker --host unix:///run/docker-dna.sock run --rm --pull=never "
+            "--network=none --cap-drop=ALL --security-opt=no-new-privileges "
+            "--entrypoint /opt/deepvariant/bin/run_deepvariant "
+            + Q(KIRI_DEEPVARIANT_IMAGE)
+            + " --version",
+        ]
     elif tool == "mosdepth":
         if arm_guest:
             apt("mosdepth")
