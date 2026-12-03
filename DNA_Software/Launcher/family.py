@@ -825,6 +825,9 @@ if __name__ == "__main__":
 
     hardware.detect_in_background()
     local_ai.prepare_runtime()
+    import runtime_security
+
+    runtime_security.start_in_background()
     if "--embedded" in sys.argv:
         path = Path(sys.argv[sys.argv.index("--embedded") + 1])
         path.parent.mkdir(parents=True, exist_ok=True)

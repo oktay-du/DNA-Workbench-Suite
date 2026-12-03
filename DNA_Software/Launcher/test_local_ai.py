@@ -1,9 +1,77 @@
 import unittest
 from unittest.mock import patch
 import local_ai
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 
 
 class LocalAITests(unittest.TestCase):
+    def test_existing_model_triggers_runtime_only_update(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            model = base / "models" / local_ai.MANIFEST["model"]["filename"]
+            model.parent.mkdir()
+            model.write_bytes(b"synthetic model")
+            (base / "installation.json").write_text(
+                json.dumps(
+                    {"runtime": {"version": "old"}, "model": local_ai.MANIFEST["model"]}
+                )
+            )
+            with (
+                patch.object(local_ai, "BASE", base),
+                patch.object(local_ai, "INSTALL", {"state": "idle"}),
+                patch.object(local_ai, "install") as install,
+            ):
+                self.assertFalse(local_ai.ready())
+                local_ai.prepare_runtime()
+                install.assert_called_once_with(runtime_only=True)
+
+    def test_runtime_update_preserves_changed_model_without_download(self):
+        class InlineThread:
+            def __init__(self, target, **_kwargs):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            model = base / "models" / "model.gguf"
+            model.parent.mkdir()
+            model.write_bytes(b"custom model must be preserved")
+            original = b'{"runtime":{"version":"old"}}'
+            (base / "installation.json").write_bytes(original)
+            manifest = {
+                "runtime": {"version": "new"},
+                "model": {
+                    "filename": "model.gguf",
+                    "name": "Synthetic",
+                    "bytes": 1,
+                    "sha256": hashlib.sha256(b"expected").hexdigest(),
+                },
+            }
+            with (
+                patch.object(local_ai, "BASE", base),
+                patch.object(local_ai, "MANIFEST", manifest),
+                patch.object(local_ai, "INSTALL", {"state": "idle"}),
+                patch.object(
+                    local_ai, "threading", SimpleNamespace(Thread=InlineThread)
+                ),
+                patch.object(
+                    local_ai.local_ai_runtime, "builds", return_value={"cpu": []}
+                ),
+                patch.object(local_ai.local_ai_runtime, "install"),
+                patch.object(local_ai.network_io, "open_https") as download,
+            ):
+                local_ai.install(runtime_only=True)
+                self.assertEqual(local_ai.INSTALL["state"], "failed")
+                download.assert_not_called()
+            self.assertEqual(model.read_bytes(), b"custom model must be preserved")
+            self.assertEqual((base / "installation.json").read_bytes(), original)
+
     def setUp(self):
         self.context = {
             "person": "P001_Test",

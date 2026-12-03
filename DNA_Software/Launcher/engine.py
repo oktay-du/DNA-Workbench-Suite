@@ -2781,6 +2781,9 @@ class Job:
             self.state["finished"] = NOW()
             self.save()
             return
+        import runtime_security
+
+        runtime_security.ensure_action(self.task)
         import tool_inputs
 
         biological = set(tool_inputs.source_fields(self.task))

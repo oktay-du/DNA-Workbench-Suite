@@ -59,10 +59,21 @@ def sha(path):
 
 
 def ready():
+    try:
+        installed = json.loads((BASE / "installation.json").read_bytes())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(installed, dict) or not all(
+        isinstance(installed.get(k), dict) for k in ("runtime", "model")
+    ):
+        return False
     return (
         local_ai_runtime.executable(BASE, "cpu") is not None
         and (BASE / "models" / MANIFEST["model"]["filename"]).is_file()
         and (BASE / "installation.json").is_file()
+        and installed.get("runtime", {}).get("version")
+        == MANIFEST["runtime"]["version"]
+        and installed.get("model", {}).get("sha256") == MANIFEST["model"]["sha256"]
     )
 
 
@@ -81,7 +92,7 @@ def status():
     }
 
 
-def install():
+def install(*, runtime_only=False):
     if INSTALL["state"] == "running":
         return status()
     INSTALL.update(state="running", detail="Starting public downloads")
@@ -98,6 +109,12 @@ def install():
                     "runtime.zip" if kind == "runtime" else "models/" + spec["filename"]
                 )
                 dest.parent.mkdir(parents=True, exist_ok=True)
+                if kind == "model" and runtime_only:
+                    if not dest.is_file() or sha(dest) != spec["sha256"]:
+                        raise ValueError(
+                            "The local model changed; runtime update preserves it without replacement"
+                        )
+                    continue
                 if not dest.is_file() or sha(dest) != spec["sha256"]:
                     part = dest.with_suffix(dest.suffix + ".part")
                     h = hashlib.sha256()
@@ -157,7 +174,24 @@ def install():
 
 
 def prepare_runtime():
-    if not ready() or not RUNTIME_PREPARATION.acquire(blocking=False):
+    if not ready():
+        # Existing installations receive a runtime update in the background.
+        # An untouched/new workspace never downloads an optional model.
+        marker = BASE / "installation.json"
+        model = BASE / "models" / MANIFEST["model"]["filename"]
+        if marker.is_file() and model.is_file() and INSTALL["state"] != "running":
+            try:
+                installed = json.loads(marker.read_bytes())
+            except (OSError, ValueError):
+                return
+            if (
+                isinstance(installed, dict)
+                and isinstance(installed.get("model"), dict)
+                and installed["model"].get("sha256") == MANIFEST["model"]["sha256"]
+            ):
+                install(runtime_only=True)
+        return
+    if not RUNTIME_PREPARATION.acquire(blocking=False):
         return
 
     def work():

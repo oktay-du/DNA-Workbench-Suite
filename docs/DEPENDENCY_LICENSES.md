@@ -36,7 +36,7 @@ Metadata snapshot: 2026-11-05. Roles distinguish optional, host and development 
 | [@keyv/serialize](https://www.npmjs.com/package/@keyv/serialize) | 1.1.1 | [MIT](https://www.npmjs.com/package/@keyv/serialize) | Development npm dependency |
 | [@sidvind/better-ajv-errors](https://www.npmjs.com/package/@sidvind/better-ajv-errors) | 7.0.0 | [Apache-2.0](https://www.npmjs.com/package/@sidvind/better-ajv-errors) | Development npm dependency |
 | [@types/esrecurse](https://www.npmjs.com/package/@types/esrecurse) | 4.3.1 | [MIT](https://www.npmjs.com/package/@types/esrecurse) | Development npm dependency |
-| [@types/estree](https://www.npmjs.com/package/@types/estree) | 1.0.10 | [MIT](https://www.npmjs.com/package/@types/estree) | Development npm dependency |
+| [@types/estree](https://www.npmjs.com/package/@types/estree) | 1.0.11 | [MIT](https://www.npmjs.com/package/@types/estree) | Development npm dependency |
 | [@types/json-schema](https://www.npmjs.com/package/@types/json-schema) | 7.0.15 | [MIT](https://www.npmjs.com/package/@types/json-schema) | Development npm dependency |
 | [acorn](https://www.npmjs.com/package/acorn) | 8.19.0 | [MIT](https://www.npmjs.com/package/acorn) | Development npm dependency |
 | [acorn-jsx](https://www.npmjs.com/package/acorn-jsx) | 5.3.2 | [MIT](https://www.npmjs.com/package/acorn-jsx) | Development npm dependency |

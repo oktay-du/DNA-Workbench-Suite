@@ -508,6 +508,28 @@ def _build_definitions():
         "release:versions",
     )
     add(
+        "app.runtime_security",
+        "Read local managed-tool security repair status; no profile or reference reads.",
+        obj(),
+        "runtime-security:status",
+    )
+    add(
+        "app.repair_runtime",
+        "Apply one version-bound local security recipe, preserving the vendor archive. Downloads pinned public libraries when needed.",
+        obj(
+            {
+                "tool": {
+                    "type": "string",
+                    "enum": ["pharmcat", "gatk", "igv", "nextflow"],
+                }
+            },
+            ["tool"],
+        ),
+        "runtime-security:repair",
+        False,
+        ["external_download", "local_files", "tool_installation"],
+    )
+    add(
         "sample.info",
         "Read the checksummed public synthetic sample manifest.",
         obj(),
@@ -1493,6 +1515,14 @@ def invoke(handler, args):
             return profile_documents.add_fact(
                 args["person"], args["question"], args["value"]
             )
+    if group == "runtime-security":
+        import runtime_security
+
+        return (
+            runtime_security.status()
+            if action == "status"
+            else runtime_security.repair(args["tool"])
+        )
     if group == "release":
         if action == "versions":
             import release_catalog

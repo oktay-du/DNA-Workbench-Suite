@@ -7,6 +7,9 @@ import localization
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
 LAUNCHER = [
+    "runtime_security.py",
+    "test_runtime_security.py",
+    "test_upstream_inventory.py",
     "test_jobs_performance.py",
     "Locks/foundation-linux.in",
     "Locks/foundation-linux.txt",
@@ -286,6 +289,11 @@ LAUNCHER += [
     ]
 ]
 START = [
+    "runtime_patch.py",
+    "runtime-patches.json",
+    "build_pillow310.py",
+    "deepvariant_compat.py",
+    "deepvariant-security.txt",
     "DNA.ps1",
     "docker-dna.sh",
     "relocate-linux.py",
@@ -568,8 +576,11 @@ def package():
         "scripts/Smoke-Windows-X64.py",
         "scripts/Deploy-Local.ps1",
         "scripts/Security-Audit.py",
+        "scripts/Check-Upstream.py",
         "security/ReviewedFindings.json",
         "security/runtime-audit-1.0.10.json",
+        "security/runtime-audit-1.0.11.json",
+        "security/upstream-audit-1.0.11.json",
     ]:
         source = ROOT / name
         if source.is_file():

@@ -235,7 +235,7 @@ def render():
         "(14 November 2026, 01:10 Europe/Berlin, commit `933c81b`).",
         "`prepare_vep_image` pulled the index. The engine image id matched the",
         "config digest for that architecture. `vep --help` printed",
-        "`ensembl-vep : 116.1` on both hosts. The source archive pin remains",
+        "`ensembl-vep : 116.3` on both hosts. The source archive pin remains",
         "`release/116.3`. This start did not download the cache and did not",
         "write `vep_annotation.vcf`. Windows and macOS runners cannot start this",
         "Linux image; they run the pull and command checks only.",

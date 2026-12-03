@@ -1,11 +1,23 @@
 [
   {
     "path": "requirements-desktop.txt",
-    "sha256": "8b5c18678b29b5e8e0fb586a35ac1dce3ccd9da321e8f12ace0e118350b4e568"
+    "sha256": "ccf2ddb05cb591bcf595a56080186545437498af36a62fe8beba5ad27bdd0227"
   },
   {
     "path": "DNA.cmd",
     "sha256": "796f879cb462fc2e6cd32b6b374fe7bcca212068aea7133af9bd893f74f86ab8"
+  },
+  {
+    "path": "DNA_Software/Launcher/runtime_security.py",
+    "sha256": "3e40f7426235b89b45f6050bb1d960a0e345f6a1f018bb06c62bda72ef88617e"
+  },
+  {
+    "path": "DNA_Software/Launcher/test_runtime_security.py",
+    "sha256": "3f58af76f4a77762bf201752589a7df0697db64d745879c705495b08b149262e"
+  },
+  {
+    "path": "DNA_Software/Launcher/test_upstream_inventory.py",
+    "sha256": "f5e9ec74a414b118c2d40d9c15edacc1c458f9be24488103718e67f6164687c4"
   },
   {
     "path": "DNA_Software/Launcher/test_jobs_performance.py",
@@ -17,7 +29,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Locks/foundation-linux.txt",
-    "sha256": "a29a825391802eebee06165f808b152d2705e1808cae2eba88a07b70d6242f32"
+    "sha256": "17bf6dada0104f1936807abcfd78255def8c9adb0055ca2658d9f2842ba73eab"
   },
   {
     "path": "DNA_Software/Launcher/security_sql.py",
@@ -33,7 +45,7 @@
   },
   {
     "path": "DNA_Software/Launcher/system_tools.py",
-    "sha256": "3aacbfe25065b9bd4cafacb51617a9896f177bce331f59600f5b851178c4f0d2"
+    "sha256": "6e50e37d70eecd979480d99832bf5a434f83454f13b656767142c56ebd636564"
   },
   {
     "path": "DNA_Software/Launcher/test_security_boundaries.py",
@@ -105,7 +117,7 @@
   },
   {
     "path": "DNA_Software/Launcher/engine.py",
-    "sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62"
+    "sha256": "00645ec41dba13124d66f0f9eb25883301863a46515b764fdee976472857d1ef"
   },
   {
     "path": "DNA_Software/Launcher/inspector.py",
@@ -121,7 +133,7 @@
   },
   {
     "path": "DNA_Software/Launcher/family.py",
-    "sha256": "cccdce31d7677a898615dc6676624c41951959082cf21cc8b1d1a5b0697012b8"
+    "sha256": "1cd673e9fbb0934fb5133123399198a9e3be216d36e607422d91fb37fe78dea2"
   },
   {
     "path": "DNA_Software/Launcher/family.html",
@@ -161,7 +173,7 @@
   },
   {
     "path": "DNA_Software/Launcher/install-lock.json",
-    "sha256": "53a79453e932fa93ab10c698c7544ac69b032374492f999c4fdf4a487b1675e2"
+    "sha256": "62a377c88619043b3fdf2463d1583dfbce73beea429afdee7d4f863dccaf9e72"
   },
   {
     "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -185,7 +197,7 @@
   },
   {
     "path": "DNA_Software/Launcher/public_package.py",
-    "sha256": "66d6bddad775576a181d9d13bbd5e631483a79f9135dd18556485f1c6f45660b"
+    "sha256": "845520bf03d98ea5755a9b084c437454c61ef60377d00e223c1fa3911cbb02d8"
   },
   {
     "path": "DNA_Software/Launcher/test_family.py",
@@ -309,7 +321,7 @@
   },
   {
     "path": "DNA_Software/Launcher/local_ai.py",
-    "sha256": "a24a824321045fe3f0671b652761c9f0c6f38fa1624033d3e6fbdb317bc26916"
+    "sha256": "5bc40d5b3a5aa2dcfe78c08a795f4c532d4741f40cc0e3f6448e92c054c7f702"
   },
   {
     "path": "DNA_Software/Launcher/hardware.py",
@@ -321,7 +333,7 @@
   },
   {
     "path": "DNA_Software/Launcher/ai-runtimes.json",
-    "sha256": "6c78db43f7947eb743b39e48a269546fef2761e7de7c217a44e440af8a1dda26"
+    "sha256": "8078951dc23b76bbb42003508ed50deca7f3c57b5e8b541711ae002b24e7d908"
   },
   {
     "path": "DNA_Software/Launcher/mcp_dna.py",
@@ -329,7 +341,7 @@
   },
   {
     "path": "DNA_Software/Launcher/ai-packages.json",
-    "sha256": "c513d8f639f1467e7968dd681ed62d0c7aba4ded328bee64fe0e7e77ebca504b"
+    "sha256": "a5fb40037712ba46a6bd14f58f346b2150bc0f63cc3824022b66f2bceabe781a"
   },
   {
     "path": "DNA_Software/Launcher/test_import_mode.py",
@@ -345,7 +357,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_local_ai.py",
-    "sha256": "3ca2209c00d247fb91bbac21df81138890ad2651865dfbb203bf6ff84fb626bb"
+    "sha256": "9b258cc970dfcee27c1867b0022dc8f4a370770849ab5fe85c0fd1ac004222d2"
   },
   {
     "path": "DNA_Software/Launcher/test_hardware.py",
@@ -677,7 +689,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "a6e6a470da340a7a5929cdef11a6d1af742a2016ab83039e079ce9de649becbf"
+    "sha256": "cca4bb1b040c30a22418b2f5ba796f64fc7858e77c61c7706886ee5d41b9bbaf"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -801,7 +813,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "c4b3648960528cea45e6798bea8166d99033b66f4a6e6e84e2ea133b90b5a059"
+    "sha256": "065e83669fb0255afe785c14037515eca9609b77cb39a8b043ee3e8ffed1a4cf"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -861,7 +873,7 @@
   },
   {
     "path": "DNA_Software/Launcher/command_bus.py",
-    "sha256": "0f809d55e7a234d0e53a46adae81519133215f822967df0b3d2cedb9c70ee212"
+    "sha256": "b6c47cd71c31891bd8b7da815e9007f32fa10d1db15b16b752b4f82e71e97554"
   },
   {
     "path": "DNA_Software/Launcher/agent_control.py",
@@ -957,7 +969,7 @@
   },
   {
     "path": "DNA_Software/Launcher/on_demand.py",
-    "sha256": "287a03a60c2cd459745bb22acf6af80bcd666145140d4e2bd00819544c62fabe"
+    "sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e"
   },
   {
     "path": "DNA_Software/Launcher/Notices/RFMIX-LICENSE.txt",
@@ -965,15 +977,15 @@
   },
   {
     "path": "DNA_Software/Launcher/test_on_demand.py",
-    "sha256": "3c34dbeaec97a01c65e8445a4457890e0f9692e5f3298c2efdf8cdcc8d5636cb"
+    "sha256": "0a007641a9f6bcc41fe1090929aae3fc4f470aa48206b79caca0ef462748379f"
   },
   {
     "path": "DNA_Software/Launcher/tool_runtime.py",
-    "sha256": "d3089713bc119f0f551c773ac2b62651eb49321304f5745377c34a9e79d0181c"
+    "sha256": "02cccc843ad698db131003a13475d34eaaf85f1a64594966fdac2ea7f7d83e9f"
   },
   {
     "path": "DNA_Software/Launcher/test_tool_runtime.py",
-    "sha256": "05bbbc52dfc100050a68c53ee14338b70a344903f871ad79fdbb219611554616"
+    "sha256": "fd414121559f3f81bc2186290cb5cf9b48e8ea16313a598fa413fe4a7c014560"
   },
   {
     "path": "DNA_Software/Launcher/test_rfmix_runtime.py",
@@ -1017,7 +1029,7 @@
   },
   {
     "path": "DNA_Software/Launcher/visual-packages.json",
-    "sha256": "7166208cc84205a658b7ecf90fd855074cfc3b5cf5fe0b36c7a55e2a0e8c8c00"
+    "sha256": "3a66e16954e3b969b24869f0bbf366f852ee1d1abf5fa5db152671cb40d3ec49"
   },
   {
     "path": "DNA_Software/Launcher/test_visual_tools.py",
@@ -1420,8 +1432,28 @@
     "sha256": "4e28e233f65e7109b5c75ca890d6a7fdfe92c1676b9ab1bfcc455fbaff37b79d"
   },
   {
+    "path": "DNA_Software/Start/runtime_patch.py",
+    "sha256": "21b97ef073d2fa133b2682c99aad21f42f4ccf46dd65f26b24ccfd64d1a65fed"
+  },
+  {
+    "path": "DNA_Software/Start/runtime-patches.json",
+    "sha256": "8a2d45932e20108d507c3edeab58f8cc032c4bf645f86e40de7f1afff1baa9ba"
+  },
+  {
+    "path": "DNA_Software/Start/build_pillow310.py",
+    "sha256": "4b2a5694ec91bcc5089878e2d5addd13f3d0d076fc8d1994b20e5d8295f488c5"
+  },
+  {
+    "path": "DNA_Software/Start/deepvariant_compat.py",
+    "sha256": "ae9a4bc74beb9120fc7446ee4dabcebd17784ea640b3788824272390d478e397"
+  },
+  {
+    "path": "DNA_Software/Start/deepvariant-security.txt",
+    "sha256": "8ed204e3bc06326687088b4dcc19e15ddbb6b47a34e20608fa219ad08511d2cd"
+  },
+  {
     "path": "DNA_Software/Start/DNA.ps1",
-    "sha256": "48e43c99e22b9df47ba32281b375cac825354daaeb11b4866279f2841444b94f"
+    "sha256": "d883dcbb9bcd9ecf6c47846aafbc4112cd62eed7912061a792a942ff5cfdac06"
   },
   {
     "path": "DNA_Software/Start/docker-dna.sh",
@@ -1453,19 +1485,19 @@
   },
   {
     "path": "DNA_Software/Start/kiri-nextflow.Dockerfile",
-    "sha256": "059ca12948f365f258b40833075d6a0314290b6b3618220c8479d39676ac3a59"
+    "sha256": "2a1aff17c1220ab162d29104a09c0b1d51c752b0d6068f69c08b8aafe3eaa48f"
   },
   {
     "path": "DNA_Software/Start/kiri-vep.Dockerfile",
-    "sha256": "7e9454723b2831c5acb92680c1e9d963335be5dd94a091b5b6bf57408bfbf2cc"
+    "sha256": "fd4e65098d1a4f17e79a7353c03cf51a7bdc8feb2e5cebefe7767eb1a4c9d0a5"
   },
   {
     "path": "DNA_Software/Start/kiri-deepvariant.Dockerfile",
-    "sha256": "dbad6c61a65d80c242be857feaa0c25c2c813b8dc5d3d1a53af4b624606c29a4"
+    "sha256": "16b9819836ee6e1a6bf18cb9b36317823250dba782621c30c49fd98fd2b672e7"
   },
   {
     "path": "DNA_Software/Start/kiri-deepvariant-gpu.Dockerfile",
-    "sha256": "b5f0944f8f377be7f16b3eef5fa624c9db7b9ea4539a5d3d0018316f8139cd17"
+    "sha256": "05870bea2f80daffc31c69cd15d38af7fbe832b20c8e84d3a96e252d8ca1517f"
   },
   {
     "path": "DNA_Software/Start/kiri-sequence-tools.Dockerfile",
@@ -1473,7 +1505,7 @@
   },
   {
     "path": "DNA_Software/Start/kiri-alignment-qc.Dockerfile",
-    "sha256": "4769ca63c695a3b7539a4faa35dd0e95844a6b6d46c4b5a2796a49a015f8e12b"
+    "sha256": "7a5bfd9d47ed2146bff1c58d59f56499a61867e6be4ca2a9ec14ef65c649fcc4"
   },
   {
     "path": "DNA_Software/Start/kiri-plink.Dockerfile",
@@ -1513,11 +1545,11 @@
   },
   {
     "path": "DNA_Software/Start/kiri-pharmcat.Dockerfile",
-    "sha256": "2a1a283408a589dff0813c251e686a70d9a5fe31805d3a1a48a799a3e11186a7"
+    "sha256": "b250c92b4f429059bf0e873dfdf3ab0a070b8d3e15b60054adf368f2a4be2f8b"
   },
   {
     "path": "DNA_Software/Start/kiri-gatk.Dockerfile",
-    "sha256": "382839e65e894f49e45c3a4fb22a746b1b0405e422ba43786780c245710a5288"
+    "sha256": "383e0b2b5b02f9b3af9f29b68085449c630b733490358cee30607d7e307f382c"
   },
   {
     "path": "DNA_Software/Start/kiri-variants.Dockerfile",
@@ -1701,7 +1733,7 @@
   },
   {
     "path": "docs/DEPENDENCY_LICENSES.md",
-    "sha256": "ae99a21a98f358d10c046ad003ecb83a17c54023831ec75ec7723de57a4a5c35"
+    "sha256": "25584c2249739773dcd4566df03240781d97c2f480d22ca631e7b513c9824a58"
   },
   {
     "path": "docs/DEVELOPMENT.md",
@@ -1769,7 +1801,7 @@
   },
   {
     "path": "docs/TOOL_RUNTIME.md",
-    "sha256": "ab2dd72553d0958d838d90b9ef247071e6e3e3ef9de58c988e4f741d6b58dd94"
+    "sha256": "ada25dadb90a31bbca70abdd9506c44fa14a368240cc81951690074b03747d3f"
   },
   {
     "path": "docs/VALIDATION.md",
@@ -1777,7 +1809,7 @@
   },
   {
     "path": "docs/VERSIONS.md",
-    "sha256": "3937607660666102b9e839137d2d60b3ea2ae17060d8e2e09f8f4bc50a04382c"
+    "sha256": "00cef224c21e4c32700a78ee2acb70a62f1fbd9be6fd516b3b1a137395955961"
   },
   {
     "path": "docs/WORKFLOWS.md",
@@ -2085,151 +2117,151 @@
   },
   {
     "path": "docs/software-data-catalog.json",
-    "sha256": "a350daee2d2727537632f7b732861e24f67c1f061af5ef8ede4aa1b321a80290"
+    "sha256": "28c3ab6c4c73643e1f541d22337d5bfdf06b020f01ad3e30aa2b68b91b518117"
   },
   {
     "path": "site/i18n/am.json",
-    "sha256": "cb55ee04dbd68ad71a7534f5cf2c001c884513a960a33c0578da756579aaf7a5"
+    "sha256": "579307a068e8356a90d96dac5ab67da1389f0288424a51f6a74798e1787757f0"
   },
   {
     "path": "site/i18n/ar.json",
-    "sha256": "e16eeba5cb969fb5b815d905d3e8378f9aa804463714431415a4ba94a41c5f0b"
+    "sha256": "364f4d8795235163e36793270adab122291c3f056201b5bde9e2f2de024b4572"
   },
   {
     "path": "site/i18n/cs.json",
-    "sha256": "1444bcbba5bbf44779f12c10621b1b8a52faa66d187c2b4a2af90fea1980a6fc"
+    "sha256": "75edb7ea93c51d6ac19272a15eebbc89f056a91e81f0f2549f5d31ca345ceae2"
   },
   {
     "path": "site/i18n/de.json",
-    "sha256": "00ec9182591d678d8dbf1fca27e4821b426ab14613fe5d37b36394696a9d2272"
+    "sha256": "cdf0d357006b4b4263d7e0ee954a85e28972e6ca1563a9c6c86d6d59eca6bd32"
   },
   {
     "path": "site/i18n/el.json",
-    "sha256": "94bb11700c497b31bd0b51a1b7c0264b9545d803fd4e73b586da0daa02ff1cf9"
+    "sha256": "7f772a0da9146dd434b6d975a1ae22880aada42fe8eed5606dd8ede976ba6eaa"
   },
   {
     "path": "site/i18n/es.json",
-    "sha256": "c9f7ad3e4454670f1556a5a8352e8f58c261eaa36fe73125e7fac65ebcada9ef"
+    "sha256": "975a40c2bf3b853735bb58b2d1eddcd27f051f13dd2bfd608f2eaa7d9ea47114"
   },
   {
     "path": "site/i18n/fa.json",
-    "sha256": "9c090b92ec988d172c3bef01ead06393c300325605b0600055bacb2a8b10ff4c"
+    "sha256": "1a8f20d031b1f2ffec185716147573b880f1f9f3acf018778f03da3155d0e924"
   },
   {
     "path": "site/i18n/fil.json",
-    "sha256": "1fa83ba87d6001a094c95d22fc2f64d4e5ea20854e5bcae7254e9678047c57fa"
+    "sha256": "35a597837fccbbaa31fdd8778a25ae47b0b1f63791280542e9288ac8e330f99e"
   },
   {
     "path": "site/i18n/fr.json",
-    "sha256": "37ffa2a16e11db2762882aca80bebfb999bca1cc5b6e55e3b2b38e0b12c71a37"
+    "sha256": "4666234172cebdae52fa5a76aa436676bb103b3fbf7aadaefa229dea2eb57d36"
   },
   {
     "path": "site/i18n/ha.json",
-    "sha256": "086464e691a9e17798a63e742409509b45f1ba427eaa13a96ed52705dead1c1b"
+    "sha256": "d9d6d5e66d56d4cc0b4ce45f79c8b5e7bdb7e6edd44bb66cd5bc01b2b62f5056"
   },
   {
     "path": "site/i18n/hi.json",
-    "sha256": "998f388dd9772b96bde29967f1386d63109b22685724d1f3062946729db2414d"
+    "sha256": "2577ac906ee3858184e8f2851a3007b83d5b2841ed8c960ee5d268f9c6890a49"
   },
   {
     "path": "site/i18n/hu.json",
-    "sha256": "9df5589aa6cbcff1d245b0888d829e0c399cfde39c7cfae1b43d868719950713"
+    "sha256": "e9fb12702160e2a9e2558428421d79944982d062cbe625ebb7c952f0b3d08b1e"
   },
   {
     "path": "site/i18n/hy.json",
-    "sha256": "a9dc1480db9c7a5fa8c089c67edbb924e9f1f8cf19d4f9f224a51d2e35fded03"
+    "sha256": "0b34ab2e0a24d806ddf6ceb8c1ae60e43c6e64eeaded4320e6657fd85c2054fc"
   },
   {
     "path": "site/i18n/id.json",
-    "sha256": "9c639eb707e30cb1c52f0af20ce43c45889560d091419d91f236b7d7282b489a"
+    "sha256": "b53a54c229c0dc0015088c5b14aa054a54dbb946b17eac8794797b81bdcc736a"
   },
   {
     "path": "site/i18n/it.json",
-    "sha256": "1ead9ae290892e186165f8439444e6c98fbb3e2cdc052d4b8391644b046670c2"
+    "sha256": "0b2c4e6972f74ed607d674fa5c9e7f00ba3d7c5e9e03e91608b8873fb655eac0"
   },
   {
     "path": "site/i18n/ja.json",
-    "sha256": "4f85d965933d495f2c81da8180860ef7d82b269bf3abb5cb4b507f013eeb8b92"
+    "sha256": "c7433d318b890bddfa3f8e880742b2e40885195b2c1ff845947df18ba694226a"
   },
   {
     "path": "site/i18n/ka.json",
-    "sha256": "93b2e247c44f02465669965a732a432d671bf0e5a83df1704c251598ebe2dd5c"
+    "sha256": "b143ac288390a2e53b082470bb1e733a86cb868eb28dd0e66f02215529967932"
   },
   {
     "path": "site/i18n/ko.json",
-    "sha256": "79a9356a5cf6c6087f6970b43d69692537e605089875d88e6b2174566280f4fa"
+    "sha256": "07efbe40aed69fe85e83314283a4e87c11413f44a508f836752b21336935131e"
   },
   {
     "path": "site/i18n/mn.json",
-    "sha256": "dfb14865bdefe63fce041eaab76c5c652a2289d750a18de9690d51a8d3ccb886"
+    "sha256": "4a8e76e408b811897b12faefbb4fb0ec353ad148c982bc53a2e23c788d0b9cfb"
   },
   {
     "path": "site/i18n/ms.json",
-    "sha256": "87fc080417dee2f16a3d84d30b1eaf608f06566db9efec7974b3d44e0a3de6c5"
+    "sha256": "55b47f2adcc52717e75eb16e3b952ce55aa2cc1b48ff373b1d3f5a2b8bb4b2f7"
   },
   {
     "path": "site/i18n/ne.json",
-    "sha256": "7eb9d6878b59314023e3da60a00c5bfe7695864acfab6e566d53a1078b9cdaf5"
+    "sha256": "eb0476fda26e06422adcc8f11113412e73a9eff81f1eb6449d41aa5524525286"
   },
   {
     "path": "site/i18n/nl.json",
-    "sha256": "7cd726f0f11c62b6ad5e262632200e64a50aff55d08724ab2f24a0a9b5cbbd99"
+    "sha256": "9cb37602b904bf3c116eb32d5b97ee0e68c5dabc147553628c1339411d30e074"
   },
   {
     "path": "site/i18n/pl.json",
-    "sha256": "95fd39671cb2ef2c1a00dd4e2f200fc1ad3f2fc7c2e0f4e606f292197efabfdf"
+    "sha256": "79c042d5777093aa22b8b3bfbbe1fccb7715834fe10a95f5313accbcb9fc7ced"
   },
   {
     "path": "site/i18n/pt.json",
-    "sha256": "5d491208d4659a4f17711dc3722949de7f5793563e95cbdf1e6e333a9b39e89d"
+    "sha256": "10d4db2fe4adedb2a837e442531bc32fd4314cba2653dbcaede9c5b0a3519c71"
   },
   {
     "path": "site/i18n/ro.json",
-    "sha256": "fee549e0c4cc3e0168dc03767e896f339d6f79386f1e3acbbde7707a2c706aec"
+    "sha256": "ed9134c364771b223558ab3a64e7a351ba31f431ad1f930529b8a8cbbce0c315"
   },
   {
     "path": "site/i18n/ru.json",
-    "sha256": "0bcc96291a91452c60b41dd99dc2ef47b2503cf0135f532bfd76904866db07bb"
+    "sha256": "b50da4ec55581d20ba0480c336a640b5ece168dac89f94863688312cad4e66fc"
   },
   {
     "path": "site/i18n/so.json",
-    "sha256": "6ce533f6ccd8246a4af2161e0d108189c0a806be1a76a2a388bff1e171bcabe0"
+    "sha256": "56044f9c6a6a6e50fee0d9afe378479d4ea6cd94f3a37a1db97be2bc8184f6c0"
   },
   {
     "path": "site/i18n/sv.json",
-    "sha256": "12bb339f8672a1edd2c09ac4080119c58afe788cb30f987d46b3333673d43160"
+    "sha256": "ca9d6c23bf8b0220aa5752e4d50d28f7f663d1dd925a47ea0a9517180acae18c"
   },
   {
     "path": "site/i18n/sw.json",
-    "sha256": "6bb26affee80a9d66b4da8ff437999d1a1704b917d16445adc717efb7c745e84"
+    "sha256": "6d4d35740a0933feb0d53b13e58fb25084985f5312e10453d792a97ddbfaf5c2"
   },
   {
     "path": "site/i18n/th.json",
-    "sha256": "efb8f788d68f98d6fe86bfb581f3caadefa9e5371f9db57f64da64c2e3ad42ed"
+    "sha256": "e2b1a4d4f676041c34f5b6747d68047304fc3b1a88729c3f2f5d8ea2f9cbd3a1"
   },
   {
     "path": "site/i18n/tr.json",
-    "sha256": "a256d7f11586f74a056e9f78b786ec04d0a9d56932d70bfd0393a392c2cd74ee"
+    "sha256": "b26cb2ea58725b454d2f5791d2b8b9525b1f3b5df497848746ef87fe7aed8d25"
   },
   {
     "path": "site/i18n/uk.json",
-    "sha256": "32cc6fe66152b71c369038f493e12a5f44918ec0c01da0de59fa9f34bcdde782"
+    "sha256": "094e3c635dec7e80677c57f2d5db0c521f42850977485a3360eadbc37bc7b2d0"
   },
   {
     "path": "site/i18n/ur.json",
-    "sha256": "00e7fc45889f12e4b71c00dc85c199360ae22e686bfcf9fa410ee9fe3d465caa"
+    "sha256": "f5f5edbe49f6757b256786dc1aa43289c56fca7395ecab4515fa99cfa3b990a5"
   },
   {
     "path": "site/i18n/vi.json",
-    "sha256": "d98e0c1fbea033e5a4f3ae03ad6f13fae546ab69086e7368d473ba7119397402"
+    "sha256": "dda881172a7d3a1679daf16f6538725160f39afadc4618a77221a8aca8a10d54"
   },
   {
     "path": "site/i18n/zh-Hans.json",
-    "sha256": "078076ba87d332512a3e832d41ad53a53a97db3278aa6f283088fa7ab31332cc"
+    "sha256": "ef76f6ab86ed33519f41ec548269584e8b603a6bd827d97ce42b39b8454b62cd"
   },
   {
     "path": "site/index.html",
-    "sha256": "ca50e328c3731e1d4e1483da043a5f295baccf450337880e0c8849e00a2d7e77"
+    "sha256": "082b408619064bcf96090269571c4c85e2a8b4b3047a5b8d1b1fb4988061f30f"
   },
   {
     "path": "site/language.js",
@@ -2249,6 +2281,6 @@
   },
   {
     "path": "docs/RELEASE_VALIDATION.md",
-    "sha256": "292cc70e44f22448055e7c3e9b9870884d8a8de61a6e00043f1492adc1ade807"
+    "sha256": "e056255f7608ff6add72e99117b5a539ffaf9f54700aff28d552b3c59dccdd8e"
   }
 ]

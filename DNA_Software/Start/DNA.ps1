@@ -81,6 +81,9 @@ switch($Action){
     }
     'IGV' {
         if(-not $taskJava){throw 'Install the optional Java runtime before starting IGV.'}
+        if(-not $taskPython){throw 'Complete Core setup before checking IGV security.'}
+        & $taskPython.FullName (Join-Path $taskSoftware 'Launcher/runtime_security.py') --repair igv
+        if($LASTEXITCODE -ne 0){throw 'IGV security repair could not be verified; launch stopped.'}
         $taskIgvName=($taskJavaLock.items | Where-Object id -eq 'igv-2-19-8').name
         $taskIgv=Join-Path $taskSoftware ('Windows/IGV/'+$taskIgvName)
         $taskIgvHome=Join-Path $taskUser 'IGV'

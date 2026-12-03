@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 import on_demand as demand
 import system_tools
+import runtime_security
 
 
 class DemandTests(unittest.TestCase):
@@ -86,10 +87,17 @@ class DemandTests(unittest.TestCase):
                 patch.object(demand, "Path", path_type),
                 patch.object(demand.os, "name", "posix"),
                 patch.object(demand, "fetch", return_value=source) as fetch,
+                patch.object(
+                    runtime_security,
+                    "prepared",
+                    side_effect=lambda tool: demand.fetch("nextflow-dist"),
+                ),
+                patch.object(runtime_security, "mark_installed") as mark,
             ):
                 path = path_type(demand.install("nextflow")["path"])
                 self.assertEqual(demand.host_command("nextflow"), str(path))
             fetch.assert_called_once_with("nextflow-dist")
+            mark.assert_called_once_with("nextflow")
             self.assertEqual(path.read_bytes(), source.read_bytes())
             self.assertTrue(os.access(path, os.X_OK))
 
@@ -108,6 +116,7 @@ class DemandTests(unittest.TestCase):
                     patch.object(demand, "ROOT", folder),
                     patch.dict(demand.NEXTFLOW_DIST, {"relative_path": "nextflow"}),
                     patch.object(demand, "native_pipeline_source", return_value=folder),
+                    patch.object(runtime_security, "cached", return_value=launcher),
                     patch.object(
                         demand,
                         "kiri_sequence_tool",

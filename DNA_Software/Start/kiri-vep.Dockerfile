@@ -1,4 +1,4 @@
-FROM docker.io/ensemblorg/ensembl-vep@sha256:6972667883d89b9fa55e5cbe94f1b4c259ebc6bbd178310cef78f617e055eb75
+FROM docker.io/ensemblorg/ensembl-vep@sha256:2a46b0ba4ac544a87136aad92af92050ccbbf09098c1ce306d7e88ef7ed19aa3
 USER root
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get purge -y linux-libc-dev && rm -rf /var/lib/apt/lists/*
 RUN (vep --help > /tmp/vep-help 2>&1 || grep -q "ensembl-vep" /tmp/vep-help) && grep -q "ensembl-vep" /tmp/vep-help && rm /tmp/vep-help

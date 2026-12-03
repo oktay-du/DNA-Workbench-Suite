@@ -171,7 +171,7 @@ program version printed by the binary. The recipe names the branch in
 | `linux-shell` | Ubuntu 24.04 LTS | `` | `manual` | https://github.com/microsoft/WSL |
 | `mosdepth` | v0.3.15 | `` | `binary` | https://github.com/brentp/mosdepth |
 | `multiqc` | — | `—` | `pip` | https://github.com/MultiQC/MultiQC |
-| `nextflow` | 26.10.7 | `` | `nextflow` | https://github.com/nextflow-io/nextflow |
+| `nextflow` | 26.11.0-edge | `` | `nextflow` | https://github.com/nextflow-io/nextflow |
 | `open-cravat` | 3.2.4 | `6a561c4c44ae` | `pip` | https://github.com/KarchinLab/open-cravat |
 | `opencravat-models` | — | `—` | `opencravat-models` | https://github.com/KarchinLab/open-cravat |
 | `peddy` | — | `—` | `isolated-pip` | https://github.com/brentp/peddy |
@@ -218,7 +218,7 @@ Other tools stay at `route` until a run is recorded.
 
 Kiri image tags and digests live in `system_tools`. RFMix uses
 `dna-workbench/rfmix:security-20261203`. VEP uses the patched local image
-`dna-workbench/vep:security-20261203`. Managed tags resolve to immutable image IDs
+`dna-workbench/vep:security-1.0.11`. Managed tags resolve to immutable image IDs
 after the engine architecture check. DeepVariant's CPU and GPU recipes
 are Linux x64. `kiri_sequence_tool` returns no DeepVariant or Nextflow
 image when the engine is ARM64, except the macOS DeepVariant route after
@@ -286,7 +286,7 @@ The pinned image started on GitHub `ubuntu-24.04` and `ubuntu-24.04-arm`
 (14 November 2026, 01:10 Europe/Berlin, commit `933c81b`).
 `prepare_vep_image` pulled the index. The engine image id matched the
 config digest for that architecture. `vep --help` printed
-`ensembl-vep : 116.1` on both hosts. The source archive pin remains
+`ensembl-vep : 116.3` on both hosts. The source archive pin remains
 `release/116.3`. This start did not download the cache and did not
 write `vep_annotation.vcf`. Windows and macOS runners cannot start this
 Linux image; they run the pull and command checks only.

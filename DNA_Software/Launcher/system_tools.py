@@ -54,7 +54,7 @@ KIRI_BCFTOOLS_IMAGE = (
 )
 KIRI_LOCAL_BCFTOOLS_IMAGE = "dna-workbench/bcftools:security-20261203"
 KIRI_SEQUENCE_IMAGE = "dna-workbench/sequence-tools:security-20261203"
-KIRI_ALIGNMENT_IMAGE = "dna-workbench/alignment-qc:security-20261203"
+KIRI_ALIGNMENT_IMAGE = "dna-workbench/alignment-qc:security-1.0.11"
 KIRI_PLINK_IMAGE = "dna-workbench/plink:security-20261203"
 KIRI_PCA_IMAGE = "dna-workbench/pca:security-20261203"
 KIRI_BEAGLE_IMAGE = "dna-workbench/beagle:security-20261203"
@@ -64,22 +64,22 @@ KIRI_WHATSHAP_IMAGE = "dna-workbench/whatshap:security-20261203"
 KIRI_TRUVARI_IMAGE = "dna-workbench/truvari:security-20261203"
 KIRI_HAPLOGREP_IMAGE = "dna-workbench/haplogrep:security-20261203"
 KIRI_YHAPLO_IMAGE = "dna-workbench/yhaplo:security-20261203"
-KIRI_PHARMCAT_IMAGE = "dna-workbench/pharmcat:security-20261203"
-KIRI_GATK_IMAGE = "dna-workbench/gatk:security-20261203"
+KIRI_PHARMCAT_IMAGE = "dna-workbench/pharmcat:security-1.0.11"
+KIRI_GATK_IMAGE = "dna-workbench/gatk:security-1.0.11"
 KIRI_VARIANTS_IMAGE = "dna-workbench/variants:security-20261203"
 KIRI_OPENCRAVAT_IMAGE = "dna-workbench/opencravat:security-20261203"
 KIRI_RFMIX_IMAGE = "dna-workbench/rfmix:security-20261203"
 KIRI_NEXTFLOW_SOCKET = "/var/lib/kiri-daemon/.kiri/run/docker.sock"
-KIRI_NEXTFLOW_IMAGE = "dna-workbench/nextflow:security-20261203"
-KIRI_DEEPVARIANT_IMAGE = "dna-workbench/deepvariant:security-20261203"
+KIRI_NEXTFLOW_IMAGE = "dna-workbench/nextflow:security-1.0.11"
+KIRI_DEEPVARIANT_IMAGE = "dna-workbench/deepvariant:security-1.0.11"
 DEEPVARIANT_GPU_PROBE = (
     "import tensorflow as tf; "
     "tf.config.set_soft_device_placement(False)\n"
     "with tf.device('/GPU:0'):\n"
     "    assert float(tf.linalg.matmul(tf.ones([1,1]), tf.ones([1,1])).numpy()[0,0]) == 1"
 )
-DEEPVARIANT_GPU_IMAGE = "dna-workbench/deepvariant-gpu:security-20261203"
-KIRI_VEP_IMAGE = "dna-workbench/vep:security-20261203"
+DEEPVARIANT_GPU_IMAGE = "dna-workbench/deepvariant-gpu:security-1.0.11"
+KIRI_VEP_IMAGE = "dna-workbench/vep:security-1.0.11"
 KIRI_TASK_TOOLS = {
     "variant_convert": {"bcftools"},
     "vcf_qc": {"bcftools"},

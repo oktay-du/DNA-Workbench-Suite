@@ -1,44 +1,60 @@
-# Release 1.0.10 validation and remaining security work
+# Release 1.0.11 validation and remaining security work
 
-Windows x64 (AMD64, AMD and Intel CPUs) is the primary desktop target. Linux, macOS and ARM packages remain compatibility previews. A successful package build does not prove that every external tool runs on that platform. GPU support requires a successful runtime probe; it is not inferred from a graphics-card name.
+Windows x64 (AMD64, AMD and Intel CPUs) is the primary target. Linux, macOS and ARM packages remain compatibility previews. Package builds, command/help checks and complete calculations are different kinds of evidence. No clinical validation is claimed.
+
+## Whole-suite upstream check
+
+The December 3, 2026 check inventories all 47 installable tools, 74 main download entries, Windows ARM64 companion pins, 21 local container recipes, service images and 400 distinct component/source records. It includes Python lockfiles, Java repair libraries, browser packages, AI runtimes, NuGet, CI actions and quality tools. GitHub releases, prereleases, recent tags and exact development commits are retained; PyPI, npm, NuGet and Maven candidates are checked separately. Manufacturer updates have priority over local repairs.
+
+Run `python scripts/Check-Upstream.py --output <private-output.json>` with the development requirements and an authenticated GitHub CLI. `--inventory-only` performs no network requests. It does not install candidates, alter pins, import application modules or inspect profiles/references. Failed queries are errors. The sanitized [upstream audit](../security/upstream-audit-1.0.11.json) distinguishes source/version discovery from runtime validation. Scientific datasets and model weights retain their existing pinned revisions; discovery of a newer snapshot is not permission to replace evidence.
+
+Selected updates include llama.cpp b12939, Nextflow 26.11.0-edge, VEP 116.3, cryptography 51.0.0, ReportLab 5.1.3, SeqViz 3.10.26, the optional Manifold pin and resolved foundation dependencies. Browser/build tooling also receives compatible updates. The pinned Windows CPython 3.12.16 archive uses the December 1 manufacturer rebuild. This manifest change does not certify every pre-existing installation as already upgraded.
+
+Preview availability alone is not a promotion criterion. Gramps 6.1 beta, JBrowse 5 beta, PGS Calculator 3 alpha, JupyterLab 4.7 beta and IGV 3 beta remain candidates for adapter/workflow validation. GenomeSpy 1.3 was inspected but its isolated browser module request was repeatedly reset on this host; the existing 1.2 pin is retained. Kiri 0.3.0 is a host security-update candidate; this work does not install/restart Kiri or claim that AVG certificate interception is repaired.
 
 ## Executed locally
 
+Only disposable synthetic inputs were used. No personal DNA or family data was scanned, moved or uploaded.
+
 | Check | Evidence and scope |
 | --- | --- |
-| Windows x64 Beagle | Native patched Temurin 21.0.13.1+2, 24 synthetic samples and 100 variants; output has 100 phased records. |
-| Windows x64 GATK ValidateVariants | Native Java execution processed the same 100 synthetic variants. REF/IDS validation was excluded because this fixture has no reference/dbSNP input. |
-| VEP container | Patched Linux x64 image annotated a synthetic variant offline with CSQ output; existing shared VEP 116 GRCh38 cache mounted read-only, network disabled and host user UID selected. |
-| Nextflow container | Patched Linux x64 image starts Nextflow 26.10.7 and Docker CLI 29.9.3 without network access. This is a startup check, not a complete Sarek/PGS run. |
-| DeepVariant CPU container | Patched Linux x64 image starts the 1.10.0 CLI and imports TensorFlow. No complete variant-calling run or GPU execution is claimed. |
-| Browser report isolation | Real Chromium, synthetic reports: parent access denied; attempted fetch, image and frame-navigation requests to another loopback origin blocked. |
-| POSIX credential storage | Linux tests cover atomic private-key publication, interrupted writes and recovery on saving a new credential. |
+| Windows x64 Beagle | Patched Temurin 21.0.13.1+2; 24 synthetic samples and 100 variants produce 100 phased records. |
+| Windows x64 GATK | Original and repaired 4.7.0.0 create a sequence dictionary and validate 100 synthetic SNPs against their generated reference. CI also validates its 100-record fixture. Spark workflows beyond the registered validation route are not certified. |
+| Managed GATK image | Temurin 21.0.13.1+2 on Noble; checksum-pinned manufacturer Samtools/HTSlib 1.25 creates the synthetic FASTA index and GATK validates 100 records. Both source licenses are retained. The final image uses the vendor JRE and its CA trust store; build-only compiler dependencies are absent. |
+| GATK relocated Guava | A locally compiled MapMaker backport deserializes a one-entry synthetic map with a maximum claimed initial capacity under a 64 MiB heap. This check also runs before each repaired JAR is published locally. |
+| Windows x64 PharmCAT | Original and repaired 3.4.0 generate matcher, phenotype and HTML reports from synthetic reference genotypes at the public PharmCAT positions. JSON matches after excluding timestamps only. |
+| Windows x64 IGV | Original and repaired 2.19.9 index the same synthetic VCF; index bytes match. The new Guava module requires an additional pinned failureaccess JAR, which is included. This is not a complete interactive viewer test. |
+| Nextflow | Official edge and repaired edge execute the same offline local-executor workflow and produce ACGT. The final Noble image also starts Docker CLI 29.9.3, contains curl/procps and retains the vendor Java CA trust store. Sarek 3.11 and PGS 2.3 help/startup checks also passed; these are not complete calculations. Complete Sarek/PGS workflows on the new edge runtime are not certified. |
+| DeepVariant CPU | Complete WGS make-examples, small/main-model inference, postprocessing, VCF/gVCF and report generation on 100 synthetic reads around one locus. Output records match the unchanged official 1.10.0 CPU image. The low-confidence synthetic locus remains a NoCall; no biological accuracy claim is inferred. |
+| VEP 116.3 | Offline annotation of a synthetic GRCh38 variant produces a CSQ record using the existing shared release-116 reference cache mounted read-only. No cache copy is created. |
+| Protobuf | Ordinary Any decoding succeeds; nested Any input is rejected at the configured recursion cap. The exact-source backport runs this regression during the local image build. |
+| Local AI | Native Windows x64 llama.cpp b12939 loads the existing checksum-verified public Qwen model and answers through the authenticated loopback chat-completions API. Accelerator/GPU execution is not claimed. |
+| SeqViz | Real headless Chromium renders a synthetic 16-base sequence through 3.10.26. |
 
-Windows CI also executes the native Beagle/GATK fixtures in `scripts/Smoke-Windows-X64.py`. CI jobs separately report synthetic tests, source quality, native contracts and package builds. macOS/ARM build results must not be presented as complete scientific workflow validation. No real Kiri endpoint or macOS/ARM GPU was available for this local validation; local Linux containers used the WSL Docker engine on this computer.
+Local Linux containers use this computer's WSL Docker engine, not a real Kiri endpoint. No macOS/ARM GPU was available. CPU evidence must not be presented as validation of the GPU recipe. Native Java smoke tests are reproducible through `scripts/Smoke-Windows-X64.py --store <software-only-cache>` and run in Windows CI.
 
-## Security changes
+The 1.0.10 CLI/import checks missed a DeepVariant regression: removing Pillow broke actual calculations. This release restores image support using current security code and adds a full synthetic comparison. An unused-looking dependency must not be removed on the strength of a help check.
 
-Interactive reports run in a sandbox without same-origin access, with restrictive content security policies. Desktop service stderr is drained with bounded storage to prevent pipe deadlocks. AppImage updates validate and refresh managed code files while preserving local configuration and reference links. AppImage build tools and WebView2 downloads have explicit checksum pins. Java runtimes use a version-specific installation path. Linux Python packages no longer share the Windows wheel directory.
+The final local source checks passed Ruff, web quality and the native Windows serialization/startup contracts. The full Python regression run contains 553 tests with 21 explicitly skipped. Bandit reports 107 findings (92 low and 15 medium); Bearer reports 217. All reported source sites receive an exact-source boundary review in `security/ReviewedFindings.json`; raw findings are retained. These reviews do not suppress third-party runtime findings. The 15 declared Python dependency reports and the complete npm audit report no known vulnerabilities in their checked pins.
 
-Managed container tags were renewed so old image caches are not silently reused. Recipes upgrade OS packages; the Nextflow recipe replaces its obsolete embedded Docker client with a checksum-pinned source build. VEP and DeepVariant use patched local recipes. Windows x64 setup can build the DeepVariant CPU recipe in the suite's WSL Docker engine as well as Kiri, and checks its version offline; WSL host preparation remains explicit. DeepVariant omits unused Pillow image-file loading because upstream Python 3.10 cannot install the fixed Pillow 13 series. This does not constitute end-to-end DeepVariant validation.
+## Local repair behavior
 
-## Remaining upstream findings
+Original vendor archives remain unchanged. `runtime-patches.json` binds each Java repair to the exact original SHA-256, replacement-library size/hash and builder code. A mismatched original, signed application JAR, changed cached output or unknown local launcher/library modification blocks automatic repair. New upstream notices remain in the result. Locally modified vendor JARs, wheels and container images are not published as release assets.
 
-The package inventory was scanned with Trivy 0.77.0 on 2026-12-03. Counts are inventory findings, not a count of confirmed exploitable application defects. A sanitized inventory is in [the audit record](../security/runtime-audit-1.0.10.json). Database updates can change these counts.
+Installed managed tools are checked on a background worker; previews remain read-only. Known previous managed images can be rebuilt on an already available local Kiri endpoint. WSL is not started merely for a check. The worker does not install every optional tool or read DNA. Execution guards verify the selected repaired route before a job starts. `app.runtime_security` and `app.repair_runtime` expose finite, typed repairs through the shared CLI/JSON/MCP registry. The managed Windows IGV launch also checks its repair. Non-Windows host IGV remains under its package manager.
 
-| Current component | Remaining high / critical findings | Qualification |
-| --- | --- | --- |
-| PharmCAT 3.4.0 | 2 high | Bundled Guava and Beanutils. Latest checked official release still contains them. |
-| GATK 4.7.0.0 | 52 high, 1 critical | Several bundled dependencies need an upstream rebuild. |
-| IGV 2.19.9 | 12 high, 1 critical | Updating IGV did not replace all flagged bundled dependencies. |
-| Patched Nextflow 26.10.7 | 1 high, 0 critical | Bundled Guava; obsolete Docker CLI findings removed. |
-| Patched DeepVariant CPU 1.10.0 | 667 high, 35 critical | All critical records concern linux-libc-dev kernel headers; remaining high records include Python dependencies. |
-| Patched VEP 116.1 | 633 high, 35 critical | All critical records concern linux-libc-dev kernel headers; no high/critical package fix was offered by the configured repositories at scan time. |
+AI runtimes use release-specific directories on Windows x64 as well as other targets. Existing installations can update the runtime in the background while reusing the same verified model file. Changed/custom model bytes are retained and block automatic replacement; a fresh installation does not download an optional model on startup.
 
-GATK/IGV's critical Netty finding is [CVE-2026-75595](https://github.com/advisories/GHSA-c4c3-7fpv-j4q5), an SNI/mTLS server-routing bypass under the conditions described by the advisory. The registered local validation command and IGV client are not configured as that server. This narrows that finding's relevance; it does not dismiss unrelated findings or declare these tools vulnerability-free. Containers share the host kernel: kernel-header inventory records are not evidence that the container runs a separate vulnerable kernel. The host still needs OS updates.
+DeepVariant retains the vendor TensorFlow/model stack. Pillow 13 native security code is compiled locally for Python 3.10; Keras 3.15.1 receives a locally recorded Python compatibility metadata adaptation without changing its code. Protobuf 4.25.8 receives the upstream Any recursion fix rather than forcing an incompatible major dependency. GATK's relocated Guava 14 retains its ABI and version while receiving the bounded-allocation source backport. The older version metadata stays visible to scanners.
 
-Vendor JARs were not repacked with arbitrarily substituted dependencies. Such changes require compatibility and scientific regression testing. The suite cannot promise that every external tool is free of vulnerabilities; the remaining vendor findings stay visible. Beagle/Haplogrep JARs without recognized dependency metadata have limited scanner coverage, even when the reported finding count is zero. GPU images and the other refreshed optional recipes require their own build/workflow checks before production use.
+References remain outside images and use the configured shared location. These changes do not migrate references, create new Linux/C: reference copies or remove user files.
 
-## Reference storage
+## Remaining findings and limits
 
-Updates preserve `References` and `DNA_Software/UserData/Launcher/reference-location.json`. On the configured installation this resolves to `D:/DNA_Workbench/References`. Synthetic checks use this shared cache read-only and do not duplicate references into the checkout or container layers. Personal DNA, medical records and result files are outside this audit.
+The [runtime audit](../security/runtime-audit-1.0.11.json) preserves raw inventory counts, artifact hashes and specific backport evidence. Counts are not a count of confirmed exploitable application defects. A zero scanner result is not a security guarantee.
+
+PharmCAT, repaired Nextflow, repaired IGV and the refreshed VEP image have no reported high/critical inventory findings in the checked artifacts. GATK still reports the backported Guava 14 version and two unfixed Jetty 9.4 findings. DeepVariant still reports the backported Protobuf 4.25.8 version. These specific fixes do not justify hiding unrelated findings. Medium/low findings remain in the audit.
+
+The optional Gramps Web image is also scanned. Its current pin reports 742 high and 15 critical records; the checked 26.11.3 manufacturer image reduces high records to 672 but retains 15 critical records in FFmpeg, libsoup and libxml2 packages. The scanner offered no configured Debian package fix for those critical records. The newer image still embeds API 3.26.0, while upstream API 3.26.2 exists. It is not silently promoted as a security-fixed service. The loopback-only service binding remains; this is not a finding of confirmed remote exploitation. A compatible source-level service/media update needs separate testing before deployment to a family database.
+
+Beagle/Haplogrep JARs with incomplete dependency metadata have limited scanner coverage. Source-built Samtools/HTSlib identification is established by its verified archive and executed version/FASTA-index checks; an OS package scanner alone cannot certify that source-built code. Other host Samtools installations and optional images are source/version-inventoried; they do not inherit the calculation proofs above. Host OS updates, drivers and an updated container host remain separate from application package updates. No TLS/AVG protection or scanner gate is disabled.

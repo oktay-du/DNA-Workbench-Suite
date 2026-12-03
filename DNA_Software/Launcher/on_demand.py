@@ -46,20 +46,20 @@ PIP = {
     "snps": "snps==2.12.1",
     "pysam": "pysam==0.24.1",
     "multiqc": "multiqc==1.35",
-    "plotly": "plotly==7.1.0",
+    "plotly": "plotly==7.2.0",
     "open-cravat": "open-cravat==3.2.4",
     "yhaplo": "yhaplo[vcf,plot]==2.1.17",
 }
 PIP["pyliftover"] = "pyliftover==0.4.1"
 PIP.update(
     {
-        "storybook-pdf": "reportlab==5.1.2 / pypdf==7.2.0",
-        "helix-3d": "manifold3d==3.5.4 / numpy==2.5.5",
+        "storybook-pdf": "reportlab==5.1.3 / pypdf==7.2.0",
+        "helix-3d": "manifold3d==3.5.5 / numpy==2.5.5",
     }
 )
 PIP["sequence-python"] = "biopython==1.88 / pyfastx==2.3.1 / numpy==2.5.5"
 PIP.update({"biopython": "biopython==1.88", "pyfastx": "pyfastx==2.3.1"})
-PIP["seqviz"] = "seqviz==3.10.25"
+PIP["seqviz"] = "seqviz==3.10.26"
 PIP["document-reader"] = "pypdf==7.2.0"
 TOOLS = {
     "document-translation": (
@@ -390,7 +390,9 @@ def windows_kiri_pipeline(task):
     source = native_pipeline_source(tool)
     if not (source / "main.nf").is_file():
         return None
-    launcher = ROOT / NEXTFLOW_DIST["relative_path"]
+    launcher = __import__("runtime_security").cached("nextflow")
+    if launcher is None:
+        return None
     if not launcher.is_file():
         return None
     route = kiri_sequence_tool("nextflow")
@@ -406,7 +408,7 @@ def install_native_nextflow():
     import tempfile
 
     target = native_nextflow_path()
-    source = fetch("nextflow-dist")
+    source = __import__("runtime_security").prepared("nextflow")
     with tempfile.TemporaryDirectory(dir=target.parent) as stage:
         executable = Path(stage) / target.name
         shutil.copyfile(source, executable)
@@ -1541,6 +1543,15 @@ def install_on_linux_host(tool):
 
 
 def install(tool, license_reviewed=False):
+    result = _install(tool, license_reviewed)
+    if tool in {"gatk", "pharmcat", "nextflow"} or (tool == "igv" and os.name == "nt"):
+        import runtime_security
+
+        runtime_security.mark_installed(tool)
+    return result
+
+
+def _install(tool, license_reviewed=False):
     if tool not in TOOLS:
         raise ValueError("Unbekanntes Werkzeug.")
     if tool == "rfmix" and not (license_reviewed or rfmix_license_reviewed()):
@@ -1575,7 +1586,7 @@ def install(tool, license_reviewed=False):
             raise RuntimeError(
                 "The patched Nextflow image is not runnable on this host."
             )
-        launcher = fetch("nextflow-dist")
+        launcher = __import__("runtime_security").prepared("nextflow")
         return {
             "tool": "nextflow",
             "status": "Patched local Nextflow image ready",
@@ -1711,7 +1722,7 @@ def install(tool, license_reviewed=False):
         )
         if tool == "storybook-pdf":
             args = [
-                "reportlab==5.1.2",
+                "reportlab==5.1.3",
                 "pypdf==7.2.0",
                 "pillow==13.0.0",
                 "charset-normalizer==3.5.2",
@@ -1719,7 +1730,7 @@ def install(tool, license_reviewed=False):
         if tool == "document-reader":
             args = ["pypdf==7.2.0"]
         if tool == "helix-3d":
-            args = ["manifold3d==3.5.4", "numpy==2.5.5"]
+            args = ["manifold3d==3.5.5", "numpy==2.5.5"]
         if tool in ("sequence-python", "biopython", "pyfastx"):
             args = [
                 "--no-deps",
@@ -1767,16 +1778,11 @@ def install(tool, license_reviewed=False):
             "status": "Portable UGENE extracted; GUI starts only when requested",
         }
     if recipe == "gatk":
-        archive = fetch(artifact)
-        apt("openjdk-17-jre-headless unzip")
-        lines += [
-            "mkdir -p /opt/dna/tools",
-            "unzip -qo " + Q(linux_path(archive)) + " -d /opt/dna/tools",
-            "test -f /opt/dna/tools/gatk-4.7.0.0/gatk-package-4.7.0.0-local.jar",
-        ]
+        jar = __import__("runtime_security").prepared("gatk")
+        apt("openjdk-21-jre-headless")
         wrapper(
             "gatk",
-            'exec /usr/bin/java -jar /opt/dna/tools/gatk-4.7.0.0/gatk-package-4.7.0.0-local.jar "$@"',
+            "exec /usr/bin/java -jar " + Q(linux_path(jar)) + ' "$@"',
         )
         lines.append("/opt/dna/bin/gatk --version")
         return {
@@ -1785,7 +1791,11 @@ def install(tool, license_reviewed=False):
             "status": "GATK installed and version command checked",
         }
     if recipe == "windows-zip":
-        archive = fetch(artifact)
+        archive = (
+            __import__("runtime_security").prepared("igv")
+            if tool == "igv"
+            else fetch(artifact)
+        )
         dest = (
             ROOT
             / "DNA_Software/Windows"
@@ -1863,7 +1873,7 @@ def install(tool, license_reviewed=False):
     elif tool == "fastp":
         apt("fastp")
     elif tool == "nextflow":
-        archive = fetch("nextflow-dist")
+        archive = __import__("runtime_security").prepared("nextflow")
         apt("openjdk-21-jre-headless")
         lines += [
             "mkdir -p /opt/dna/cache/nextflow /opt/dna/sources/nextflow-assets",
@@ -1933,7 +1943,7 @@ def install(tool, license_reviewed=False):
         apt("openjdk-21-jre-headless")
         wrapper("beagle", "exec java -jar " + Q(linux_path(jar)) + ' "$@"')
     elif tool == "pharmcat":
-        jar = fetch(artifact)
+        jar = __import__("runtime_security").prepared("pharmcat")
         apt("openjdk-21-jre-headless")
         wrapper("pharmcat", "exec java -jar " + Q(linux_path(jar)) + ' "$@"')
     elif tool == "plink2" and arm_guest:

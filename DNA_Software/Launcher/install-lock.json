@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "app_version": "1.0.10",
+  "app_version": "1.0.11",
   "release_repository": "oktay-du/DNA-Workbench-Suite",
   "items": [
     {
       "id": "python-windows",
-      "name": "cpython-3.12.16+20261026-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "name": "cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
       "version": "3.12.16",
-      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.12.16%2B20261026-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-      "relative_path": "DNA_Software/Downloads/cpython-3.12.16+20261026-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-      "expected_bytes": 22014416,
-      "expected_sha256": "1f2ab53880fc67ea323398c6388e05af28addc99a8e389209f08a51fdff4b149",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "relative_path": "DNA_Software/Downloads/cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "expected_bytes": 22379892,
+      "expected_sha256": "952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97",
       "source": "https://github.com/astral-sh/python-build-standalone",
       "group": "core",
       "target": "DNA_Software/Windows/Python/cpython-3.12.16-windows-x86_64-none"
@@ -524,16 +524,17 @@
     },
     {
       "name": "nextflow-io/nextflow",
-      "url": "https://codeload.github.com/nextflow-io/nextflow/tar.gz/de707574a458f4f762310e9563b8c245f9be054f",
-      "relative_path": "DNA_Software/Sources/nextflow-io_nextflow__de707574a458.tar.gz",
-      "version": "v26.10.5",
+      "url": "https://codeload.github.com/nextflow-io/nextflow/tar.gz/1deee7c285c0b86f33d0b18b470389934d0eecdf",
+      "relative_path": "DNA_Software/Sources/nextflow-io_nextflow__1deee7c285c0.tar.gz",
+      "version": "v26.11.0-edge",
       "source": "https://github.com/nextflow-io/nextflow",
       "license": "Apache-2.0",
-      "commit": "de707574a458f4f762310e9563b8c245f9be054f",
+      "commit": "1deee7c285c0b86f33d0b18b470389934d0eecdf",
       "id": "nextflow-io-nextflow",
       "group": "sources",
-      "expected_sha256": "d1ecd22ab3ea4291a1ae655ee5aba48476955afb6908a54ec4484500359f8728",
-      "checksum_origin": "locally recorded from downloaded public archive; not independent publisher signature"
+      "expected_sha256": "49f026e9b4a585679b46325e80df47cd396d1354ad229f009cf38ddf233bb475",
+      "checksum_origin": "locally recorded from downloaded public archive; not independent publisher signature",
+      "expected_bytes": 9311429
     },
     {
       "name": "nf-core/sarek",
@@ -742,16 +743,16 @@
     },
     {
       "id": "nextflow-dist",
-      "name": "nextflow-26.10.7-dist",
-      "version": "26.10.7",
-      "url": "https://github.com/nextflow-io/nextflow/releases/download/v26.10.7/nextflow-26.10.7-dist",
-      "expected_sha256": "c54cd4b7be058e8954180b378a8efa6d61085bc433d7d9b06ec2cad2ad6580a6",
-      "relative_path": "DNA_Software/Downloads/nextflow-26.10.7-dist",
+      "name": "nextflow-26.11.0-edge-dist",
+      "version": "26.11.0-edge",
+      "url": "https://github.com/nextflow-io/nextflow/releases/download/v26.11.0-edge/nextflow-26.11.0-edge-dist",
+      "expected_sha256": "634d12a9d827103023a82f21260b941735887cb8e9ae97110e63cbd99f4615b0",
+      "relative_path": "DNA_Software/Downloads/Nextflow/nextflow-26.11.0-edge-dist",
       "source": "https://github.com/nextflow-io/nextflow",
       "license": "Apache-2.0",
       "group": "pipelines",
       "optional": true,
-      "expected_bytes": 49107977
+      "expected_bytes": 37804196
     },
     {
       "id": "gatk-4-7-0-0",

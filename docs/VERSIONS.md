@@ -2,7 +2,7 @@
 
 Pins, archive presence, package metadata and successful execution are different evidence. No private DNA or local account paths are exported. Reference and model licenses remain separate.
 
-Catalog snapshot: 2026-11-08 · suite 1.0.10
+Catalog snapshot: 2026-12-03 · suite 1.0.11
 
 Large files are optional and downloaded separately. Retrieval labels are not source publication dates. Unknown sizes/checksums are intentionally left unknown.
 
@@ -232,7 +232,7 @@ Versions below were read from this installation’s distribution metadata. They 
 | [jupyterlab_server](https://pypi.org/project/jupyterlab_server/) | 2.28.1 | See distribution license |
 | [kaleido](https://pypi.org/project/kaleido/) | 0.2.1 | MIT |
 | [lark](https://pypi.org/project/lark/) | 1.3.1 | MIT |
-| [manifold3d](https://pypi.org/project/manifold3d/) | 3.5.4 | See distribution license |
+| [manifold3d](https://pypi.org/project/manifold3d/) | 3.5.5 | See distribution license |
 | [Markdown](https://pypi.org/project/Markdown/) | 3.11.2 | BSD-3-Clause |
 | [markdown-it-py](https://pypi.org/project/markdown-it-py/) | 4.2.0 | See distribution license |
 | [MarkupSafe](https://pypi.org/project/MarkupSafe/) | 3.0.4 | BSD-3-Clause |

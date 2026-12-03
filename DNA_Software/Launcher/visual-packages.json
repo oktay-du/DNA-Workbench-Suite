@@ -45,9 +45,9 @@
   },
   "seqviz": {
     "kind": "npm",
-    "version": "3.10.25",
-    "url": "https://registry.npmjs.org/seqviz/-/seqviz-3.10.25.tgz",
-    "integrity": "sha512-qq2pzNuJRLMzebieI4W6I9LxuD6JGXTDvujQTQ1SBoCUknpOLJkZp1KagkPLcDX7TJqQ5l+m9G5ICy4VKpckNA==",
+    "version": "3.10.26",
+    "url": "https://registry.npmjs.org/seqviz/-/seqviz-3.10.26.tgz",
+    "integrity": "sha512-XkfVYVd1kHy8NzdgbcoWws+LZE/HkuSgmx0s5G8kZD4VtBNIQlSYk++wD0tlKhiRIZzx/LwKTfpE7+4ZZo4tRg==",
     "entry": "dist/seqviz.min.js"
   }
 }
