@@ -99,12 +99,13 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B404",
       "code_sha256": "0b6175c8e62a6c1e49d04e774ed2220a176e25f5835b9e91519644b1cd5fefc2",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -141,7 +142,7 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "fcd2008ee15cc24aeac4530473e633b653d5fee07828f10345c365e1b43873a6",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -149,14 +150,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "4ee013f7a6d0c4b9cb248c9804c084cd0b64789c4be5bd321c88ea15a618ec77",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -164,14 +166,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "e48aa40765de0886b74520ec8ed2d4436fb86f5a88413b4a47a9a453101e1014",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -179,26 +182,28 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B606",
       "code_sha256": "7748a78ee8c890fa453eae84b042fc1d7fd1319323129e29227818acf17913c6",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "os.startfile opens the fixed suite job directory or a URL selected from the constant loopback-service map. Neither executable text nor an untrusted URL is passed to a shell.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "e7f4ccf4ae60cb4d57fbd5e49dde215e4e7c7511dc0fda768dc2f8983ca952dd",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -206,14 +211,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "2600e93ae00c61f6a435a90156606e889f4b96e9ee8e85367d6467b68207f967",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -221,14 +227,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "96afd178caab00a16c5972b95882a6a92bc736eb68105ae9c32140e6d493d2e0",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -236,19 +243,21 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B606",
       "code_sha256": "b9cf2265b302149ff6b7b567c91a05edfaab339962d97f9dfc4d6844a22a64fb",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "os.startfile opens the fixed suite job directory or a URL selected from the constant loopback-service map. Neither executable text nor an untrusted URL is passed to a shell.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -354,7 +363,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "e46e1dcacdd843e2ac1a7fee15e65e86d621b9780f57280018723ab6a4bb0ca9",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -362,14 +371,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1968bdaa0ddb61024c3b504202b0e27074fbaf6578c5f2494f9afd33e25ae0da",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -377,7 +387,8 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -399,7 +410,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "8481db053172b2dea656e272c3e31689268143d9f7022d57b6bc42c483892290",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -407,14 +418,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1b76ca3750f0f1f4afdaf895c5524e71b1130cf03d1febc5ffcca7f119c084fc",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -422,14 +434,15 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "43973cac3b888177eda85807006a63dd34f0e2d0534eaa3b7de0c7fb25503e39",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -437,46 +450,50 @@
         "test_agent_control",
         "test_on_demand"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/plugin_hub.py",
       "rule": "B404",
       "code_sha256": "5ba503bcbb9757d88afdd1d320e51e673591bd22ea0599b69eed664ec35c3ea6",
-      "file_sha256": "f0ad27ae43cf344b443ac0113ab608b92629f392d1bb7582dd4f5ca710cc97e9",
+      "file_sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a",
       "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/plugin_hub.py",
       "rule": "B603",
       "code_sha256": "77752fe7cc7b64cda61dd3737f3b83f3c7dcf57f9dedcebb988cb1f0b1cbf60e",
-      "file_sha256": "f0ad27ae43cf344b443ac0113ab608b92629f392d1bb7582dd4f5ca710cc97e9",
+      "file_sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/plugin_hub.py",
       "rule": "B603",
       "code_sha256": "cd2c75a6786b7602e1c9006dbc509ea8a9689e1c64a311600e66f0fcc8b9990e",
-      "file_sha256": "f0ad27ae43cf344b443ac0113ab608b92629f392d1bb7582dd4f5ca710cc97e9",
+      "file_sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -733,25 +750,27 @@
       "path": "scripts/Security-Audit.py",
       "rule": "B404",
       "code_sha256": "455625c54d4f926809e4ee340dba3cec39563d4ff276160394dc7ba4feba727f",
-      "file_sha256": "fb714991bbf37904458d38eb40a11586a583bf877e131be78e46aca8ff13946b",
+      "file_sha256": "c07c3a0c72f9f26f5a932131230f0458896fed50e416601da995f5b2b1b63fe6",
       "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "scripts/Security-Audit.py",
       "rule": "B603",
       "code_sha256": "b30d7456d908e0d9e86d582761b9286147a887573f912435bacad07875450ac3",
-      "file_sha256": "fb714991bbf37904458d38eb40a11586a583bf877e131be78e46aca8ff13946b",
+      "file_sha256": "c07c3a0c72f9f26f5a932131230f0458896fed50e416601da995f5b2b1b63fe6",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -772,14 +791,15 @@
       "path": "scripts/Security-Audit.py",
       "rule": "B603",
       "code_sha256": "3abd31089406041e07d05220ddd60053c4468891e044cc7672a29ecd5457de6c",
-      "file_sha256": "fb714991bbf37904458d38eb40a11586a583bf877e131be78e46aca8ff13946b",
+      "file_sha256": "c07c3a0c72f9f26f5a932131230f0458896fed50e416601da995f5b2b1b63fe6",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -800,82 +820,88 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "2585541b1cdb3685233e886e1e49a34c18356a8b7b32a367d3c205687d9d0496",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Local tool execution uses argument vectors with shell=False. Executables and Python import snippets come from the curated registry or fixed suite workers; user path arguments are not interpolated into executable code. Generated Bash values use shlex.quote.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "bf961aaf80c9887adce2b7544f014edf7df6d0e8642f1fe9551c1b5400a12344",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Local tool execution uses argument vectors with shell=False. Executables and Python import snippets come from the curated registry or fixed suite workers; user path arguments are not interpolated into executable code. Generated Bash values use shlex.quote.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "9296df13b6bad7d396f4fc246d45a73407d7d99580bf0eb68e1115cf8ecaa4e1",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Local tool execution uses argument vectors with shell=False. Executables and Python import snippets come from the curated registry or fixed suite workers; user path arguments are not interpolated into executable code. Generated Bash values use shlex.quote.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "5f41c8d719be8f299196a0a2abe424fc5e016824792bfcb805daec8394ffbd7c",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Local tool execution uses argument vectors with shell=False. Executables and Python import snippets come from the curated registry or fixed suite workers; user path arguments are not interpolated into executable code. Generated Bash values use shlex.quote.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/plugin_hub.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "67c322bf020476b88fe520d6683db266b4ba62825c0a9d3e179f86989e4ed69b",
-      "file_sha256": "f0ad27ae43cf344b443ac0113ab608b92629f392d1bb7582dd4f5ca710cc97e9",
+      "file_sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a",
       "reason": "Local tool execution uses argument vectors with shell=False. Executables and Python import snippets come from the curated registry or fixed suite workers; user path arguments are not interpolated into executable code. Generated Bash values use shlex.quote.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/plugin_hub.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "62868ca222861a657b1b36e3a8391406251a75e856870ef74b73b0622cf87fa9",
-      "file_sha256": "f0ad27ae43cf344b443ac0113ab608b92629f392d1bb7582dd4f5ca710cc97e9",
+      "file_sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a",
       "reason": "Local tool execution uses argument vectors with shell=False. Executables and Python import snippets come from the curated registry or fixed suite workers; user path arguments are not interpolated into executable code. Generated Bash values use shlex.quote.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -962,26 +988,28 @@
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_dangerous_insert_html",
       "code_sha256": "43af1af9d126953d19119d1f835498525f8e61f42887d4abef103ffa3e60a7a9",
-      "file_sha256": "6c7baa4543192fc23cf1a5172f4ef6cd8763084856a17e87e787d9faad14c7eb",
+      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
       "reason": "The reported statements assign textContent or append DOM nodes through a helper with constant tag names. They do not assign innerHTML, outerHTML or insertAdjacentHTML. Untrusted profile/report text is rendered as text, not executable markup.",
       "tests": [
         "test_agent_control",
         "test_visual_tools"
       ],
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed."
+      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_dangerous_insert_html",
       "code_sha256": "641adae45d2f29596d0ce109dc6434790e2da97588c858b3aa9e7d1609a2a39c",
-      "file_sha256": "6c7baa4543192fc23cf1a5172f4ef6cd8763084856a17e87e787d9faad14c7eb",
+      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
       "reason": "The reported statements assign textContent or append DOM nodes through a helper with constant tag names. They do not assign innerHTML, outerHTML or insertAdjacentHTML. Untrusted profile/report text is rendered as text, not executable markup.",
       "tests": [
         "test_agent_control",
         "test_visual_tools"
       ],
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed."
+      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1075,7 +1103,8 @@
       "tests": [
         "tools/quality/run.mjs positive controls"
       ],
-      "file_sha256": "24a4e1f3a3718eae6f57071960b398e94b567b1dfe62d7acb1e818ac7d3b633d"
+      "file_sha256": "dbc5520492646e493ddf912120db68b7c449e6c2f107781399a295184ab33ea8",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1345,36 +1374,39 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "ffbed60910bdd97a29f9fe5ed39b536841f371263feb68d18553634175e24ca4",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The local worker reads its explicit request file and validated user-selected data paths; the authenticated API creates requests in identifier-checked profile/job folders. Fixed output names remain in that job.",
       "tests": [
         "test_security_boundaries"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "8180c3e53f97c3216e321f8b8554fd43e85c27b0a1151631b40a45275365bb74",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The local worker reads its explicit request file and validated user-selected data paths; the authenticated API creates requests in identifier-checked profile/job folders. Fixed output names remain in that job.",
       "tests": [
         "test_security_boundaries"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "f397a0f23cfb4373f62019b62bcbc0e6ee93fbf4975f167d3bdf90cbee03f38e",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The local worker reads its explicit request file and validated user-selected data paths; the authenticated API creates requests in identifier-checked profile/job folders. Fixed output names remain in that job.",
       "tests": [
         "test_security_boundaries"
       ],
-      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed."
+      "diff_review": "Reviewed new fixed-name research dispatch and durable status writer. Existing process, folder ownership and argument boundaries remain intact; tests test_research_explorer/test_durable_store and full regressions passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1458,33 +1490,36 @@
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "818f4fcb1bc95ff3a44b1024a28c0c1dbd051a42ee9aacbb2c2a02a1b76db762",
-      "file_sha256": "a3fb52d090f9a04df6448bd6c9bf2965eadac29c1a079b41832772414d780dcb",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "Local Linux worker paths are explicit command arguments quoted by the launcher. The helper reads analysis inputs and writes within its supplied job output.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "5556e70f81497c05e8e33c69d96787e306c62572699afa9baa427ee55fbe45c4",
-      "file_sha256": "a3fb52d090f9a04df6448bd6c9bf2965eadac29c1a079b41832772414d780dcb",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "Local Linux worker paths are explicit command arguments quoted by the launcher. The helper reads analysis inputs and writes within its supplied job output.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "a02407d6c3833c625d89dea1ddc0673ce81b4592a0869d460c1af92cecba02d5",
-      "file_sha256": "a3fb52d090f9a04df6448bd6c9bf2965eadac29c1a079b41832772414d780dcb",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "Local Linux worker paths are explicit command arguments quoted by the launcher. The helper reads analysis inputs and writes within its supplied job output.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1496,7 +1531,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1508,7 +1544,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1520,7 +1557,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1532,7 +1570,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1544,7 +1583,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1556,7 +1596,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1568,7 +1609,8 @@
         "test_optional_assets",
         "test_security_boundaries"
       ],
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018"
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -1630,11 +1672,12 @@
       "path": "DNA_Software/Launcher/plugin_hub.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "83d1a610d999f5da725ee966cd0ccca31fd975c4540a9e127b392a60af37951d",
-      "file_sha256": "f0ad27ae43cf344b443ac0113ab608b92629f392d1bb7582dd4f5ca710cc97e9",
+      "file_sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a",
       "reason": "Source downloads use a curated project ID lookup and a fixed audit manifest; arbitrary scraped project links cannot supply executable paths or commands.",
       "tests": [
         "test_plugins"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2475,22 +2518,24 @@
       "path": "DNA_Software/Launcher/family.py",
       "rule": "python_lang_path_using_user_input",
       "code_sha256": "da6d14b4a93df6e0f7448246937ff8f784983a035fd0b5c688d0fb9db32550bf",
-      "file_sha256": "e3a3bfe04cb817c20534374f67176e733c430b730ab00bc4481f82a8d5985ebd",
+      "file_sha256": "cccdce31d7677a898615dc6676624c41951959082cf21cc8b1d1a5b0697012b8",
       "reason": "Routes map to constant static asset paths; explicit local CLI imports are OS-user actions. Authenticated profile commands use validated IDs.",
       "tests": [
         "test_family"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/family.py",
       "rule": "python_lang_path_using_user_input",
       "code_sha256": "173a0bd19c8303bc3e9b3ed050cc7a8699d9e747adbf9faed75e89414176c149",
-      "file_sha256": "e3a3bfe04cb817c20534374f67176e733c430b730ab00bc4481f82a8d5985ebd",
+      "file_sha256": "cccdce31d7677a898615dc6676624c41951959082cf21cc8b1d1a5b0697012b8",
       "reason": "Routes map to constant static asset paths; explicit local CLI imports are OS-user actions. Authenticated profile commands use validated IDs.",
       "tests": [
         "test_family"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2535,8 +2580,9 @@
         "test_agent_control"
       ],
       "code_sha256": "ecd30a5edec6aa3c0dfd82d52efc1f3a4521ee5249cfb28fd19aca45ece4823c",
-      "file_sha256": "6c7baa4543192fc23cf1a5172f4ef6cd8763084856a17e87e787d9faad14c7eb",
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed."
+      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
+      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2555,24 +2601,26 @@
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_observable_timing",
       "code_sha256": "d0f4c8df09974eb17df58451e9c59ae6b8b3f2b878521f8c684e5262436f48de",
-      "file_sha256": "6c7baa4543192fc23cf1a5172f4ef6cd8763084856a17e87e787d9faad14c7eb",
+      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
       "reason": "The comparison is between UI route names for navigation, not secret tokens or authentication material. Constant-time comparison is not applicable.",
       "tests": [
         "test_agent_control"
       ],
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed."
+      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_observable_timing",
       "code_sha256": "2bff5f066f70f0608ee7243dddf04a4f6cb873f6c9818aa2e6c19a69b6332903",
-      "file_sha256": "6c7baa4543192fc23cf1a5172f4ef6cd8763084856a17e87e787d9faad14c7eb",
+      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
       "reason": "The comparison is between UI route names for navigation, not secret tokens or authentication material. Constant-time comparison is not applicable.",
       "tests": [
         "test_agent_control"
       ],
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed."
+      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2634,7 +2682,8 @@
       "tests": [
         "tools/quality/run.mjs positive controls"
       ],
-      "file_sha256": "24a4e1f3a3718eae6f57071960b398e94b567b1dfe62d7acb1e818ac7d3b633d"
+      "file_sha256": "dbc5520492646e493ddf912120db68b7c449e6c2f107781399a295184ab33ea8",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2676,11 +2725,12 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "6d83cf6f53cb13afeefc2ac2d26e2b43a10235e493add2c2f53043a5b47a3c5a",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Cancel on Windows sends a numeric process-group id to wsl.exe kill. The id is read from the job's own pid file and must be digits. Linux cancel uses os.killpg instead.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_linux_bash_jobs_skip_the_windows_host"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -2699,26 +2749,28 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a22a1fed863800caf61ab1653079699b7f41d3d2f8887c0c5d66e43fab316486",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "The installer runs a script it just wrote. On Windows the vector is wsl.exe with a fixed distro and user. On Linux the vector is bash and that script path. shell=True is not used.",
       "tests": [
         "test_on_demand",
         "test_tool_hosts.ToolHostTests.test_linux_file_is_installed_without_wsl"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "3de990f439d70968f16cb412f77120955c64743505bbe8ba4c51839691eacdd8",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "The argument vector is the current interpreter, pip, a fixed option list, the suite package folder, and requirement pins from the tool table. The tool id must already be a declared recipe.",
       "tests": [
         "test_on_demand.OnDemandTests.test_linux_pip_install_uses_the_suite_folder",
         "test_on_demand.OnDemandTests.test_linux_multiqc_wrapper_calls_the_suite_module"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2747,11 +2799,12 @@
       "path": "DNA_Software/Launcher/desktop_host.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "c9005a55e70b28ba23b02ab39a6b6fd4a2ed585f39758ed84fbce4dd691e3087",
-      "file_sha256": "0fb921b0379eca76f60f44f6e7c8dc7ef5f2872298366d6f56c613f98b104b5d",
+      "file_sha256": "d31948e7fad875dec224ffa61e0d6ac03b7787d2b0eabb2b5ccf66b10cf11759",
       "reason": "The service file is service.json inside a temporary directory this process created. The desktop reads that file only to learn the loopback URL.",
       "tests": [
         "test_desktop_host"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2769,11 +2822,12 @@
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "299265a3706048506804f4a4a8a0907d677e34b7cfb740f20214a5cc56acc4ad",
-      "file_sha256": "a3fb52d090f9a04df6448bd6c9bf2965eadac29c1a079b41832772414d780dcb",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "The reader opens one selected chip file. A synthetic table is accepted only when the first line carries the educational marker and every row has four expected fields.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_synthetic_chip_inspect_writes_a_count"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2791,11 +2845,12 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0b97d3e29399fa2e56718640e121ab2f35e22926d72124db5237ab92578f39a4",
-      "file_sha256": "b512fef5800d55e092b6c9f20c2352dc2592ff9c865c20391ae8b3b7a767f8e6",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
       "reason": "The archive path is the release zip chosen by the build command. The zip is created from the public allowlist, not from a request path.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_linux_zip_contains_the_desktop_launcher"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -2895,123 +2950,134 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "88a7b2a3ac2dfe0945077e2a365c119b7bb7c9a9afa8e974abaa84d5ccb85e3f",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "plan selects a registered asset and resolves the declared cache path via security_paths.contained. This read verifies the already-cached bytes against the pinned SHA-256 without replacing the file.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "372fd4d7a69569ddc56a4d7fda66de11f2161a1c1fd66dfc9aae66515b31831f",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "The directory is either the parent of the contained registry cache path or the asset-specific staging folder already resolved by plan. A download URL or response cannot supply a destination.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "fec44dd5e569f4ebadb8772cba0ce49751538e14a7c99281d4acb4f17df29233",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "The download temporary file has an internally generated UUID name under the resolved cache/staging folder. Exclusive creation avoids overwriting an existing entry.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "4938cfee2c58f396e1f78ff17c82fb996421b23b9d111552f417c01710a09198",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "On Windows rename publishes the completed temporary file without replacing an existing destination. Its target is the contained registry path or the contained staging folder with a digest-prefixed registry filename.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "49d86893f5ee26c9555b88bb78a955c3de2671f50492dc9bf5d4b82677f8746f",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "The destination was selected only from contained catalog paths. If another writer already published it, the read compares bytes by SHA-256 and leaves a different file in place.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "95ed07ded4efd91ae174cf0462fd133508335505735ad58cc33d9fd04186736b",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "The finally block cleans up the unique UUID-named temporary file in the resolved managed directory. No request argument is passed to unlink.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "e056cda6bca54d3c1448ff1c16ebff2bd21e9674233dfe67f5f91bce44f781c2",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "MD5 is enabled only for legacy transfer checks declared by the registry and is explicitly marked usedforsecurity=False. A pinned SHA-256 is required for the active cache. Other downloads stay in manual staging.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "43c5bb7d7c59e1f8cd9b8ca92b97b433c7cf22e502889af4816e812924a35f06",
-      "file_sha256": "b94d00c205455e336dda284b588d286fe3508bd31bb914a0f95419eae16dd018",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
       "reason": "Updating the optional publisher MD5 is a legacy transfer check only. SHA-256 is computed independently for every download. Files without a pinned SHA-256 are stored for manual review.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/family.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "c0f39a0e7372a48190b1f371522f534e03562a2b9d43404ca803d612d189f072",
-      "file_sha256": "e3a3bfe04cb817c20534374f67176e733c430b730ab00bc4481f82a8d5985ebd",
+      "file_sha256": "cccdce31d7677a898615dc6676624c41951959082cf21cc8b1d1a5b0697012b8",
       "reason": "The request path is used only as an exact lookup key in STATIC_WEB_FILES or localization.ui_assets(). The former contains fixed bundled filenames and the latter constructs paths from the bundled manifest after validating each language code and flag. Unregistered requests never produce a filesystem path.",
       "tests": [
         "test_embedded_service",
         "test_localization.LocalizationTests.test_interface_languages_have_local_dictionaries_and_flags"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/desktop_host.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "bcf5319980190a47f1d8a8ff6ef0c6116af054a8e63be43257a9c1f3133910f5",
-      "file_sha256": "0fb921b0379eca76f60f44f6e7c8dc7ef5f2872298366d6f56c613f98b104b5d",
+      "file_sha256": "d31948e7fad875dec224ffa61e0d6ac03b7787d2b0eabb2b5ccf66b10cf11759",
       "reason": "The macOS viewer is a fixed executable inside the installed app bundle. The service URL must be a credential-free HTTP loopback workspace URL before launch and the Swift viewer repeats the check. The process receives an argument vector without a shell.",
       "tests": [
         "test_desktop_host.DesktopHostTests.test_workspace_url_rejects_anything_except_loopback"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "7d3d539c398f14d64afc855635d29202c8a7657fe666fa2105b12aec8febc520",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The launcher passes a typed argument vector to Popen without a shell. Workflow and host adapters supply the executable; user file paths are arguments. The platform change only adds the POSIX session flag.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_tool_contracts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -3126,11 +3192,12 @@
       "path": "DNA_Software/Launcher/desktop_host.py",
       "rule": "B603",
       "code_sha256": "9409dbd2c727dd1a60050801111b8ac38b0f21c171530f0b2e90d7608c6002bf",
-      "file_sha256": "0fb921b0379eca76f60f44f6e7c8dc7ef5f2872298366d6f56c613f98b104b5d",
+      "file_sha256": "d31948e7fad875dec224ffa61e0d6ac03b7787d2b0eabb2b5ccf66b10cf11759",
       "reason": "Runs the fixed viewer inside the installed macOS app bundle with a validated loopback URL. The argument vector is passed without a shell and the native viewer checks the URL again.",
       "tests": [
         "test_desktop_host.DesktopHostTests.test_workspace_url_rejects_anything_except_loopback"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -3148,12 +3215,13 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "226b663f25fb6078b5edcc99bd120e7f66fe883552365708884be0393ea41c3a",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Workflow and host adapters construct typed argument vectors and pass file paths as data. The POSIX session flag changes process grouping without invoking a shell.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_tool_contracts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -3250,157 +3318,170 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "fc454775f3d94964a07abf909886b6f29578cb311ae8ff1bee8ae01e0097b368",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
       "tests": [
         "test_tool_hosts"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B404",
       "code_sha256": "a3dcb9eb716a0dc36fd90b1fd7521d2fa3b3c67ce9ae3eac5cb3e694001b4f20",
-      "file_sha256": "b512fef5800d55e092b6c9f20c2352dc2592ff9c865c20391ae8b3b7a767f8e6",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B603",
       "code_sha256": "ec1430c61b1aa8927dd7817a4c5672737cc740e03b3eb706078a83cd5d89a023",
-      "file_sha256": "b512fef5800d55e092b6c9f20c2352dc2592ff9c865c20391ae8b3b7a767f8e6",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
       "reason": "The macOS package builder invokes an absolute Apple tool path and a fixed compiler. The target is selected from the supported architecture pair, with fixed source and a temporary output path passed as separate arguments.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "830aa3f831afe060dc8201c3a80a9cbed70c8126a1ea4d3e3f875a03d1e15aa4",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Starts an installed desktop tool selected by a fixed tool map. The resolver returns an argument vector with the optional document as an absolute path, without shell interpretation.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_native_launch_reports_nonzero_exit"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "0073350b0d30d8a8852e180e88387f2af6a6108bbecf8318efa2b4c0dfc7c9a0",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Uses the absolute macOS system opener and the fixed workspace project folder. No shell interprets the arguments.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_macos_launch_uses_system_open"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "23596bdc9faeeb7a150b8b3a17fc2b7b0e92fb7ff6e75826e2491a9e77e8bd66",
-      "file_sha256": "87365dd3bd528fc069435f877b820fc323abdee406d4adc5d690f39bc6efe672",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Uses the absolute Linux desktop opener and the fixed workspace project folder. No shell interprets the arguments.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_macos_launch_uses_system_open"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "7d3d539c398f14d64afc855635d29202c8a7657fe666fa2105b12aec8febc520",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The worker launches an argument vector from the registered job adapters without invoking an OS shell. Container shell commands are fixed templates and runtime arguments interpolated into them are quoted or typed.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_tool_contracts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "e64143f55b2e09644625f57a9a47861f6baf3b16e01e66ecca770014f1c9cd73",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Cleanup receives the same resolved runtime prefix as launch, followed by the fixed rm -f command and a UUID-generated container name. Arguments go directly to the runtime.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "2585541b1cdb3685233e886e1e49a34c18356a8b7b32a367d3c205687d9d0496",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Only the local UGENE recipe selects the executable from the installed UGENE directory. The optional user-selected document is a separate argument.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "bf961aaf80c9887adce2b7544f014edf7df6d0e8642f1fe9551c1b5400a12344",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Only the fixed family and visual actions reach this branch and the executable path is fixed to the suite launcher.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "36a4168079e2cf661b880a60edcc72df6ad6032ddbac4eaba77bde66dd30f85e",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The desktop tool resolver returns an argument vector from the fixed tool map with an optional absolute document path. The vector is passed directly without shell expansion.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "9296df13b6bad7d396f4fc246d45a73407d7d99580bf0eb68e1115cf8ecaa4e1",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The array starts the Windows system PowerShell with the fixed suite script. This call is limited to the Linux and Jupyter menu actions.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "5f41c8d719be8f299196a0a2abe424fc5e016824792bfcb805daec8394ffbd7c",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The array starts the Windows system PowerShell with the fixed suite script. The action comes from the registered job catalog, rather than user-provided script text.",
       "tests": [
         "test_security_boundaries",
         "test_plugins",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -3433,168 +3514,182 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "ffbed60910bdd97a29f9fe5ed39b536841f371263feb68d18553634175e24ca4",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The checksum helper reads an explicitly selected local input stream, or a result already produced in its job. This operation neither constructs an output path nor modifies the input.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "c15804c33113dba7e39391951686c9c35504d6648147f6204fe854824a3a68a8",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "3865910f251ce87c51f2dfc98f75a492bb5f7df731e3c683df609767b8899d34",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "d8018d241c8098ba0d90bb31c9ace0c570cbaaa81566e37c3c4a68d343fb069c",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "19589e34ef8082566bc0942ca7e5581f84b6229a40d1e9329c2fc88b5efd0f4d",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "4534d8e5311e2ef17b6a18fb5b19fefa1054b0610bfa8079a6ba8a592a465845",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "5787eaee3cc22cc9744b459fc912a2d8773c84e0754cdbe6fba611727a7025b7",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "ed22aa341d7a84f715e264f5efa31acd69be014b89c8bc459f4048a02789022b",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Kiri uses a per-job TemporaryDirectory and a fixed or validated output list. Before publication, output files and report trees are rejected if they contain links or unexpected file types. Published names are known result names or basenames from the isolated staging directory.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "8180c3e53f97c3216e321f8b8554fd43e85c27b0a1151631b40a45275365bb74",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The compression task opens only a user-selected source for reading and writes a gzip under the managed job results using the source basename.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "f397a0f23cfb4373f62019b62bcbc0e6ee93fbf4975f167d3bdf90cbee03f38e",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The exporter copies a selected local input to the fixed Files subdirectory of its managed job, with a numeric prefix and basename. It verifies the resulting bytes.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "818f4fcb1bc95ff3a44b1024a28c0c1dbd051a42ee9aacbb2c2a02a1b76db762",
-      "file_sha256": "2cdd754b3bbbf3778d9f4d111360e847cbd42a07326d3f0d5bcc9de997fc7085",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "The helper writes a fixed report.html under a caller-provided local job folder or isolated container output mount. The title is HTML-escaped.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "299265a3706048506804f4a4a8a0907d677e34b7cfb740f20214a5cc56acc4ad",
-      "file_sha256": "2cdd754b3bbbf3778d9f4d111360e847cbd42a07326d3f0d5bcc9de997fc7085",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "The helper reads the selected local chip file or the fixed isolated container input mount. No output name is derived from the path.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_synthetic_chip_inspect_writes_a_count"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "5556e70f81497c05e8e33c69d96787e306c62572699afa9baa427ee55fbe45c4",
-      "file_sha256": "2cdd754b3bbbf3778d9f4d111360e847cbd42a07326d3f0d5bcc9de997fc7085",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "The helper writes the fixed VCF filename to the managed job results folder or the isolated container output mount.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/linux_helpers.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "a02407d6c3833c625d89dea1ddc0673ce81b4592a0869d460c1af92cecba02d5",
-      "file_sha256": "2cdd754b3bbbf3778d9f4d111360e847cbd42a07326d3f0d5bcc9de997fc7085",
+      "file_sha256": "0d15e7b71c80e3c0641c3616bd5617a1691a029124e3841eaf914b4a45348593",
       "reason": "The helper reads the PLINK sample table provided by the managed job. Its outputs use fixed names.",
       "tests": [
         "test_security_boundaries"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
@@ -3811,220 +3906,237 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B404",
       "code_sha256": "0b6175c8e62a6c1e49d04e774ed2220a176e25f5835b9e91519644b1cd5fefc2",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "226b663f25fb6078b5edcc99bd120e7f66fe883552365708884be0393ea41c3a",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Workflow and host adapters construct typed argument vectors and pass file paths as data. The POSIX session flag changes process grouping without invoking a shell.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_tool_contracts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "6d83cf6f53cb13afeefc2ac2d26e2b43a10235e493add2c2f53043a5b47a3c5a",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Cancel on Windows sends a numeric process-group id to wsl.exe kill. The id is read from the job's own pid file and must be digits. Linux cancel uses os.killpg instead.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_linux_bash_jobs_skip_the_windows_host"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B108",
       "code_sha256": "cc4bbcd0dd2f1cf6fc27b6da87d869118c97979469e9bc09cf9e3219ae90d533",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The /tmp argument mounts a temporary filesystem inside the isolated container. It is not a host path or a predictable host file; the runtime initializes the mount with nosuid and nodev.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B108",
       "code_sha256": "8f76ef86256fea53d459ddec004acbc85de3abe36f22cc238950f6634e32eb2e",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The /tmp argument mounts a temporary filesystem inside the isolated container. It is not a host path or a predictable host file; the runtime initializes the mount with nosuid and nodev.",
       "tests": [
         "test_security_boundaries",
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "fcd2008ee15cc24aeac4530473e633b653d5fee07828f10345c365e1b43873a6",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "4ee013f7a6d0c4b9cb248c9804c084cd0b64789c4be5bd321c88ea15a618ec77",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "e48aa40765de0886b74520ec8ed2d4436fb86f5a88413b4a47a9a453101e1014",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "830aa3f831afe060dc8201c3a80a9cbed70c8126a1ea4d3e3f875a03d1e15aa4",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Starts an installed desktop tool selected by a fixed tool map. The resolver returns an argument vector with the optional document as an absolute path, without shell interpretation.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_native_launch_reports_nonzero_exit"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "0073350b0d30d8a8852e180e88387f2af6a6108bbecf8318efa2b4c0dfc7c9a0",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Uses the absolute macOS system opener and the fixed workspace project folder. No shell interprets the arguments.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_macos_launch_uses_system_open"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "23596bdc9faeeb7a150b8b3a17fc2b7b0e92fb7ff6e75826e2491a9e77e8bd66",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Uses the absolute Linux desktop opener and the fixed workspace project folder. No shell interprets the arguments.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_macos_launch_uses_system_open"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B606",
       "code_sha256": "7748a78ee8c890fa453eae84b042fc1d7fd1319323129e29227818acf17913c6",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "os.startfile opens the fixed suite job directory or a URL selected from the constant loopback-service map. Neither executable text nor an untrusted URL is passed to a shell.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "e7f4ccf4ae60cb4d57fbd5e49dde215e4e7c7511dc0fda768dc2f8983ca952dd",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "2600e93ae00c61f6a435a90156606e889f4b96e9ee8e85367d6467b68207f967",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "96afd178caab00a16c5972b95882a6a92bc736eb68105ae9c32140e6d493d2e0",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
         "test_on_demand"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B606",
       "code_sha256": "b9cf2265b302149ff6b7b567c91a05edfaab339962d97f9dfc4d6844a22a64fb",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "os.startfile opens the fixed suite job directory or a URL selected from the constant loopback-service map. Neither executable text nor an untrusted URL is passed to a shell.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "fc454775f3d94964a07abf909886b6f29578cb311ae8ff1bee8ae01e0097b368",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_tool_hosts",
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "e46e1dcacdd843e2ac1a7fee15e65e86d621b9780f57280018723ab6a4bb0ca9",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4033,14 +4145,15 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1968bdaa0ddb61024c3b504202b0e27074fbaf6578c5f2494f9afd33e25ae0da",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4049,28 +4162,30 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a22a1fed863800caf61ab1653079699b7f41d3d2f8887c0c5d66e43fab316486",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "The installer runs a script it just wrote. On Windows the vector is wsl.exe with a fixed distro and user. On Linux the vector is bash and that script path. shell=True is not used. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
         "test_tool_hosts.ToolHostTests.test_linux_file_is_installed_without_wsl",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "8481db053172b2dea656e272c3e31689268143d9f7022d57b6bc42c483892290",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4079,14 +4194,15 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1b76ca3750f0f1f4afdaf895c5524e71b1130cf03d1febc5ffcca7f119c084fc",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4095,14 +4211,15 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "3de990f439d70968f16cb412f77120955c64743505bbe8ba4c51839691eacdd8",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "The argument vector is the current interpreter, pip, a fixed option list, the suite package folder, and requirement pins from the tool table. The tool id must already be a declared recipe. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand.OnDemandTests.test_linux_pip_install_uses_the_suite_folder",
@@ -4110,14 +4227,15 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "43973cac3b888177eda85807006a63dd34f0e2d0534eaa3b7de0c7fb25503e39",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4126,7 +4244,8 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -4183,83 +4302,90 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0b97d3e29399fa2e56718640e121ab2f35e22926d72124db5237ab92578f39a4",
-      "file_sha256": "43679f43e047243d36ae70b32899596f7d1727380d418274f8ce149eb2694f9c",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
       "reason": "The archive path is the release zip chosen by the build command. The zip is created from the public allowlist, not from a request path.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_linux_zip_contains_the_desktop_launcher"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B404",
       "code_sha256": "a3dcb9eb716a0dc36fd90b1fd7521d2fa3b3c67ce9ae3eac5cb3e694001b4f20",
-      "file_sha256": "43679f43e047243d36ae70b32899596f7d1727380d418274f8ce149eb2694f9c",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "B603",
       "code_sha256": "ec1430c61b1aa8927dd7817a4c5672737cc740e03b3eb706078a83cd5d89a023",
-      "file_sha256": "43679f43e047243d36ae70b32899596f7d1727380d418274f8ce149eb2694f9c",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
       "reason": "The macOS package builder invokes an absolute Apple tool path and a fixed compiler. The target is selected from the supported architecture pair, with fixed source and a temporary output path passed as separate arguments.",
       "tests": [
         "test_linux_release.LinuxReleaseTests.test_macos_zip_contains_a_native_app_entry_point"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "python_lang_path_using_user_input",
       "code_sha256": "82ac955ed32627fa64ec8f211a84a31cefde6cebe99b59c3989b7906d936bdb0",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "The request must be a regular non-link file under the managed launcher job directory. The generated report and fixed summary destination are resolved with security_paths.contained before the copy. No caller supplies either filename.",
       "tests": [
         "test_security_boundaries.SecurityPathTests.test_inspection_rejects_requests_outside_managed_folders",
         "test_security_boundaries.SecurityPathTests.test_links_cannot_redirect_managed_outputs"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "58a9b21049f7ba00a0bf0b37a90574ca78d30afb26d94197799f7c5324310692",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Container cancellation sends the fixed rm -f operation plus a randomly generated container name to the same resolved local runtime as the original job.",
       "tests": [
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B603",
       "code_sha256": "47afbd296d6a870db434b47ac19c4806745d20687064d2c677e31b16602fa6b0",
-      "file_sha256": "5f2c538c623530f19101210c52be620e0b5c30a1622f9b929600af782a786cd0",
+      "file_sha256": "96b26bc8fe25c974ad1f5320bff0af11f08b7ff228a8e0bc7a6eb9a158a9cb62",
       "reason": "Queries the CPU count of the already resolved local GPU runtime using fixed Docker info arguments.",
       "tests": [
         "test_tool_contracts",
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "fc32e8e5b2cb24b77d945ec68050daf3bd0d8ecd219b6d92fc45089d6352a679",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "The resolved Docker executable probes one of the local Unix socket paths selected by the runtime adapter via protocol and format arguments. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
         "test_tool_hosts",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -4294,28 +4420,30 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "64f5b16aa837ca58489133f05eb7950bfd68f9046c89cca953b5041f192df38d",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "Runs Homebrew through its known executable with an argument vector. The formula is supplied by the managed tool registry. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
         "test_tool_hosts",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "af6c90080e9c8f90e28b083e7be14fc6211597227e5035eaea67eb770e308e29",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "Executes the managed HaploGrep JAR with the fixed trees argument to verify the registered tree is present. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
         "test_tool_hosts",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -4346,14 +4474,15 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1a0c3e9ade4f38256a7f71a7a88f190c71a5e72cdf0dd028e2bf5a0650b7ca8a",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "Installs only curated OpenCRAVAT modules using a fixed container recipe and registry values in the generated shell commands. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
         "test_tool_hosts",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
+      "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -4384,11 +4513,12 @@
       "path": "DNA_Software/Launcher/system_tools.py",
       "rule": "B404",
       "code_sha256": "9e53cd445b98e24f841e5cfd49de93f64f96071eb608d3f919d71911d9b7bbe9",
-      "file_sha256": "a8a4e73f34af9499064d4bfc3c6dd58fa68e0adbf9256a2992c8838f7495207d",
+      "file_sha256": "3aacbfe25065b9bd4cafacb51617a9896f177bce331f59600f5b851178c4f0d2",
       "reason": "The subprocess import only loads the standard-library module. Execution sites are reviewed separately.",
       "tests": [
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -4406,18 +4536,19 @@
       "path": "DNA_Software/Launcher/system_tools.py",
       "rule": "B603",
       "code_sha256": "215d7af7817739951d83230862218e624d3332c9a4dcc26cbebe37e8971b552e",
-      "file_sha256": "a8a4e73f34af9499064d4bfc3c6dd58fa68e0adbf9256a2992c8838f7495207d",
+      "file_sha256": "3aacbfe25065b9bd4cafacb51617a9896f177bce331f59600f5b851178c4f0d2",
       "reason": "Queries a resolved local container runtime with structured arguments selected by the adapter. No shell expands these arguments.",
       "tests": [
         "test_tool_hosts"
-      ]
+      ],
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "4cec25ad2956391705bc7ebcb686310acbacccec83348150a5600546b5509a06",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
@@ -4426,14 +4557,15 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported."
+      "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "28f8e705485c0fc97da2e9ef696d42a1305931494fc0f7f46e7679a34a232704",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
@@ -4442,14 +4574,15 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported."
+      "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a022ee4cbdc5fea29ee60a846a8836d08afc9e6b751945605f50e17d3151aabc",
-      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
       "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
@@ -4458,7 +4591,8 @@
         "test_on_demand",
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
-      "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported."
+      "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported.",
+      "review_date": "2026-12-03"
     },
     {
       "tool": "Bandit",
@@ -4475,6 +4609,260 @@
         "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "The existing VEP pull moved into prepare_vep_image so the image start can run without the 27 GB cache."
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/desktop_host.py",
+      "rule": "B404",
+      "code_sha256": "c990daa705e5d231876836a9d16a627012fca746cf7ac2f2d4bbbb0540232e41",
+      "file_sha256": "d31948e7fad875dec224ffa61e0d6ac03b7787d2b0eabb2b5ccf66b10cf11759",
+      "reason": "Only the fixed embedded Python service and bundled native viewer run using argument lists, without a shell or commands from reports. Service stderr is drained with a bounded background reader.",
+      "tests": [
+        "test_desktop_host"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/desktop_host.py",
+      "rule": "B603",
+      "code_sha256": "b1a6688f8c5f1679a931074142c59cc62d2d8655053fff5c536c11c1f7744473",
+      "file_sha256": "d31948e7fad875dec224ffa61e0d6ac03b7787d2b0eabb2b5ccf66b10cf11759",
+      "reason": "Only the fixed embedded Python service and bundled native viewer run using argument lists, without a shell or commands from reports. Service stderr is drained with a bounded background reader.",
+      "tests": [
+        "test_desktop_host"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/on_demand.py",
+      "rule": "B603",
+      "code_sha256": "c16b497a66111ff5cc87fd65e8c70e6fe8bd2c5219a4c8072044bde12aa8cd0f",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
+      "reason": "Managed DeepVariant tags are inspected through the fixed local Docker endpoint. The GPU probe executes a fixed TensorFlow expression with pull=never, network=none, dropped capabilities, no shell and a timeout. CPU image detection does not request a GPU.",
+      "tests": [
+        "test_on_demand",
+        "test_tool_hosts"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/on_demand.py",
+      "rule": "B603",
+      "code_sha256": "ad716e36ca7e6f22f869b6a0b4c3dff1ff9d3d50fe0b5f08b418636721c867bf",
+      "file_sha256": "f46ecb4060602bc47b8a534959759574f3b32543a344586cc58f01075b041ccb",
+      "reason": "Managed DeepVariant tags are inspected through the fixed local Docker endpoint. The GPU probe executes a fixed TensorFlow expression with pull=never, network=none, dropped capabilities, no shell and a timeout. CPU image detection does not request a GPU.",
+      "tests": [
+        "test_on_demand",
+        "test_tool_hosts"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/system_tools.py",
+      "rule": "B603",
+      "code_sha256": "04e84c75df5bcdb413f476e48d9d07317d2eb08a9c7e5dbde190d89097959937",
+      "file_sha256": "3aacbfe25065b9bd4cafacb51617a9896f177bce331f59600f5b851178c4f0d2",
+      "reason": "The fixed CPU/GPU availability expression runs only in an explicitly managed local image, without network or pulling, with bounded timeout and argument-list execution. The bounded /tmp tmpfs belongs to an isolated read-only container and is not the host temporary directory.",
+      "tests": [
+        "test_tool_hosts"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/system_tools.py",
+      "rule": "B108",
+      "code_sha256": "d7817db9338411baffd5a6ce3789ba8565e38e32b5d07b775fb06c69615ec108",
+      "file_sha256": "3aacbfe25065b9bd4cafacb51617a9896f177bce331f59600f5b851178c4f0d2",
+      "reason": "The fixed CPU/GPU availability expression runs only in an explicitly managed local image, without network or pulling, with bounded timeout and argument-list execution. The bounded /tmp tmpfs belongs to an isolated read-only container and is not the host temporary directory.",
+      "tests": [
+        "test_tool_hosts"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Security-Audit.py",
+      "rule": "B603",
+      "code_sha256": "839c456ed8e1091f7dd013352fed98abe436e0504bc9d714fb324b7747b72621",
+      "file_sha256": "c07c3a0c72f9f26f5a932131230f0458896fed50e416601da995f5b2b1b63fe6",
+      "reason": "The operator/CI supplies the Bearer binary path; CI verifies its archive checksum before execution. Scanner flags and scan root are fixed arguments, shell is disabled and runtime/user directories are excluded. This path is not from profile, report or API input.",
+      "tests": [
+        ".github/workflows/codeql.yml"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "B404",
+      "code_sha256": "c54acf4d62502ec22cce9d24da429754566bbdda60df17ab631aa1da21933cf4",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "CI-only native execution proof runs fixed Java, Beagle and GATK commands using argument lists. Tool archives are checksum-verified; ZIP paths are validated and pinned binaries are restored per run. Inputs contain generated synthetic variants only. No shell is used. Actual Windows x64 execution passed.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "B603",
+      "code_sha256": "f6486223671b18f26c60c3eaacdb726bf737186b69c18708049abd8b980cbe96",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "CI-only native execution proof runs fixed Java, Beagle and GATK commands using argument lists. Tool archives are checksum-verified; ZIP paths are validated and pinned binaries are restored per run. Inputs contain generated synthetic variants only. No shell is used. Actual Windows x64 execution passed.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "B603",
+      "code_sha256": "46fad562d9f2c230382b1f0fc2d9149148e9d316e988bdbb099e08d776dbd554",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "CI-only native execution proof runs fixed Java, Beagle and GATK commands using argument lists. Tool archives are checksum-verified; ZIP paths are validated and pinned binaries are restored per run. Inputs contain generated synthetic variants only. No shell is used. Actual Windows x64 execution passed.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "B603",
+      "code_sha256": "522e37ccb0edd8cc0d3ab9ac99f7552d62341cca8336dc8ae85e145213085caf",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "CI-only native execution proof runs fixed Java, Beagle and GATK commands using argument lists. Tool archives are checksum-verified; ZIP paths are validated and pinned binaries are restored per run. Inputs contain generated synthetic variants only. No shell is used. Actual Windows x64 execution passed.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "02a55f9d3d9b6538ee3d775ed8e57fc1d8c8b8c5641bc1cb96829b9116d92c53",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "Only fixed native Java/Beagle/GATK commands execute, using argument lists without a shell. The JRE and JAR archives have pinned SHA-256 verification; archive paths are checked and pinned binaries are restored on each run. CLI inputs are synthetic variants and the operator-selected CI storage folder.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "bfb5b7d34bff5198ee562f38956bf880ece9991c6db41d16a41c8339f6c6b2fd",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "Only fixed native Java/Beagle/GATK commands execute, using argument lists without a shell. The JRE and JAR archives have pinned SHA-256 verification; archive paths are checked and pinned binaries are restored on each run. CLI inputs are synthetic variants and the operator-selected CI storage folder.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "bc18c42f2c143c61c5e1350aa14bae784e91af3c375c158bd226b18c731defce",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "Only fixed native Java/Beagle/GATK commands execute, using argument lists without a shell. The JRE and JAR archives have pinned SHA-256 verification; archive paths are checked and pinned binaries are restored on each run. CLI inputs are synthetic variants and the operator-selected CI storage folder.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "5cef2e61ca1ab566ea3422e53728263018fefaef8fb413322108f2ba8659cdc0",
+      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
+      "reason": "replaceWith receives a DOM node built by el()/table(), not an HTML string. The polling change replaces only the jobs table and preserves the existing completed-report iframe. Profile fields use textContent.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/release_tools.py",
+      "rule": "python_lang_file_permissions",
+      "code_sha256": "9c168a0f7e359f9ff5f48e1266f1e9bc33fff425fa37238d570c34e47f25aa23",
+      "file_sha256": "e45e292020bc6059002bf7e65680a1fdf19debecd80a37596850f14a9389cb63",
+      "reason": "The update now assigns only 0755 for executable source files or 0644 otherwise, clearing group/other write bits instead of copying source permissions. Source hashes and managed contained destinations are validated before writes.",
+      "tests": [
+        "test_linux_release"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "a0c89893215d0d6e4bb73709c42904026852a2778f1641b0c5321605e1013f4f",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "The storage directory is an explicit operator CLI argument. File basenames come from the trusted pinned install manifest through Path(...).name; temporary download files stay beside that destination. Both new and cached archives are hash-verified before execution. No API/profile/report supplies a path.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "3d93c526fbaa03d6183a36c955469f323e32d0b4167941d49bbfad126c8a4027",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "The storage directory is an explicit operator CLI argument. File basenames come from the trusted pinned install manifest through Path(...).name; temporary download files stay beside that destination. Both new and cached archives are hash-verified before execution. No API/profile/report supplies a path.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "446d8649a8637c5d99f287797a204c810e041613a588c4e8f24c85b30ac52ce9",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "The storage directory is an explicit operator CLI argument. File basenames come from the trusted pinned install manifest through Path(...).name; temporary download files stay beside that destination. Both new and cached archives are hash-verified before execution. No API/profile/report supplies a path.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Smoke-Windows-X64.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "07db3e060e5e400fc5ccfc528b7924c8dd0aa7e24c4ee2b610ae8a050cfefbe3",
+      "file_sha256": "6a1da928af17953b98f923ec52170e08bf4da34946b6938847e2ff2b2ecf554c",
+      "reason": "The storage directory is an explicit operator CLI argument. File basenames come from the trusted pinned install manifest through Path(...).name; temporary download files stay beside that destination. Both new and cached archives are hash-verified before execution. No API/profile/report supplies a path.",
+      "tests": [
+        "scripts/Smoke-Windows-X64.py"
+      ],
+      "review_date": "2026-12-03"
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/agent.js",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "831bc512226b5a6a83ab661ea221a33810e227ca82c9231d61ba106956071878",
+      "file_sha256": "dbf15abeedcdf7ee6af8a2f6a3801f1c7d8203dc079bd12d948e2b38f925880a",
+      "reason": "This comparison selects navigation behavior using non-secret UI route names. Snapshot loading now precedes hash navigation. It is not a token or credential comparison.",
+      "tests": [
+        "test_agent_control"
+      ],
+      "review_date": "2026-12-03"
     }
   ]
 }

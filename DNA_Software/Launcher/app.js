@@ -341,6 +341,7 @@ function drawPrevious(container, plan, pid, task) {
             qualityView = "report";
             activeJob = job.job;
             activeJobOwner = pid;
+            qualitySelection = { person: pid, job: job.job };
             go("quality");
             return;
           }
@@ -406,6 +407,7 @@ const $ = (id) => document.getElementById(id);
 let state = null,
   route = "dashboard",
   qualityView = "report",
+  qualitySelection = null,
   selectedTask = null,
   fieldNodes = {},
   chatHistory = [],
@@ -1359,10 +1361,12 @@ function sequenceLab() {
 function reportFrame(result) {
   const frame = el("iframe");
   frame.title = result.name || "Combined quality report";
-  frame.className = result.interactive_report ? "quality-report-frame" : "result-preview";
+  frame.className = "result-preview";
   if (result.interactive_report) {
-    frame.setAttribute("sandbox", "allow-scripts");
-    frame.srcdoc = result.text;
+    frame.setAttribute("sandbox", "allow-scripts allow-downloads");
+    frame.srcdoc =
+      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none';\">" +
+      result.text;
     return frame;
   }
   frame.setAttribute("sandbox", result.interactive_story ? "allow-scripts allow-modals" : "");
@@ -1377,7 +1381,7 @@ function reportFrame(result) {
 function qualityReportFrame(pid, job) {
   const frame = el("iframe");
   frame.title = "MultiQC report";
-  frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+  frame.setAttribute("sandbox", "allow-scripts allow-downloads");
   frame.referrerPolicy = "no-referrer";
   frame.src =
     "/quality-report/" +
@@ -1391,7 +1395,7 @@ function latestQualityJob() {
   return (state.jobs || []).find((row) => row.task === "multiqc" && row.status === "Complete");
 }
 async function qualityPage() {
-  const job = latestQualityJob();
+  const job = qualitySelection || latestQualityJob();
   const showReport = job && qualityView !== "workflows";
   header(
     routeName("quality"),
@@ -1433,7 +1437,7 @@ async function qualityPage() {
   }
   document.documentElement.classList.add("quality-lock");
   const card = el("div", "", "quality-report-page");
-  card.append(qualityReportFrame(currentPerson(), job.job));
+  card.append(qualityReportFrame(job.person || currentPerson(), job.job));
   $("main").append(card);
 }
 function taskGrid(tasks, destination = $("main")) {
@@ -1787,13 +1791,14 @@ function importPage() {
   c.append(checks);
   $("main").append(c);
 }
-async function renderLocalJobs() {
+async function renderLocalJobs(preserveReport = false) {
   const epoch = renderEpoch;
-  header(
-    "Orders and Results",
-    "Jobs & results",
-    t("All profiles together. Running jobs remain visible when you switch profiles.")
-  );
+  if (!preserveReport)
+    header(
+      "Orders and Results",
+      "Jobs & results",
+      t("All profiles together. Running jobs remain visible when you switch profiles.")
+    );
   const result = await api("/suite/all-jobs");
   if (epoch !== renderEpoch || route !== "jobs") return;
   if (!result.jobs.length) {
@@ -1801,6 +1806,7 @@ async function renderLocalJobs() {
     return;
   }
   const c = el("div", "", "card");
+  c.id = "local-jobs-table";
   c.append(
     table(
       [
@@ -1872,7 +1878,8 @@ async function renderLocalJobs() {
       result.jobs
     )
   );
-  $("main").append(c);
+  if (preserveReport && $("local-jobs-table")) $("local-jobs-table").replaceWith(c);
+  else $("main").append(c);
   const selected = result.jobs.find(
     (x) => x.job === activeJob && (!activeJobOwner || x.person === activeJobOwner)
   );
@@ -1880,7 +1887,7 @@ async function renderLocalJobs() {
   if (jobTimer) clearTimeout(jobTimer);
   if (result.jobs.some((x) => ["Running", "Queued", "Preparing"].includes(x.status)))
     jobTimer = setTimeout(() => {
-      if (route === "jobs") run(() => render());
+      if (route === "jobs") run(() => renderLocalJobs(true));
     }, 3000);
 }
 async function jobsPage() {
@@ -1889,7 +1896,9 @@ async function jobsPage() {
 }
 async function jobsPageDetail(id, pid) {
   const epoch = renderEpoch;
-  document.getElementById("job-detail")?.remove();
+  const previous = document.getElementById("job-detail");
+  if (previous?.dataset.reportKey === pid + "/" + id) return;
+  previous?.remove();
   const result = await api("/suite/job", { person: pid, job: id });
   if (epoch !== renderEpoch || route !== "jobs") return;
   const c = el("section", "", "card");
@@ -1953,6 +1962,7 @@ async function jobsPageDetail(id, pid) {
     c.append(d);
   }
   if (result.status?.task === "multiqc" && result.status?.status === "Complete") {
+    c.dataset.reportKey = pid + "/" + id;
     const report = el("div", "", "quality-report-page");
     report.append(qualityReportFrame(pid, id));
     c.append(report);
@@ -2260,6 +2270,7 @@ $("profile").onchange = () =>
   run(async () => {
     const task = $("task-dialog").open ? selectedTask?.id : null;
     if (task) $("task-dialog").close();
+    qualitySelection = null;
     sourceEpoch++;
     chatHistory = [];
     importFiles = [];

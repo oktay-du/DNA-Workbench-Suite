@@ -8,6 +8,9 @@ import source_store
 import localization
 from contextlib import closing, nullcontext
 
+REPORT_CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; sandbox allow-scripts allow-downloads; frame-ancestors 'self'"
+WORKSPACE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+
 ROOT = source_store.ROOT
 DB = ROOT / "DNA_Software/UserData/Launcher/family.sqlite"
 PARENTS = {"mother", "father", "parent"}
@@ -555,7 +558,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "SAMEORIGIN")
-            self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+            self.send_header("Content-Security-Policy", REPORT_CSP)
             self.end_headers()
             self.wfile.write(data)
             return
@@ -599,6 +602,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Security-Policy", WORKSPACE_CSP)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)

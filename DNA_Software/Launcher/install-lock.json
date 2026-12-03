@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "app_version": "1.0.9",
+  "app_version": "1.0.10",
   "release_repository": "oktay-du/DNA-Workbench-Suite",
   "items": [
     {
@@ -148,15 +148,16 @@
       "group": "linux"
     },
     {
-      "name": "IGV_2.19.8",
-      "url": "https://data.broadinstitute.org/igv/projects/downloads/2.19/IGV_2.19.8.zip",
-      "relative_path": "DNA_Software/Downloads/IGV_2.19.8.zip",
-      "version": "2.19.8",
+      "name": "IGV_2.19.9",
+      "url": "https://data.broadinstitute.org/igv/projects/downloads/2.19/IGV_2.19.9.zip",
+      "relative_path": "DNA_Software/Downloads/IGV_2.19.9.zip",
+      "version": "2.19.9",
       "source": "https://igv.org/doc/desktop/DownloadPage/",
       "id": "igv-2-19-8",
       "group": "tools",
-      "expected_sha256": "7476fc44f15788f52dfe1d40e99748c7aedcb9dbf6a91f7634a81344e50d07a6",
-      "checksum_origin": "locally recorded from downloaded public archive; not independent publisher signature"
+      "expected_sha256": "733131d4537c7158b23c976cb57f2490afd609fc38153f4861bef88a36edf105",
+      "checksum_origin": "locally recorded from downloaded public archive; not independent publisher signature",
+      "expected_bytes": 39248224
     },
     {
       "name": "PLINK2_Windows",
@@ -210,13 +211,13 @@
       "checksum_origin": "locally recorded from downloaded public archive; not independent publisher signature"
     },
     {
-      "name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
-      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
-      "relative_path": "DNA_Software/Downloads/OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
-      "version": "jdk-21.0.13+9",
+      "name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "relative_path": "DNA_Software/Downloads/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "version": "21.0.13.1+2",
       "source": "https://github.com/adoptium/temurin21-binaries",
-      "expected_sha256": "2332c0b4cff6bed722da3567c91d5e47568bcba863fa4945d0a8d6fc76158628",
-      "expected_bytes": 49106397,
+      "expected_sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1",
+      "expected_bytes": 49108427,
       "id": "openjdk21u-jre-x64-windows-hotspot-21-0-13-9-zip",
       "group": "tools"
     },
@@ -730,26 +731,27 @@
     },
     {
       "id": "java21-windows",
-      "name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
-      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
-      "relative_path": "DNA_Software/Downloads/OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
-      "version": "21.0.13+9.0.LTS",
+      "name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "relative_path": "DNA_Software/Downloads/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "version": "21.0.13.1+2",
       "source": "https://github.com/adoptium/temurin21-binaries",
       "group": "tools",
-      "expected_bytes": 49106397,
-      "expected_sha256": "2332c0b4cff6bed722da3567c91d5e47568bcba863fa4945d0a8d6fc76158628"
+      "expected_bytes": 49108427,
+      "expected_sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1"
     },
     {
       "id": "nextflow-dist",
-      "name": "nextflow-26.10.5-dist",
-      "version": "26.10.5",
-      "url": "https://github.com/nextflow-io/nextflow/releases/download/v26.10.5/nextflow-26.10.5-dist",
-      "expected_sha256": "b030030c06040bf5f13ac423c318d146c95e8d1d82f5022799dcb24738bccf3e",
-      "relative_path": "DNA_Software/Downloads/nextflow-26.10.5-dist",
+      "name": "nextflow-26.10.7-dist",
+      "version": "26.10.7",
+      "url": "https://github.com/nextflow-io/nextflow/releases/download/v26.10.7/nextflow-26.10.7-dist",
+      "expected_sha256": "c54cd4b7be058e8954180b378a8efa6d61085bc433d7d9b06ec2cad2ad6580a6",
+      "relative_path": "DNA_Software/Downloads/nextflow-26.10.7-dist",
       "source": "https://github.com/nextflow-io/nextflow",
       "license": "Apache-2.0",
       "group": "pipelines",
-      "optional": true
+      "optional": true,
+      "expected_bytes": 49107977
     },
     {
       "id": "gatk-4-7-0-0",
@@ -811,12 +813,12 @@
     },
     {
       "id": "java21-linux",
-      "name": "OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz",
-      "version": "21.0.13+9",
-      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz",
-      "relative_path": "DNA_Software/Downloads/OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz",
-      "expected_bytes": 52181297,
-      "expected_sha256": "a535a1df9c6284d9618872984e026ae0352d1f7e9e0605425c0e6114f47351dd",
+      "name": "OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+      "version": "21.0.13.1+2",
+      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+      "relative_path": "DNA_Software/Downloads/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+      "expected_bytes": 52190567,
+      "expected_sha256": "18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0",
       "source": "https://github.com/adoptium/temurin21-binaries",
       "group": "tools",
       "checksum_origin": "publisher SHA-256 from the same Adoptium release"

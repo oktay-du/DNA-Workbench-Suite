@@ -144,7 +144,14 @@ class ToolHostTests(unittest.TestCase):
                     side_effect=[
                         mock.Mock(returncode=0, stdout="arm64"),
                         mock.Mock(
-                            returncode=0, stdout='{"Os":"linux","Architecture":"amd64"}'
+                            returncode=0,
+                            stdout=json.dumps(
+                                {
+                                    "Os": "linux",
+                                    "Architecture": "amd64",
+                                    "Id": "sha256:" + "a" * 64,
+                                }
+                            ),
                         ),
                         mock.Mock(returncode=outcome, stdout="DNA_DEEPVARIANT_CPU_OK"),
                     ],
@@ -160,46 +167,59 @@ class ToolHostTests(unittest.TestCase):
                 self.assertIsNone(route)
             self.assertEqual(run.call_count, 3 if system == "darwin" else 1)
 
-    def test_kiri_vep_accepts_only_the_pinned_archive_for_the_engine_architecture(self):
-        for arch, image_id in system_tools.KIRI_VEP_IMAGE_IDS.items():
-            for reported_id in (image_id, "sha256:" + "0" * 64):
-                with (
-                    self.subTest(arch=arch, reported_id=reported_id),
-                    mock.patch.object(
-                        system_tools, "kiri_windows_pipe_exists", return_value=True
-                    ),
-                    mock.patch.object(Path, "is_socket", return_value=True),
-                    mock.patch.object(
-                        system_tools.shutil,
-                        "which",
-                        return_value=str(Path(__file__).resolve()),
-                    ),
-                    mock.patch.object(
-                        system_tools.subprocess,
-                        "run",
-                        side_effect=[
-                            mock.Mock(returncode=0, stdout=arch),
-                            mock.Mock(returncode=1, stdout=""),
-                            mock.Mock(
-                                returncode=0,
-                                stdout=json.dumps(
-                                    {
-                                        "Os": "linux",
-                                        "Architecture": arch,
-                                        "Id": reported_id,
-                                    }
-                                ),
+    def test_kiri_vep_requires_the_updated_local_image(self):
+        image_id = "sha256:" + "a" * 64
+        for arch in ("amd64", "arm64"):
+            with (
+                self.subTest(arch=arch),
+                mock.patch.object(
+                    system_tools, "kiri_windows_pipe_exists", return_value=True
+                ),
+                mock.patch.object(Path, "is_socket", return_value=True),
+                mock.patch.object(
+                    system_tools.shutil,
+                    "which",
+                    return_value=str(Path(__file__).resolve()),
+                ),
+                mock.patch.object(
+                    system_tools.subprocess,
+                    "run",
+                    side_effect=[
+                        mock.Mock(returncode=0, stdout=arch),
+                        mock.Mock(
+                            returncode=0,
+                            stdout=json.dumps(
+                                {"Os": "linux", "Architecture": arch, "Id": image_id}
                             ),
-                        ],
-                    ) as run,
-                ):
-                    route = system_tools.kiri_sequence_tool("vep")
-                self.assertEqual(run.call_args.args[0][-1], image_id)
-                if reported_id == image_id:
-                    self.assertEqual(route.platform, "linux/" + arch)
-                    self.assertEqual(route.image, image_id)
-                else:
-                    self.assertIsNone(route)
+                        ),
+                    ],
+                ) as run,
+            ):
+                route = system_tools.kiri_sequence_tool("vep")
+            self.assertEqual(run.call_args.args[0][-1], system_tools.KIRI_VEP_IMAGE)
+            self.assertEqual(route.platform, "linux/" + arch)
+            self.assertEqual(route.image, image_id)
+        with (
+            mock.patch.object(
+                system_tools, "kiri_windows_pipe_exists", return_value=True
+            ),
+            mock.patch.object(Path, "is_socket", return_value=True),
+            mock.patch.object(
+                system_tools.shutil, "which", return_value=str(Path(__file__).resolve())
+            ),
+            mock.patch.object(
+                system_tools.subprocess,
+                "run",
+                side_effect=[
+                    mock.Mock(returncode=0, stdout="amd64"),
+                    mock.Mock(returncode=1, stdout=""),
+                ],
+            ) as run,
+        ):
+            self.assertIsNone(system_tools.kiri_sequence_tool("vep"))
+        self.assertEqual(
+            run.call_count, 2
+        )  # No fallback to the vulnerable vendor image.
 
     def test_kiri_arm64_engine_requires_an_arm64_image(self):
         image_id = "sha256:" + "a" * 64

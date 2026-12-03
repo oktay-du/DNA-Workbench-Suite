@@ -1,6 +1,7 @@
-FROM docker.io/library/eclipse-temurin:25.0.5_8-jre-noble@sha256:e3b6f7887a50f20d8f07abf279d8a81a5953fb398a9555bd9edd56b9bd15968c
+FROM docker.io/library/eclipse-temurin:25-jre-noble@sha256:04c0a4b8142d7076cdf29a1620086935887ecb45568a24fb881234863a94ef7a
 
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bcftools curl unzip \
     && mkdir -p /opt/haplogrep/trees/phylotree-fu-rcrs/1.3 \
     && curl -fsSL https://github.com/genepi/haplogrep3/releases/download/v3.3.2/haplogrep3-3.3.2-linux.tar.gz -o /tmp/haplogrep.tar.gz \

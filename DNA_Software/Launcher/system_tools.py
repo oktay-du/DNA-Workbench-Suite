@@ -52,58 +52,34 @@ KIRI_BCFTOOLS_IMAGE = (
     "quay.io/biocontainers/bcftools@"
     "sha256:8c35865074cbcbeb59217e9cf1f7819ccc12301811bf0c086d57b364f3fa175b"
 )
-KIRI_LOCAL_BCFTOOLS_IMAGE = "dna-workbench/bcftools:1.21-1"
-KIRI_SEQUENCE_IMAGE = "dna-workbench/sequence-tools:1"
-KIRI_ALIGNMENT_IMAGE = "dna-workbench/alignment-qc:1"
-KIRI_PLINK_IMAGE = "dna-workbench/plink:2"
-KIRI_PCA_IMAGE = "dna-workbench/pca:1"
-KIRI_BEAGLE_IMAGE = "dna-workbench/beagle:1"
-KIRI_HAP_IBD_IMAGE = "dna-workbench/hap-ibd:1"
-KIRI_PEDDY_IMAGE = "dna-workbench/peddy:1"
-KIRI_WHATSHAP_IMAGE = "dna-workbench/whatshap:1"
-KIRI_TRUVARI_IMAGE = "dna-workbench/truvari:1"
-KIRI_HAPLOGREP_IMAGE = "dna-workbench/haplogrep:1"
-KIRI_YHAPLO_IMAGE = "dna-workbench/yhaplo:1"
-KIRI_PHARMCAT_IMAGE = "dna-workbench/pharmcat:1"
-KIRI_GATK_IMAGE = "dna-workbench/gatk:1"
-KIRI_VARIANTS_IMAGE = "dna-workbench/variants:2"
-KIRI_OPENCRAVAT_IMAGE = "dna-workbench/opencravat:1"
-KIRI_RFMIX_IMAGE = "dna-workbench/rfmix:1"
+KIRI_LOCAL_BCFTOOLS_IMAGE = "dna-workbench/bcftools:security-20261203"
+KIRI_SEQUENCE_IMAGE = "dna-workbench/sequence-tools:security-20261203"
+KIRI_ALIGNMENT_IMAGE = "dna-workbench/alignment-qc:security-20261203"
+KIRI_PLINK_IMAGE = "dna-workbench/plink:security-20261203"
+KIRI_PCA_IMAGE = "dna-workbench/pca:security-20261203"
+KIRI_BEAGLE_IMAGE = "dna-workbench/beagle:security-20261203"
+KIRI_HAP_IBD_IMAGE = "dna-workbench/hap-ibd:security-20261203"
+KIRI_PEDDY_IMAGE = "dna-workbench/peddy:security-20261203"
+KIRI_WHATSHAP_IMAGE = "dna-workbench/whatshap:security-20261203"
+KIRI_TRUVARI_IMAGE = "dna-workbench/truvari:security-20261203"
+KIRI_HAPLOGREP_IMAGE = "dna-workbench/haplogrep:security-20261203"
+KIRI_YHAPLO_IMAGE = "dna-workbench/yhaplo:security-20261203"
+KIRI_PHARMCAT_IMAGE = "dna-workbench/pharmcat:security-20261203"
+KIRI_GATK_IMAGE = "dna-workbench/gatk:security-20261203"
+KIRI_VARIANTS_IMAGE = "dna-workbench/variants:security-20261203"
+KIRI_OPENCRAVAT_IMAGE = "dna-workbench/opencravat:security-20261203"
+KIRI_RFMIX_IMAGE = "dna-workbench/rfmix:security-20261203"
 KIRI_NEXTFLOW_SOCKET = "/var/lib/kiri-daemon/.kiri/run/docker.sock"
-KIRI_NEXTFLOW_IMAGE = (
-    "docker.io/nextflow/nextflow@"
-    "sha256:0fb911ca7a96ca9632f8b4387affbc8f402b0fd06d4d2e41993563173c724d0e"
-)
-KIRI_NEXTFLOW_IMAGE_ID = (
-    "sha256:d1578f61b730db2661159ba868628a074466716d7758f218b88123f60f08b282"
-)
-KIRI_DEEPVARIANT_IMAGE = (
-    "docker.io/google/deepvariant@"
-    "sha256:962e5a83b1d76aae6990625d47102785f791603f2138aa1fa9aa4fb6a2eecbe6"
-)
-# Config digest from the pinned manifest. Docker archives may omit RepoDigests.
-KIRI_DEEPVARIANT_IMAGE_ID = (
-    "sha256:96e40015101d9178131fe129456345a225c0bd3c3dfe6c7da79a8355b3710506"
-)
+KIRI_NEXTFLOW_IMAGE = "dna-workbench/nextflow:security-20261203"
+KIRI_DEEPVARIANT_IMAGE = "dna-workbench/deepvariant:security-20261203"
 DEEPVARIANT_GPU_PROBE = (
     "import tensorflow as tf; "
     "tf.config.set_soft_device_placement(False)\n"
     "with tf.device('/GPU:0'):\n"
     "    assert float(tf.linalg.matmul(tf.ones([1,1]), tf.ones([1,1])).numpy()[0,0]) == 1"
 )
-DEEPVARIANT_GPU_IMAGE = (
-    "docker.io/google/deepvariant@"
-    "sha256:78fb1bb960f3b74a4308b62ba8b6232723d4c75e16a4a50f0d810d7086467dd1"
-)
-KIRI_VEP_IMAGE = (
-    "docker.io/ensemblorg/ensembl-vep@"
-    "sha256:6972667883d89b9fa55e5cbe94f1b4c259ebc6bbd178310cef78f617e055eb75"
-)
-# Config digests from the pinned index's Linux manifests. Docker archives may omit RepoDigests.
-KIRI_VEP_IMAGE_IDS = {
-    "amd64": "sha256:8883fa3fe22513f53a6209d037c426916aaf15fd2541f695a63c41c03940dec5",
-    "arm64": "sha256:faa2f666c401a70c7922bd9bf5f53c81570183e57b24aac2f5bd27211403eca8",
-}
+DEEPVARIANT_GPU_IMAGE = "dna-workbench/deepvariant-gpu:security-20261203"
+KIRI_VEP_IMAGE = "dna-workbench/vep:security-20261203"
 KIRI_TASK_TOOLS = {
     "variant_convert": {"bcftools"},
     "vcf_qc": {"bcftools"},
@@ -204,6 +180,8 @@ def windows_deepvariant_gpu():
                 *prefix,
                 "run",
                 "--rm",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges",
                 "--pull=never",
                 "--network=none",
                 "--platform",
@@ -372,15 +350,9 @@ def kiri_sequence_tool(tool):
             }.get(tool, KIRI_SEQUENCE_IMAGE)
         ]
         if tool in {"plink19", "plink2"}:
-            candidates.append("dna-workbench/plink:1")
+            candidates.append("dna-workbench/plink:security-20261203")
         if tool == "pysam":
-            candidates.append("dna-workbench/variants:1")
-        if tool == "deepvariant":
-            candidates.append(KIRI_DEEPVARIANT_IMAGE_ID)
-        if tool == "nextflow":
-            candidates.append(KIRI_NEXTFLOW_IMAGE_ID)
-        if tool == "vep":
-            candidates.append(KIRI_VEP_IMAGE_IDS[image_architecture])
+            candidates.append("dna-workbench/variants:security-20261203")
         if tool == "bcftools":
             candidates.append(KIRI_LOCAL_BCFTOOLS_IMAGE)
             if architecture == "amd64":
@@ -415,6 +387,8 @@ def kiri_sequence_tool(tool):
                 and probe(
                     "run",
                     "--rm",
+                    "--cap-drop=ALL",
+                    "--security-opt=no-new-privileges",
                     "--pull=never",
                     "--platform",
                     container_platform,
@@ -422,8 +396,6 @@ def kiri_sequence_tool(tool):
                     "--read-only",
                     "--tmpfs",
                     "/tmp:rw,nosuid,nodev,size=64m",
-                    "--cap-drop=ALL",
-                    "--security-opt=no-new-privileges",
                     "-e",
                     "CUDA_VISIBLE_DEVICES=",
                     "--entrypoint",

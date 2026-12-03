@@ -37,6 +37,44 @@ class DesktopHostTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 desktop_host.workspace_url(url)
 
+    def test_desktop_filter_accepts_only_the_exact_loopback_origin(self):
+        origin = "http://127.0.0.1:43123/app"
+        self.assertTrue(desktop_host.allowed_workspace_uri(origin + "#jobs", origin))
+        self.assertTrue(desktop_host.allowed_workspace_uri("about:srcdoc", origin))
+        for candidate in (
+            "http://127.0.0.1:43124/app",
+            "https://example.org/",
+            "file:///tmp/private",
+            "http://127.0.0.1:43123@example.org/",
+        ):
+            self.assertFalse(desktop_host.allowed_workspace_uri(candidate, origin))
+        rules = desktop_host.content_filter_rules(origin)
+        self.assertEqual(rules[0]["action"]["type"], "block")
+        self.assertIn("wss?", rules[0]["trigger"]["url-filter"])
+        self.assertIn(":43123/", rules[1]["trigger"]["url-filter"])
+
+    def test_large_service_stderr_does_not_block_and_tail_is_bounded(self):
+        import subprocess
+        import sys
+
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import os;os.write(2,b'x'*1048576+b'finished')"],
+            stderr=subprocess.PIPE,
+        )
+        thread = desktop_host.drain_service_stderr(process)
+        try:
+            self.assertEqual(process.wait(timeout=10), 0)
+            thread.join(2)
+            self.assertFalse(thread.is_alive())
+            tail = b"".join(process._dna_stderr_tail)
+            self.assertLessEqual(len(tail), 32 * 4096)
+            self.assertTrue(tail.endswith(b"finished"))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+
     def test_wait_for_service_reads_the_ready_file(self):
         folder = Path(tempfile.mkdtemp())
         info = folder / "service.json"

@@ -156,6 +156,11 @@ class FamilyTests(unittest.TestCase):
                 body = response.read().decode()
                 self.assertIn("Whole report", body)
                 self.assertEqual(response.headers.get("X-Frame-Options"), "SAMEORIGIN")
+                csp = response.headers.get("Content-Security-Policy")
+                self.assertIn("sandbox allow-scripts allow-downloads", csp)
+                self.assertNotIn("allow-same-origin", csp)
+                self.assertIn("connect-src 'none'", csp)
+                self.assertIn("base-uri 'none'", csp)
             with self.assertRaises(urllib.error.HTTPError) as missing:
                 urllib.request.urlopen(url + "/quality-report/P1/job_fastp/secret.txt")
             self.assertEqual(missing.exception.code, 404)

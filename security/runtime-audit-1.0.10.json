@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-03",
+  "scope": "Public tools and container packages only; no profiles or genotypes scanned",
+  "results": [
+    {
+      "name": "nextflow-patched",
+      "scanner": "Trivy 0.77.0",
+      "scan_date": "2026-12-03",
+      "report_sha256": "08de6a936902c2e7f09888960de3e0727ed0d68e91a7eed3c4cf5e5536b298a5",
+      "counts": {
+        "HIGH": 1
+      },
+      "critical_packages": {},
+      "unfixed": true
+    },
+    {
+      "name": "deepvariant-patched",
+      "scanner": "Trivy 0.77.0",
+      "scan_date": "2026-12-03",
+      "report_sha256": "c4d0b2812520514e7c73487595c7341f2c9bd9c09c9561dd47e1bb504bf3a6f9",
+      "counts": {
+        "MEDIUM": 1323,
+        "LOW": 1370,
+        "CRITICAL": 35,
+        "HIGH": 667
+      },
+      "critical_packages": {
+        "linux-libc-dev": 35
+      },
+      "unfixed": true
+    },
+    {
+      "name": "vep-patched",
+      "scanner": "Trivy 0.77.0",
+      "scan_date": "2026-12-03",
+      "report_sha256": "f50f93660a95fbbfdcffbface6fe4e70b97c13874458b8d7a3338394cc7b8075",
+      "counts": {
+        "MEDIUM": 1452,
+        "LOW": 1380,
+        "CRITICAL": 35,
+        "HIGH": 633
+      },
+      "critical_packages": {
+        "linux-libc-dev": 35
+      },
+      "unfixed": true
+    },
+    {
+      "name": "pharmcat-3-4-0-all-jar",
+      "scanner": "Trivy 0.77.0 rootfs",
+      "scan_date": "2026-12-03",
+      "report_sha256": "505003f78675b61a2affeeff8ff830b1d3221ecab7338daa9e6f0f8f57fd1e57",
+      "detected_packages": 31,
+      "counts": {
+        "HIGH": 2
+      },
+      "scope_limit": "Bundled Maven dependencies; reachability not established"
+    },
+    {
+      "name": "gatk-4-7-0-0",
+      "scanner": "Trivy 0.77.0 rootfs",
+      "scan_date": "2026-12-03",
+      "report_sha256": "fa5c574f6dd88cba72ffda8c53049ea3515843f190916606e0bd8e12fbfc14a2",
+      "detected_packages": 472,
+      "counts": {
+        "MEDIUM": 67,
+        "LOW": 9,
+        "HIGH": 52,
+        "CRITICAL": 1
+      },
+      "scope_limit": "Bundled Maven dependencies; reachability not established"
+    },
+    {
+      "name": "igv-2-19-9",
+      "scanner": "Trivy 0.77.0 rootfs",
+      "scan_date": "2026-12-03",
+      "report_sha256": "ea5f440cf560ff86af83451a9175e823ff6c3356aefe517d55180f31635b47ca",
+      "detected_packages": 76,
+      "counts": {
+        "HIGH": 12,
+        "MEDIUM": 15,
+        "LOW": 1,
+        "CRITICAL": 1
+      },
+      "scope_limit": "Bundled Maven dependencies; reachability not established"
+    },
+    {
+      "name": "beagle-5-5",
+      "scanner": "Trivy 0.77.0 rootfs",
+      "scan_date": "2026-12-03",
+      "report_sha256": "52ec3efa8e2d45784f699eb57f2656ed13f4bdb233737d62b66abc8b7c979ffc",
+      "detected_packages": 0,
+      "counts": {},
+      "scope_limit": "No full coverage claim for jars without detectable dependency metadata"
+    },
+    {
+      "name": "haplogrep3-3-3-2-windows-tar-gz",
+      "scanner": "Trivy 0.77.0 rootfs",
+      "scan_date": "2026-12-03",
+      "report_sha256": "938477aa3d29d567649388efc28cc49bd1031600a7071c52e40712872cf93093",
+      "detected_packages": 0,
+      "counts": {},
+      "scope_limit": "No full coverage claim for jars without detectable dependency metadata"
+    }
+  ]
+}

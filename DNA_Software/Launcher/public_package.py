@@ -294,6 +294,10 @@ START = [
     "admixtools-gui.R",
     "containers-compose.yaml",
     "kiri-bcftools.Dockerfile",
+    "kiri-nextflow.Dockerfile",
+    "kiri-vep.Dockerfile",
+    "kiri-deepvariant.Dockerfile",
+    "kiri-deepvariant-gpu.Dockerfile",
     "kiri-sequence-tools.Dockerfile",
     "kiri-alignment-qc.Dockerfile",
     "kiri-plink.Dockerfile",
@@ -349,6 +353,7 @@ LAUNCHER += [
 
 
 def entries():
+    yield ROOT / "requirements-desktop.txt", "requirements-desktop.txt"
     if (HERE / "DNA.cmd").is_file():
         yield HERE / "DNA.cmd", "DNA.cmd"
     for name in LAUNCHER:
@@ -548,6 +553,7 @@ def package():
         "tools/quality/package.json",
         "tools/quality/package-lock.json",
         "tools/quality/run.mjs",
+        "tools/quality/ui-regressions.mjs",
         "fuzz/fuzz_parsers.py",
         "fuzz/corpus/gedcom/minimal.ged",
         "fuzz/corpus/gedcom/malformed.ged",
@@ -559,9 +565,11 @@ def package():
         ".github/workflows/codeql.yml",
         ".github/workflows/pages.yml",
         "scripts/Seal-Source.py",
+        "scripts/Smoke-Windows-X64.py",
         "scripts/Deploy-Local.ps1",
         "scripts/Security-Audit.py",
         "security/ReviewedFindings.json",
+        "security/runtime-audit-1.0.10.json",
     ]:
         source = ROOT / name
         if source.is_file():

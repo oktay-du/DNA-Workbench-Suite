@@ -120,6 +120,7 @@ writeFileSync(path.join(sample, "one.py"), source);
 writeFileSync(path.join(sample, "two.py"), source);
 const detected = duplicates(sample, path.join(out, "duplicate-probe-report"));
 if (!detected.statistics.total.clones) throw Error("Duplicate scanner positive control failed");
+await import("./ui-regressions.mjs");
 const summary = {
   javascript_files: js.length,
   css_files: css.results.length,

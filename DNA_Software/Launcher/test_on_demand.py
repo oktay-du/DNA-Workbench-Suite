@@ -9,6 +9,23 @@ import system_tools
 
 
 class DemandTests(unittest.TestCase):
+    def test_system_executable_is_wrapped_without_changing_its_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "system/plink1.9"
+            source.parent.mkdir()
+            source.write_bytes(b"synthetic host executable")
+            with (
+                patch.object(demand, "ROOT", root / "workspace"),
+                patch.object(demand.os, "access", return_value=True),
+                patch.object(Path, "chmod", autospec=True) as chmod,
+            ):
+                target = demand.publish_linux_bin(source, "plink19")
+            self.assertIn(str(source), target.read_text())
+            self.assertFalse(
+                any(call.args[0] == source for call in chmod.call_args_list)
+            )
+
     def test_verified_reference_download_resumes_and_checks_entire_archive(self):
         import hashlib
         import io
@@ -146,6 +163,33 @@ class DemandTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "Stanford"):
                 demand.install("rfmix")
+
+    def test_deepvariant_setup_does_not_claim_an_unusable_image_is_ready(self):
+        with (
+            patch.object(demand, "kiri_docker", return_value=(["docker"], {})),
+            patch.object(demand, "kiri_sequence_tool", return_value=None),
+            patch.object(demand, "install_kiri_image") as build,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "not runnable"):
+                demand.install("deepvariant")
+        build.assert_called_once()
+
+    def test_cpu_deepvariant_image_needs_no_gpu_probe(self):
+        with (
+            patch.object(demand.os, "name", "posix"),
+            patch.object(demand.platform, "machine", return_value="x86_64"),
+            patch.object(
+                demand, "deepvariant_docker_socket", return_value="/run/docker-dna.sock"
+            ),
+            patch.object(
+                demand.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, "linux/amd64", ""),
+            ) as run,
+        ):
+            self.assertTrue(demand.deepvariant_regular_image({}))
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0][-1], demand.KIRI_DEEPVARIANT_IMAGE)
 
     def test_requirement_mapping_has_no_unknown_tool(self):
         for task in demand.CAT["tasks"]:

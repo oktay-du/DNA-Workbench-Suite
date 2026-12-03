@@ -36,12 +36,8 @@ if [ -n "${APPIMAGE:-}" ]; then
 else
   DEST="$HERE"
 fi
-if [ ! -f "$DEST/DNA_Software/Launcher/dna_cli.py" ]; then
-  mkdir -p "$DEST"
-  cp -a "$HERE/DNA_Software" "$DEST/DNA_Software"
-  if [ -d "$HERE/Samples" ]; then
-    cp -a "$HERE/Samples" "$DEST/Samples"
-  fi
+if [ "$DEST" != "$HERE" ]; then
+  python3 "$HERE/DNA_Software/Launcher/release_tools.py" --install-appimage "$HERE" "$DEST"
 fi
 exec python3 "$DEST/DNA_Software/Launcher/dna_cli.py" desktop
 EOF
@@ -69,16 +65,28 @@ image.save(sys.argv[1])
 PY
 
 TOOL="${APPIMAGETOOL:-}"
+TOOL_HASH="${APPIMAGETOOL_SHA256:-}"
 if [ -z "$TOOL" ]; then
   TOOL="$(mktemp)"
+  trap 'rm -f "$TOOL"; cleanup' EXIT
+  case "$(uname -m)" in
+    x86_64) TOOL_ARCH=x86_64; TOOL_HASH=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 ;;
+    aarch64|arm64) TOOL_ARCH=aarch64; TOOL_HASH=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 ;;
+    *) echo "Unsupported AppImage build architecture" >&2; exit 1 ;;
+  esac
   curl --proto '=https' --tlsv1.2 -fsSL \
     -o "$TOOL" \
-    https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-  chmod 755 "$TOOL"
+    "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$TOOL_ARCH.AppImage"
 fi
+if [ -z "$TOOL_HASH" ]; then
+  echo "Set APPIMAGETOOL_SHA256 for an explicitly selected build tool" >&2
+  exit 1
+fi
+printf '%s  %s\n' "$TOOL_HASH" "$TOOL" | sha256sum --check --strict
+chmod a+rx "$TOOL"
 
 chmod -R a+rX "$APPDIR"
 chmod a+rx "$APPDIR/AppRun"
 mkdir -p "$OUT"
-ARCH=x86_64 "$TOOL" --appimage-extract-and-run "$APPDIR" "$OUT/DNA-Workbench-x86_64.AppImage"
-echo "$OUT/DNA-Workbench-x86_64.AppImage"
+ARCH="$(uname -m)" "$TOOL" --appimage-extract-and-run "$APPDIR" "$OUT/DNA-Workbench-$(uname -m).AppImage"
+echo "$OUT/DNA-Workbench-$(uname -m).AppImage"

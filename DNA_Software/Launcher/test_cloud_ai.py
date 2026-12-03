@@ -23,6 +23,33 @@ class CloudTests(unittest.TestCase):
         self.stack.close()
         self.tmp.cleanup()
 
+    @unittest.skipIf(
+        os.name == "nt", "POSIX private-file ownership and atomic hardlink semantics"
+    )
+    def test_new_credential_can_repair_a_damaged_legacy_key(self):
+        path = c._credential_key_path()
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"partial")
+        path.chmod(0o600)
+        with self.assertRaises(ValueError):
+            c._account_key()
+        key = c._account_key(repair=True)
+        self.assertEqual(len(key), 32)
+        self.assertEqual(path.read_bytes(), key)
+        self.assertEqual(c._account_key(), key)
+
+    @unittest.skipIf(
+        os.name == "nt", "POSIX private-file ownership and atomic hardlink semantics"
+    )
+    def test_failed_key_publication_never_leaves_a_partial_key(self):
+        path = c._credential_key_path()
+        with patch.object(c.os, "link", side_effect=OSError("synthetic disk failure")):
+            with self.assertRaises(OSError):
+                c._account_key()
+        self.assertFalse(path.exists())
+        self.assertEqual(list(path.parent.glob(".credential-*")), [])
+        self.assertEqual(len(c._account_key()), 32)
+
     def enable(self):
         c.save(
             {

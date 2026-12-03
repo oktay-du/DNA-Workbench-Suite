@@ -40,7 +40,7 @@ def vep_help_command(prefix, route, output):
 
 
 class VepImageTests(unittest.TestCase):
-    def test_prepare_pulls_the_pinned_index_without_the_cache(self):
+    def test_prepare_builds_the_security_updated_image_without_the_cache(self):
         calls = []
 
         def run(command, **_kwargs):
@@ -56,9 +56,11 @@ class VepImageTests(unittest.TestCase):
                 ["docker", "--host", "unix:///run/kiri/docker.sock"], {}
             )
         fetch.assert_not_called()
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0][0], "docker")
-        self.assertEqual(calls[0][-2:], ["pull", system_tools.KIRI_VEP_IMAGE])
+        self.assertIn("build", calls[0])
+        self.assertIn(system_tools.KIRI_VEP_IMAGE, calls[0])
+        self.assertIn("load", calls[1])
 
     def test_prepare_skips_the_pull_when_the_image_is_present(self):
         with (
@@ -95,14 +97,14 @@ class VepImageTests(unittest.TestCase):
 
     def test_help_command_uses_the_isolated_engine(self):
         route = system_tools.KiriRoute(
-            ["docker"], {}, "linux/arm64", system_tools.KIRI_VEP_IMAGE_IDS["arm64"]
+            ["docker"], {}, "linux/arm64", "sha256:" + "a" * 64
         )
         command = vep_help_command(route.prefix, route, "/output")
         self.assertIn("--pull=never", command)
         self.assertIn("--platform=linux/arm64", command)
         self.assertIn("--network=none", command)
         self.assertIn("--read-only", command)
-        self.assertIn(system_tools.KIRI_VEP_IMAGE_IDS["arm64"], command)
+        self.assertIn("sha256:" + "a" * 64, command)
         self.assertIn("HOME=/output vep --help", command)
         self.assertNotIn("vep-cache", " ".join(command))
 
@@ -129,20 +131,8 @@ class VepSmokeTests(unittest.TestCase):
         machine = platform.machine().lower()
         expected = "linux/arm64" if machine in {"arm64", "aarch64"} else "linux/amd64"
         self.assertEqual(route.platform, expected)
-        arch = expected.removeprefix("linux/")
-        pinned = system_tools.KIRI_VEP_IMAGE_IDS[arch]
-        if route.image == pinned:
-            image_id = route.image
-        else:
-            inspected = subprocess.run(
-                [*prefix, "image", "inspect", "--format", "{{.Id}}", route.image],
-                env=env,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            image_id = inspected.stdout.strip()
-        self.assertEqual(image_id, pinned)
+        image_id = route.image
+        self.assertRegex(image_id, r"^sha256:[a-f0-9]{64}$")
         with tempfile.TemporaryDirectory() as output:
             completed = subprocess.run(
                 vep_help_command(prefix, route, output),

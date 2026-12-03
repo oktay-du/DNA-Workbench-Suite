@@ -5,7 +5,7 @@
   "t04": "İndirilenler",
   "t05": "Web sitesi dili",
   "t06": "Seçilen dil yüklenemedi.",
-  "t07": "Sürüm 1.0.9",
+  "t07": "Sürüm 1.0.10",
   "t08": "Senin genomun. Çalışma alanınız.",
   "t09": "DNA dosyalarını ve aile kayıtlarını düzenleyin, sonuçların nereden geldiğini kontrol edin ve araştırmanızı kendi bilgisayarınızda saklayın.",
   "t10": "DNA Workbench'yi indirin",
@@ -58,5 +58,6 @@
   "t59": "Kendi komut dosyalarında bayraklar ve dil adlarıyla DNA Workbench dil seçici",
   "t60": "Mevcut arayüz dilleri",
   "t61": "Buy Me a Coffee bağış QR kodu",
-  "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT ve diğer isteğe bağlı iş akışlarını yerel olarak çalıştırın. Windows x64'te DeepVariant, Docker Desktop üzerinden NVIDIA CUDA kullanabilir."
+  "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT ve diğer isteğe bağlı iş akışlarını yerel olarak çalıştırın. Windows x64'te DeepVariant, Docker Desktop üzerinden NVIDIA CUDA kullanabilir.",
+  "platformPriority": "Windows x64 (AMD64, AMD ve Intel işlemciler) ana masaüstü platformudur. Linux, macOS ve ARM paketleri uyumluluk önizlemeleridir. Yapılan testler sürüm notlarında listelenir."
 }

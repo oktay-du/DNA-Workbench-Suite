@@ -3,6 +3,12 @@
 from pathlib import Path
 import sys, json, gzip, csv, re, html, collections
 
+_host_packages = (
+    Path(__file__).resolve().parents[2] / "DNA_Software/Linux/PythonPackages"
+)
+if sys.platform != "win32" and _host_packages.is_dir():
+    sys.path.insert(0, str(_host_packages))
+
 
 def document(folder, title, body):
     p = Path(folder) / "report.html"

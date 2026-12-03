@@ -63,6 +63,58 @@ class LinuxReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release_tools.desktop_arch("i386")
 
+    def test_appimage_update_refreshes_code_and_preserves_runtime_data(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, destination = root / "image", root / "installed"
+            app = source / "DNA_Software/Launcher"
+            app.mkdir(parents=True)
+            cli = app / "dna_cli.py"
+            manifest = app / "release-integrity.json"
+            name = "DNA_Software/Launcher/dna_cli.py"
+            references = destination / "References"
+            references.mkdir(parents=True)
+            (references / "synthetic.fa").write_bytes(b"synthetic reference")
+            config = (
+                destination / "DNA_Software/UserData/Launcher/reference-location.json"
+            )
+            config.parent.mkdir(parents=True)
+            config.write_text('{"schema":1,"target":"D:/synthetic"}')
+            for version in (b"first release", b"second release"):
+                cli.write_bytes(version)
+                manifest.write_text(
+                    json.dumps(
+                        {
+                            "files": [
+                                {
+                                    "path": name,
+                                    "sha256": hashlib.sha256(version).hexdigest(),
+                                }
+                            ]
+                        }
+                    )
+                )
+                release_tools.install_appimage_payload(source, destination)
+                self.assertEqual((destination / name).read_bytes(), version)
+                if os.name != "nt":
+                    self.assertEqual((destination / name).stat().st_mode & 0o022, 0)
+                self.assertEqual(
+                    (references / "synthetic.fa").read_bytes(), b"synthetic reference"
+                )
+                self.assertEqual(
+                    json.loads(config.read_text())["target"], "D:/synthetic"
+                )
+            manifest.write_text(
+                json.dumps(
+                    {"files": [{"path": "References/synthetic.fa", "sha256": "0" * 64}]}
+                )
+            )
+            with self.assertRaises(ValueError):
+                release_tools.install_appimage_payload(source, destination)
+            self.assertEqual(
+                (references / "synthetic.fa").read_bytes(), b"synthetic reference"
+            )
+
     def test_auto_target_follows_the_host(self):
         self.assertIn(os.name, ("nt", "posix"))
 

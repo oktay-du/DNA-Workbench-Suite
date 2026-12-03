@@ -570,8 +570,8 @@ class Job:
                     str(PurePosixPath(source).parent),
                     str(PurePosixPath(self.p("reference")).parent),
                 }
-                cpu_image = "google/deepvariant:1.10.0"
-                gpu_image = cpu_image + "-gpu"
+                cpu_image = __import__("system_tools").KIRI_DEEPVARIANT_IMAGE
+                gpu_image = __import__("system_tools").DEEPVARIANT_GPU_IMAGE
                 if os.name != "nt":
                     import on_demand
 
@@ -626,11 +626,15 @@ class Job:
         elif a == "multiqc":
             if not Path(v["folder"]).is_dir():
                 raise ValueError("Select a quality report folder.")
-            packages = linux(ROOT / "DNA_Software/Windows/PythonPackages")
+            packages = linux(ROOT / "DNA_Software/Linux/PythonPackages")
+            environment = (
+                ""
+                if os.name == "nt"
+                else "PYTHONPATH=" + Q(packages) + "${PYTHONPATH:+:$PYTHONPATH} "
+            )
             lines.append(
-                "PYTHONPATH="
-                + Q(packages)
-                + "${PYTHONPATH:+:$PYTHONPATH} python3 -m multiqc "
+                environment
+                + "python3 -m multiqc "
                 + Q(self.p("folder"))
                 + " -o "
                 + Q(self.o())
@@ -1235,6 +1239,8 @@ class Job:
                 *prefix,
                 "run",
                 "--rm",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges",
                 "--pull=never",
                 "--platform",
                 container_platform,

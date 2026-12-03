@@ -50,7 +50,7 @@ These are selected tools the suite integrates or can launch. Availability varies
 
 ## Get started
 
-Choose the package that matches your operating system and processor. The release page lists x64 and ARM64 downloads for Windows, Linux and macOS. Some builds are previews.
+**Windows x64 (AMD64, AMD and Intel CPUs) is the primary desktop target.** Linux, macOS and ARM packages remain compatibility previews. Package builds, command-help checks and executed workflows are reported separately in the [validation record](docs/RELEASE_VALIDATION.md).
 
 1. On Windows, extract the archive and run the launcher. Complete Core setup when prompted.
 2. On Linux, start the included shell launcher with Python, GTK and WebKitGTK installed.
@@ -87,3 +87,6 @@ Support the project · [Buy Me a Coffee](https://buymeacoffee.com/okioki) · [NO
 The app includes 36 offline interface languages. Choose a translation of this project page below.
 
 [Deutsch](README.de.md) · [English](README.md) · [Türkçe](docs/readme/README.tr.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Português](docs/readme/README.pt.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Svenska](docs/readme/README.sv.md) · [Ελληνικά](docs/readme/README.el.md) · [Čeština](docs/readme/README.cs.md) · [Română](docs/readme/README.ro.md) · [Magyar](docs/readme/README.hu.md) · [Polski](docs/readme/README.pl.md) · [Українська](docs/readme/README.uk.md) · [Русский](docs/readme/README.ru.md) · [العربية](docs/readme/README.ar.md) · [فارسی](docs/readme/README.fa.md) · [اردو](docs/readme/README.ur.md) · [हिन्दी](docs/readme/README.hi.md) · [नेपाली](docs/readme/README.ne.md) · [ქართული](docs/readme/README.ka.md) · [Հայերեն](docs/readme/README.hy.md) · [Монгол](docs/readme/README.mn.md) · [简体中文](docs/readme/README.zh-Hans.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Bahasa Indonesia](docs/readme/README.id.md) · [Bahasa Melayu](docs/readme/README.ms.md) · [Tiếng Việt](docs/readme/README.vi.md) · [ไทย](docs/readme/README.th.md) · [Filipino](docs/readme/README.fil.md) · [አማርኛ](docs/readme/README.am.md) · [Kiswahili](docs/readme/README.sw.md) · [Soomaali](docs/readme/README.so.md) · [Hausa](docs/readme/README.ha.md)
+
+
+Linux desktop prerequisites include Python 3.12+, PyGObject, WebKitGTK 4.1 and python3-cryptography. macOS/Linux Python environments used for encrypted API credentials need the packages in requirements-desktop.txt. See the online getting-started guide for host setup.

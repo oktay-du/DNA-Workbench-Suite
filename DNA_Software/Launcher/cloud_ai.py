@@ -5,7 +5,7 @@ same prepare/submit contract after endpoint and credential handling review.
 """
 
 from pathlib import Path
-import concurrent.futures, ctypes, json, os, re, secrets, stat, threading, time, urllib.request, urllib.error, uuid
+import concurrent.futures, ctypes, json, os, re, secrets, stat, tempfile, threading, time, urllib.request, urllib.error, uuid
 
 APP = Path(__file__).parent
 ROOT = APP.parents[1]
@@ -85,21 +85,24 @@ def _credential_key_path():
     return base / "dna-workbench" / "api-credential.key"
 
 
-def _account_key():
+def _account_key(repair=False):
     path = _credential_key_path()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    try:
-        fd = os.open(path, flags, 0o600)
-    except FileExistsError:
-        fd = None
-    if fd is not None:
+    candidate = None
+    if not path.exists():
+        fd, name = tempfile.mkstemp(prefix=".credential-", dir=path.parent)
+        candidate = Path(name)
         try:
-            os.write(fd, secrets.token_bytes(32))
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(secrets.token_bytes(32))
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(candidate, path)
+            except FileExistsError:
+                pass
         finally:
-            os.close(fd)
+            candidate.unlink(missing_ok=True)
     read_flags = os.O_RDONLY
     if hasattr(os, "O_NOFOLLOW"):
         read_flags |= os.O_NOFOLLOW
@@ -119,7 +122,19 @@ def _account_key():
     finally:
         os.close(fd)
     if len(data) != 32:
-        raise ValueError(_UNAVAILABLE)
+        if not repair:
+            raise ValueError(_UNAVAILABLE)
+        fd, name = tempfile.mkstemp(prefix=".credential-repair-", dir=path.parent)
+        candidate = Path(name)
+        data = secrets.token_bytes(32)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(candidate, path)
+        finally:
+            candidate.unlink(missing_ok=True)
     return data
 
 
@@ -130,7 +145,7 @@ def _linux_crypt(raw, decrypt=False):
         raise ValueError(
             "Encrypted API credentials need the cryptography package; local mode remains available."
         ) from None
-    secret = _account_key()
+    secret = _account_key(repair=not decrypt)
     if not decrypt:
         nonce = secrets.token_bytes(12)
         return (

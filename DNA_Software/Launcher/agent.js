@@ -44,11 +44,13 @@
         $("task-dialog").close();
         $("search-dialog").close();
         const current = location.hash.slice(1) || "dashboard";
-        if (current !== p.route) location.hash = p.route;
-        else if (state) {
-          render();
-          await loadSnapshot(false);
-        }
+        await loadSnapshot(false);
+        if (current !== p.route) {
+          location.hash = p.route;
+          await new Promise((resolve) =>
+            window.addEventListener("hashchange", resolve, { once: true })
+          );
+        } else if (state) render();
       } else if (p.type === "research") {
         $("task-dialog").close();
         sessionStorage.setItem("dna.agent.feature", p.feature);

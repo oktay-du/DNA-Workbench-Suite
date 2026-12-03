@@ -323,10 +323,77 @@ def prepare(arch="x64"):
     return str(dest)
 
 
+def install_appimage_payload(source, destination):
+    """Refresh only checksum-allowlisted application files; preserve runtime data."""
+    import security_paths
+    import tempfile
+
+    source, destination = Path(source).resolve(), Path(destination).absolute()
+    manifest_path = source / "DNA_Software/Launcher/release-integrity.json"
+    manifest_bytes = manifest_path.read_bytes()
+    digest = hashlib.sha256(manifest_bytes).hexdigest()
+    marker = security_paths.contained(
+        destination, "DNA_Software/UserData/Launcher/appimage-payload.sha256"
+    )
+    if (
+        marker.is_file()
+        and marker.read_text() == digest
+        and (destination / "DNA_Software/Launcher/dna_cli.py").is_file()
+    ):
+        return str(destination)
+    manifest = json.loads(manifest_bytes)
+    entries = manifest["files"] + [
+        {"path": "DNA_Software/Launcher/release-integrity.json", "sha256": digest}
+    ]
+    validated = []
+    for row in entries:
+        name = row["path"]
+        if not (
+            name.startswith(
+                ("DNA_Software/Launcher/", "DNA_Software/Start/", "Samples/")
+            )
+            or name in ("DNA.cmd", "requirements-desktop.txt")
+        ):
+            raise ValueError("AppImage update contains an unmanaged destination")
+        src = security_paths.contained(source, name)
+        target = security_paths.contained(destination, name)
+        data = src.read_bytes()
+        if hashlib.sha256(data).hexdigest() != row["sha256"]:
+            raise ValueError("AppImage payload checksum mismatch")
+        validated.append((src, target, name, data))
+    for src, target, name, data in validated:
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        if target.is_file():
+            backup = security_paths.contained(
+                destination, "DNA_Software/Backups/AppImage/" + digest[:16] + "/" + name
+            )
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            if not backup.exists():
+                backup.write_bytes(target.read_bytes())
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".appimage-update-", dir=target.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(temporary, 0o755 if src.stat().st_mode & 0o111 else 0o644)
+            os.replace(temporary, target)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(digest)
+    return str(destination)
+
+
 def main(argv=None):
     import argparse
 
     parser = argparse.ArgumentParser(description="Stage the native release zip")
+    parser.add_argument(
+        "--install-appimage", nargs=2, metavar=("SOURCE", "DESTINATION")
+    )
     parser.add_argument(
         "--target",
         choices=("auto", "windows", "linux", "macos"),
@@ -337,6 +404,9 @@ def main(argv=None):
         "--arch", choices=("x64", "arm64"), help="Target desktop architecture"
     )
     args = parser.parse_args(argv)
+    if args.install_appimage:
+        print(install_appimage_payload(*args.install_appimage))
+        return 0
     target = args.target
     if target == "auto":
         target = (

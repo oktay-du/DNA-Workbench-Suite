@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet('Start','Docker','StopAll','Status','Gramps','GrampsWeb','Admixtools','Haplogrep','IGV','JBrowse','Jupyter','OpenCRAVAT','Linux','Stop','Export')]
     [string]$Action='Status'
 )
@@ -24,7 +24,9 @@ $env:PYTHONPATH=Join-Path $taskSoftware 'Windows/PythonPackages'
 $env:JUPYTER_CONFIG_DIR=Join-Path $taskUser 'Jupyter/config'
 $env:JUPYTER_DATA_DIR=Join-Path $taskUser 'Jupyter/data'
 $env:JUPYTER_RUNTIME_DIR=Join-Path $taskUser 'Jupyter/runtime'
-$javaRoot=Join-Path $taskSoftware 'Windows/Java21'
+$taskJavaLock=Get-Content -LiteralPath (Join-Path $taskSoftware 'Launcher/install-lock.json') -Raw | ConvertFrom-Json
+$taskJavaVersion=($taskJavaLock.items | Where-Object id -eq 'java21-windows').version
+$javaRoot=Join-Path $taskSoftware ('Windows/Java21/'+$taskJavaVersion)
 $taskJava=if(Test-Path -LiteralPath $javaRoot){Get-ChildItem -LiteralPath $javaRoot -Filter java.exe -Recurse | Select-Object -First 1}
 if($taskJava){$env:JAVA_HOME=Split-Path -Parent (Split-Path -Parent $taskJava.FullName);$env:PATH=(Join-Path $env:JAVA_HOME 'bin')+';'+$env:PATH}
 function Ensure-DnaWsl {
@@ -79,7 +81,8 @@ switch($Action){
     }
     'IGV' {
         if(-not $taskJava){throw 'Install the optional Java runtime before starting IGV.'}
-        $taskIgv=Join-Path $taskSoftware 'Windows/IGV/IGV_2.19.8'
+        $taskIgvName=($taskJavaLock.items | Where-Object id -eq 'igv-2-19-8').name
+        $taskIgv=Join-Path $taskSoftware ('Windows/IGV/'+$taskIgvName)
         $taskIgvHome=Join-Path $taskUser 'IGV'
         New-Item -ItemType Directory -Path $taskIgvHome -Force | Out-Null
         Push-Location $taskIgv

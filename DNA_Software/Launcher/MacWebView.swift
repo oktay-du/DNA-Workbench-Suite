@@ -20,7 +20,26 @@ final class Workspace: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         let view = WKWebView(frame: .zero)
         view.navigationDelegate = self
         view.uiDelegate = self
-        view.load(URLRequest(url: url))
+        let rules: [[String: Any]] = [
+            ["trigger": ["url-filter": "^(https?|wss?|file|ftp):"], "action": ["type": "block"]],
+            ["trigger": ["url-filter": "^http://127[.]0[.]0[.]1:\(url.port!)/"], "action": ["type": "ignore-previous-rules"]]
+        ]
+        do {
+            let data = try JSONSerialization.data(withJSONObject: rules)
+            let encoded = String(data: data, encoding: .utf8)!
+            WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "DNA-loopback", encodedContentRuleList: encoded) { filter, error in
+                guard let filter = filter, error == nil else {
+                    fputs("Could not install desktop network isolation.\n", stderr)
+                    NSApp.terminate(nil)
+                    return
+                }
+                view.configuration.userContentController.add(filter)
+                view.load(URLRequest(url: self.url))
+            }
+        } catch {
+            NSApp.terminate(nil)
+            return
+        }
         let frame = NSRect(x: 0, y: 0, width: 1280, height: 800)
         let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "DNA Workbench"
@@ -48,7 +67,7 @@ final class Workspace: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
             return
         }
         let localBlob = url.port.map { target.absoluteString.hasPrefix("blob:http://127.0.0.1:\($0)/") } ?? false
-        if isWorkspace(target) || (localBlob && action.shouldPerformDownload) {
+        if isWorkspace(target) || target.absoluteString == "about:blank" || target.absoluteString == "about:srcdoc" || (localBlob && action.shouldPerformDownload) {
             decisionHandler(action.shouldPerformDownload ? .download : .allow)
         } else {
             if action.navigationType == .linkActivated && target.scheme == "https" {

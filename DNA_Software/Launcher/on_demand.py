@@ -1,11 +1,14 @@
 from system_tools import (
     DEEPVARIANT_GPU_PROBE,
+    DEEPVARIANT_GPU_IMAGE,
+    KIRI_DEEPVARIANT_IMAGE,
     DESKTOP_APPS,
     NATIVE_SEQUENCE_TOOLS,
     desktop_tool_command,
     homebrew_bin,
     kiri_docker,
     KIRI_RFMIX_IMAGE,
+    KIRI_NEXTFLOW_IMAGE,
     KIRI_VEP_IMAGE,
     KIRI_OPENCRAVAT_IMAGE,
     kiri_task_tool,
@@ -32,6 +35,7 @@ portable_paths.configure()
 ROOT = Path(__file__).resolve().parents[2]
 APP = Path(__file__).parent
 LOCK = json.loads((APP / "install-lock.json").read_text(encoding="utf-8"))
+JAVA_VERSION = next(i["version"] for i in LOCK["items"] if i["id"] == "java21-windows")
 CAT = json.loads((APP / "catalog.json").read_text(encoding="utf-8"))
 Q = shlex.quote
 LOG = ROOT / "DNA_Software/UserData/Launcher/Needed"
@@ -49,14 +53,14 @@ PIP = {
 PIP["pyliftover"] = "pyliftover==0.4.1"
 PIP.update(
     {
-        "storybook-pdf": "reportlab==5.1.0 / pypdf==6.21.4",
-        "helix-3d": "manifold3d==3.5.4 / numpy==2.5.4",
+        "storybook-pdf": "reportlab==5.1.2 / pypdf==7.2.0",
+        "helix-3d": "manifold3d==3.5.4 / numpy==2.5.5",
     }
 )
-PIP["sequence-python"] = "biopython==1.88 / pyfastx==2.3.1 / numpy==2.5.4"
+PIP["sequence-python"] = "biopython==1.88 / pyfastx==2.3.1 / numpy==2.5.5"
 PIP.update({"biopython": "biopython==1.88", "pyfastx": "pyfastx==2.3.1"})
 PIP["seqviz"] = "seqviz==3.10.25"
-PIP["document-reader"] = "pypdf==6.21.4"
+PIP["document-reader"] = "pypdf==7.2.0"
 TOOLS = {
     "document-translation": (
         "https://github.com/argosopentech/argos-translate",
@@ -337,7 +341,12 @@ LINUX_SPEC = {
         "haplogrep",
     ),
     "ugene": ("ugene-53-1-linux", "DNA_Software/Linux/UGENE", "ugene", "ugene"),
-    "java-windows": ("java21-linux", "DNA_Software/Linux/Java21", "java", "java"),
+    "java-windows": (
+        "java21-linux",
+        "DNA_Software/Linux/Java21/" + JAVA_VERSION,
+        "java",
+        "java",
+    ),
     "mosdepth": ("mosdepth", None, None, "mosdepth"),
     "jbrowse": (
         "jbrowse-desktop-v4-3-0-linux-appimage",
@@ -505,7 +514,7 @@ def deepvariant_regular_image(state):
         if not key.upper().startswith("DOCKER_")
     }
     try:
-        for tag in ("1.10.0", "1.10.0-gpu"):
+        for tag in (KIRI_DEEPVARIANT_IMAGE, DEEPVARIANT_GPU_IMAGE):
             result = subprocess.run(
                 [
                     *docker,
@@ -513,7 +522,7 @@ def deepvariant_regular_image(state):
                     "inspect",
                     "--format",
                     "{{.Os}}/{{.Architecture}}",
-                    "google/deepvariant:" + tag,
+                    tag,
                 ],
                 env=env,
                 capture_output=True,
@@ -522,13 +531,15 @@ def deepvariant_regular_image(state):
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if result.returncode == 0 and result.stdout.strip() == "linux/amd64":
-                if tag == "1.10.0":
+                if tag == KIRI_DEEPVARIANT_IMAGE:
                     return True
                 probe = subprocess.run(
                     [
                         *docker,
                         "run",
                         "--rm",
+                        "--cap-drop=ALL",
+                        "--security-opt=no-new-privileges",
                         "--pull=never",
                         "--network=none",
                         "--platform",
@@ -537,7 +548,7 @@ def deepvariant_regular_image(state):
                         "1",
                         "--entrypoint",
                         "/usr/bin/python3",
-                        "google/deepvariant:" + tag,
+                        tag,
                         "-c",
                         DEEPVARIANT_GPU_PROBE,
                     ],
@@ -675,7 +686,10 @@ def publish_linux_bin(source, name):
     bindir = ROOT / "DNA_Software/Linux/bin"
     bindir.mkdir(parents=True, exist_ok=True)
     source = Path(source)
-    source.chmod(source.stat().st_mode | 0o111)
+    if source.resolve().is_relative_to(ROOT.resolve()):
+        source.chmod(source.stat().st_mode | 0o111)
+    elif not os.access(source, os.X_OK):
+        raise ValueError("The selected host executable is not executable")
     target = bindir / name
     if source.parent == bindir and source.name == name:
         return target
@@ -907,9 +921,9 @@ def status(task, filename="", *, allow_kiri=True):
         elif tool in WINDOWS and os.name == "nt":
             base = ROOT / "DNA_Software/Windows"
             known = (
-                bool(list((base / "Java21").glob("**/java.exe")))
+                bool(list((base / "Java21" / JAVA_VERSION).glob("**/java.exe")))
                 if tool == "java-windows"
-                else (base / "IGV/IGV_2.19.8/lib/igv.jar").is_file()
+                else (base / "IGV/IGV_2.19.9/lib/igv.jar").is_file()
                 if tool == "igv"
                 else (base / "Gramps-6.0.8/grampsw.exe").is_file()
                 if tool == "gramps"
@@ -959,7 +973,11 @@ def status(task, filename="", *, allow_kiri=True):
         elif os.name != "nt" and tool in LINUX_LOCAL:
             bindir = ROOT / "DNA_Software/Linux/bin"
             if tool == "java-windows":
-                known = bool(find_named(ROOT / "DNA_Software/Linux/Java21", "java"))
+                known = bool(
+                    find_named(
+                        ROOT / "DNA_Software/Linux/Java21" / JAVA_VERSION, "java"
+                    )
+                )
             elif tool == "haplogrep":
                 known = (bindir / "haplogrep").is_file()
             elif tool == "plink2":
@@ -1088,9 +1106,15 @@ def acknowledge_rfmix():
 
 
 def prepare_vep_image(prefix, env):
-    """Pull the pinned multi-arch VEP image. The GRCh38 cache stays separate."""
+    """Build the patched pinned VEP image; keep the shared GRCh38 cache separate."""
     if not kiri_sequence_tool("vep"):
-        subprocess.run([*prefix, "pull", KIRI_VEP_IMAGE], env=env, check=True)
+        install_kiri_image(
+            prefix,
+            env,
+            "kiri-vep.Dockerfile",
+            KIRI_VEP_IMAGE,
+            ROOT / "DNA_Software/Start",
+        )
     if not kiri_sequence_tool("vep"):
         raise RuntimeError("The Ensembl VEP image is unavailable in local Kiri.")
 
@@ -1160,7 +1184,14 @@ def install_kiri_image(prefix, env, recipe, image, build_context):
             subprocess.run([*prefix, "load", "-i", str(archive)], env=env, check=True)
             return
         detail = (exported.stderr or b"") + (exported.stdout or b"")
-        if b"exporter is not supported" not in detail.lower():
+        if not any(
+            message in detail.lower()
+            for message in (
+                b"exporter is not supported",
+                b"unknown flag: --output",
+                b"buildx component is missing",
+            )
+        ):
             raise ImageBuildFailed(
                 exported.returncode,
                 exported.args,
@@ -1258,6 +1289,8 @@ def install_opencravat_models(local):
         *prefix,
         "run",
         "--rm",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
         "--pull=never",
         "--platform",
         route.platform,
@@ -1468,7 +1501,7 @@ def install_on_linux_host(tool):
             "path": str(target),
         }
     if TOOLS[tool][2] in ("pip", "windows-pip") and tool in PIP:
-        folder = ROOT / "DNA_Software/Windows/PythonPackages"
+        folder = ROOT / "DNA_Software/Linux/PythonPackages"
         folder.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [
@@ -1508,6 +1541,42 @@ def install(tool, license_reviewed=False):
         raise ValueError("Unbekanntes Werkzeug.")
     if tool == "rfmix" and not (license_reviewed or rfmix_license_reviewed()):
         raise ValueError(LICENSE)
+    if tool == "deepvariant" and kiri_docker():
+        local = kiri_docker()
+        if not kiri_sequence_tool("deepvariant"):
+            install_kiri_image(
+                *local,
+                "kiri-deepvariant.Dockerfile",
+                KIRI_DEEPVARIANT_IMAGE,
+                ROOT / "DNA_Software/Start",
+            )
+        if not kiri_sequence_tool("deepvariant"):
+            raise RuntimeError(
+                "The patched DeepVariant CPU image is not runnable on this host."
+            )
+        return {
+            "tool": "deepvariant",
+            "status": "Security-updated local CPU image ready",
+        }
+    if tool == "nextflow" and os.name == "nt" and kiri_docker():
+        local = kiri_docker()
+        if not kiri_sequence_tool("nextflow"):
+            install_kiri_image(
+                *local,
+                "kiri-nextflow.Dockerfile",
+                KIRI_NEXTFLOW_IMAGE,
+                ROOT / "DNA_Software/Start",
+            )
+        if not kiri_sequence_tool("nextflow"):
+            raise RuntimeError(
+                "The patched Nextflow image is not runnable on this host."
+            )
+        launcher = fetch("nextflow-dist")
+        return {
+            "tool": "nextflow",
+            "status": "Patched local Nextflow image ready",
+            "path": str(launcher),
+        }
     if tool == "vep-cache":
         return install_vep_cache()
     if tool in {"rfmix", "vep", "open-cravat", "opencravat-models"}:
@@ -1638,15 +1707,15 @@ def install(tool, license_reviewed=False):
         )
         if tool == "storybook-pdf":
             args = [
-                "reportlab==5.1.0",
-                "pypdf==6.21.4",
+                "reportlab==5.1.2",
+                "pypdf==7.2.0",
                 "pillow==13.0.0",
                 "charset-normalizer==3.5.2",
             ]
         if tool == "document-reader":
-            args = ["pypdf==6.21.4"]
+            args = ["pypdf==7.2.0"]
         if tool == "helix-3d":
-            args = ["manifold3d==3.5.4", "numpy==2.5.4"]
+            args = ["manifold3d==3.5.4", "numpy==2.5.5"]
         if tool in ("sequence-python", "biopython", "pyfastx"):
             args = [
                 "--no-deps",
@@ -1713,7 +1782,11 @@ def install(tool, license_reviewed=False):
         }
     if recipe == "windows-zip":
         archive = fetch(artifact)
-        dest = ROOT / "DNA_Software/Windows" / ("IGV" if tool == "igv" else "Java21")
+        dest = (
+            ROOT
+            / "DNA_Software/Windows"
+            / ("IGV" if tool == "igv" else "Java21/" + JAVA_VERSION)
+        )
         dest.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive) as z:
             for entry in z.infolist():

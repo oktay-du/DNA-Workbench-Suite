@@ -204,7 +204,7 @@ def main():
                 "--parallel",
                 "2",
                 "--skip-path",
-                "DNA_Software/UserData,Projects,DNAWorkbench_Source,DNAWorkbench_Release,security-tools,security-reports,quality-reports,fuzz-artifacts,tools/quality/node_modules,tools/quality/.cache",
+                "DNA_Software/UserData,Projects,DNAWorkbench_Source,DNAWorkbench_Release,security-tools,security-reports,quality-reports,fuzz-artifacts,tools/quality/node_modules,tools/quality/.cache,.venv,.playwright-cli",
                 "--format",
                 "sarif",
                 "--output",
@@ -228,6 +228,7 @@ def main():
                 )
     requirements = [
         ROOT / "requirements-dev.txt",
+        ROOT / "requirements-desktop.txt",
         ROOT / "requirements-security.txt",
         ROOT / "requirements-quality.txt",
         ROOT / "requirements-fuzz.txt",

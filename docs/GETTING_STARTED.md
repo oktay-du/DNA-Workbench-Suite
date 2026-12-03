@@ -12,7 +12,7 @@
 | Tools with both builds | PLINK 2, Haplogrep, Gramps, JBrowse, UGENE and Temurin each use the Windows file | Those same releases use the Linux file |
 | No official Windows binary | samtools and bcftools use the Win-NGS 1.23.1 bundles. mosdepth has no Windows build, so coverage uses samtools depth | Official samtools and bcftools 1.25 source, plus the Linux mosdepth binary |
 
-On Debian and Ubuntu the desktop packages are `python3`, `python3-gi`, `gir1.2-gtk-3.0` and `gir1.2-webkit2-4.1`.
+On Debian and Ubuntu the desktop packages are `python3`, `python3-cryptography`, `python3-gi`, `gir1.2-gtk-3.0` and `gir1.2-webkit2-4.1`.
 
 ## Windows release
 
@@ -80,3 +80,7 @@ Versions & data lists pins and source links. The dependency UI separates availab
 ## Combined research
 
 In each eligible tool choose Best choice or Select multiple providers / datasets. Review the selected groups and continue; compatible child jobs reuse exact saved results. Missing prerequisites stay pending. Use Build / renew BestDataset to publish a new preferred generation explicitly. Read/alignment QC and SNP consensus are distinct products; neither is a perfect genome. See [source groups and BestDataset](SOURCE_GROUPS.md).
+
+API credential encryption on Linux/macOS requires `cryptography` in the same Python environment that launches the desktop. On Debian/Ubuntu install `python3-cryptography` with the desktop packages. For a virtual environment use `python -m pip install -r requirements-desktop.txt`; a Linux venv also needs access to its host PyGObject/WebKitGTK bindings (for example `--system-site-packages`). Local workflows remain available without configuring cloud credentials.
+
+Windows x64 (AMD64, AMD and Intel CPUs) is the primary desktop target. Linux, macOS and ARM packages are additional compatibility previews. A package build, a command-help check and an executed synthetic workflow are distinct validation levels; consult release validation records for the exact checks completed.

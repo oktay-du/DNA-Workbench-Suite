@@ -164,14 +164,14 @@ program version printed by the binary. The recipe names the branch in
 | `hap-ibd` | master | `a3fdd2d62949` | `hap-ibd` | https://github.com/browning-lab/hap-ibd |
 | `haplogrep` | — | `` | `haplogrep` | https://github.com/genepi/haplogrep3 |
 | `helix-3d` | — | `—` | `windows-pip` | https://github.com/elalish/manifold |
-| `igv` | 2.19.8 | `` | `windows-zip` | https://github.com/igvteam/igv |
-| `java-windows` | 21.0.13+9.0.LTS | `` | `windows-zip` | https://github.com/adoptium/temurin21-binaries |
+| `igv` | 2.19.9 | `` | `windows-zip` | https://github.com/igvteam/igv |
+| `java-windows` | 21.0.13.1+2 | `` | `windows-zip` | https://github.com/adoptium/temurin21-binaries |
 | `jbrowse` | v4.3.0 | `` | `windows-manual` | https://github.com/GMOD/jbrowse-components |
 | `jupyter-windows` | — | `—` | `windows-pip` | https://github.com/jupyterlab/jupyterlab |
 | `linux-shell` | Ubuntu 24.04 LTS | `` | `manual` | https://github.com/microsoft/WSL |
 | `mosdepth` | v0.3.15 | `` | `binary` | https://github.com/brentp/mosdepth |
 | `multiqc` | — | `—` | `pip` | https://github.com/MultiQC/MultiQC |
-| `nextflow` | 26.10.5 | `` | `nextflow` | https://github.com/nextflow-io/nextflow |
+| `nextflow` | 26.10.7 | `` | `nextflow` | https://github.com/nextflow-io/nextflow |
 | `open-cravat` | 3.2.4 | `6a561c4c44ae` | `pip` | https://github.com/KarchinLab/open-cravat |
 | `opencravat-models` | — | `—` | `opencravat-models` | https://github.com/KarchinLab/open-cravat |
 | `peddy` | — | `—` | `isolated-pip` | https://github.com/brentp/peddy |
@@ -217,9 +217,9 @@ Other tools stay at `route` until a run is recorded.
 | `gatk` | release-note | route | route | route | route | route |
 
 Kiri image tags and digests live in `system_tools`. RFMix uses
-`dna-workbench/rfmix:1`. VEP uses the pinned index
-`docker.io/ensemblorg/ensembl-vep@sha256:6972667883d89b9fa55e5cbe94f1b4c259ebc6bbd178310cef78f617e055eb75` and separate amd64 and arm64 config
-digests in `KIRI_VEP_IMAGE_IDS`. DeepVariant's pinned CPU and GPU images
+`dna-workbench/rfmix:security-20261203`. VEP uses the patched local image
+`dna-workbench/vep:security-20261203`. Managed tags resolve to immutable image IDs
+after the engine architecture check. DeepVariant's CPU and GPU recipes
 are Linux x64. `kiri_sequence_tool` returns no DeepVariant or Nextflow
 image when the engine is ARM64, except the macOS DeepVariant route after
 a successful offline x64 TensorFlow probe. That probe was not run here.

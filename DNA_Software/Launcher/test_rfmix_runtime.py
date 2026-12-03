@@ -217,6 +217,23 @@ class RfmixImageBuildTests(unittest.TestCase):
         self.assertIn("dna-workbench/rfmix:1", calls[1])
         self.assertNotIn("load", calls[1])
 
+    def test_classic_docker_without_buildx_uses_direct_build(self):
+        for message in (b"unknown flag: --output", b"buildx component is missing"):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                with patch.object(
+                    on_demand.subprocess,
+                    "run",
+                    side_effect=[
+                        subprocess.CompletedProcess([], 1, b"", message),
+                        subprocess.CompletedProcess([], 0, b"", b""),
+                    ],
+                ) as run:
+                    on_demand.install_kiri_image(
+                        ["docker"], {}, "recipe", "image:tag", Path(tmp)
+                    )
+                self.assertEqual(run.call_count, 2)
+                self.assertNotIn("--output", run.call_args.args[0])
+
     def test_compile_failure_is_not_retried(self):
         def run(command, **_kwargs):
             return subprocess.CompletedProcess(command, 1, b"", b"make: error\n")

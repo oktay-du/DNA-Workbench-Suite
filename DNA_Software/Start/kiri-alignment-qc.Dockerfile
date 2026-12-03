@@ -1,6 +1,7 @@
-FROM docker.io/library/ubuntu:26.04@sha256:065aa8626841f16057b78b027b464cd59c4fac36c204c72dcbf48d66f5fa8a96
+FROM docker.io/library/ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49
 
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         samtools=1.22.1-1 mosdepth=0.3.11+ds-3 multiqc=1.21+dfsg-3 \
     && samtools --version \

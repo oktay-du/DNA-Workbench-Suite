@@ -50,7 +50,7 @@ These are selected tools the suite integrates or can launch. Availability varies
 
 ## Get started
 
-Choose the package that matches your operating system and processor. The release page lists x64 and ARM64 downloads for Windows, Linux and macOS. Some builds are previews.
+**Windows x64 (AMD64, AMD and Intel CPUs) is the primary desktop target.** Linux, macOS and ARM packages remain compatibility previews. Package builds, command-help checks and executed workflows are reported separately in the [validation record](docs/RELEASE_VALIDATION.md).
 
 1. On Windows, extract the archive and run the launcher. Complete Core setup when prompted.
 2. On Linux, start the included shell launcher with Python, GTK and WebKitGTK installed.
