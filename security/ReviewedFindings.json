@@ -31,10 +31,12 @@
       "path": "DNA_Software/Launcher/dependency_manager.py",
       "rule": "B404",
       "code_sha256": "cd9d2d9769afd14950f2a83d1fdfef96ae268c98489bc76588a36b892499cfb3",
-      "file_sha256": "235ef56f6ee11ac86ae2c32ef9056f50dee4f8818919a1b2d8887e38dda88600",
-      "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools.",
+      "file_sha256": "d597784b67431f6ae4ee1d3225cc09250a55ae228fbbe66e4533a5acdff152d1",
+      "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools. Shared-reference update re-reviewed: foundation subprocess arguments are unchanged. MD5 remains transfer-integrity metadata with usedforsecurity=False, never publisher authentication; shared destinations are contained and cached SHA-256 files are verified before reuse.",
       "tests": [
-        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
+        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
+        "test_dependencies",
+        "test_security_boundaries"
       ]
     },
     {
@@ -42,13 +44,15 @@
       "path": "DNA_Software/Launcher/dependency_manager.py",
       "rule": "B603",
       "code_sha256": "f3e2c74531246bed8faefec1c9fe03e11b179dc9fd121bf610da1d9d10c329da",
-      "file_sha256": "235ef56f6ee11ac86ae2c32ef9056f50dee4f8818919a1b2d8887e38dda88600",
-      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "file_sha256": "d597784b67431f6ae4ee1d3225cc09250a55ae228fbbe66e4533a5acdff152d1",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference update re-reviewed: foundation subprocess arguments are unchanged. MD5 remains transfer-integrity metadata with usedforsecurity=False, never publisher authentication; shared destinations are contained and cached SHA-256 files are verified before reuse.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
-        "test_on_demand"
+        "test_on_demand",
+        "test_dependencies",
+        "test_security_boundaries"
       ]
     },
     {
@@ -2179,10 +2183,12 @@
       "path": "DNA_Software/Launcher/security_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "11a0fc6cd66bd70636b151b33ed40e52d98f96a3fe1a33e399768832c48a99bd",
-      "file_sha256": "ef9e6f485bbea1a4c359d316b38801b021bff06d8bd573d5afe9fe1083876442",
-      "reason": "This is the containment validator itself: it rejects network/device paths, traversal, reserved managed IDs and linked ancestors before returning a local path.",
+      "file_sha256": "3de958406248b45196d1d35b9cf544caf23ac9a3f902b583d33171ec9d297ecf",
+      "reason": "This is the containment validator itself: it rejects network/device paths, traversal, reserved managed IDs and linked ancestors before returning a local path. Configured shared-reference exception re-reviewed: only the exact References link matching a non-linked local schema-1 configuration is accepted. Targets must be absolute local directories; relative traversal, network paths, nested links, mismatched targets and missing configured links remain rejected.",
       "tests": [
-        "test_security_boundaries"
+        "test_security_boundaries",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target",
+        "test_security_boundaries.SecurityPathTests.test_configured_reference_store_never_falls_back_to_local_directory"
       ]
     },
     {
@@ -2573,11 +2579,12 @@
       "path": "DNA_Software/Launcher/dependency_manager.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "4522c750cef8dd65553b6bba64c4ba9897758d4a3d6db60f023a7bf906ca4ecd",
-      "file_sha256": "235ef56f6ee11ac86ae2c32ef9056f50dee4f8818919a1b2d8887e38dda88600",
-      "reason": "usedforsecurity=False marks legacy publisher MD5 as a transfer-corruption check only. Downloads use verified public HTTPS; SHA-256 is computed and checked where supplied. MD5 alone never authenticates executable updates.",
+      "file_sha256": "d597784b67431f6ae4ee1d3225cc09250a55ae228fbbe66e4533a5acdff152d1",
+      "reason": "usedforsecurity=False marks legacy publisher MD5 as a transfer-corruption check only. Downloads use verified public HTTPS; SHA-256 is computed and checked where supplied. MD5 alone never authenticates executable updates. Shared-reference update re-reviewed: foundation subprocess arguments are unchanged. MD5 remains transfer-integrity metadata with usedforsecurity=False, never publisher authentication; shared destinations are contained and cached SHA-256 files are verified before reuse.",
       "tests": [
         "test_security_boundaries",
-        "test_on_demand"
+        "test_on_demand",
+        "test_dependencies"
       ]
     },
     {
@@ -2585,11 +2592,12 @@
       "path": "DNA_Software/Launcher/dependency_manager.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "43c5bb7d7c59e1f8cd9b8ca92b97b433c7cf22e502889af4816e812924a35f06",
-      "file_sha256": "235ef56f6ee11ac86ae2c32ef9056f50dee4f8818919a1b2d8887e38dda88600",
-      "reason": "usedforsecurity=False marks legacy publisher MD5 as a transfer-corruption check only. Downloads use verified public HTTPS; SHA-256 is computed and checked where supplied. MD5 alone never authenticates executable updates.",
+      "file_sha256": "d597784b67431f6ae4ee1d3225cc09250a55ae228fbbe66e4533a5acdff152d1",
+      "reason": "usedforsecurity=False marks legacy publisher MD5 as a transfer-corruption check only. Downloads use verified public HTTPS; SHA-256 is computed and checked where supplied. MD5 alone never authenticates executable updates. Shared-reference update re-reviewed: foundation subprocess arguments are unchanged. MD5 remains transfer-integrity metadata with usedforsecurity=False, never publisher authentication; shared destinations are contained and cached SHA-256 files are verified before reuse.",
       "tests": [
         "test_security_boundaries",
-        "test_on_demand"
+        "test_on_demand",
+        "test_dependencies"
       ]
     },
     {
@@ -2597,11 +2605,12 @@
       "path": "DNA_Software/Launcher/dependency_manager.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "d009a169f6335c4df79086a68c0e6e4946214cb9c9d694cfd5b25ad2a307ca49",
-      "file_sha256": "235ef56f6ee11ac86ae2c32ef9056f50dee4f8818919a1b2d8887e38dda88600",
-      "reason": "usedforsecurity=False marks legacy publisher MD5 as a transfer-corruption check only. Downloads use verified public HTTPS; SHA-256 is computed and checked where supplied. MD5 alone never authenticates executable updates.",
+      "file_sha256": "d597784b67431f6ae4ee1d3225cc09250a55ae228fbbe66e4533a5acdff152d1",
+      "reason": "usedforsecurity=False marks legacy publisher MD5 as a transfer-corruption check only. Downloads use verified public HTTPS; SHA-256 is computed and checked where supplied. MD5 alone never authenticates executable updates. Shared-reference update re-reviewed: foundation subprocess arguments are unchanged. MD5 remains transfer-integrity metadata with usedforsecurity=False, never publisher authentication; shared destinations are contained and cached SHA-256 files are verified before reuse.",
       "tests": [
         "test_security_boundaries",
-        "test_on_demand"
+        "test_on_demand",
+        "test_dependencies"
       ]
     },
     {
@@ -3592,8 +3601,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "bd412b8e9af10a0ef976d073cf6fd472a942e7b666bf3001c82a8795e2b78827",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3604,8 +3613,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "66dbd514079a10fe6eb6f1124634322a3dcc37650174ea72e4f3c491e28ba11a",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3616,8 +3625,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "c8d66f1ac0000e8c278fa5ed12bab2e6e28ef406ef334b3035a2dc7642682de8",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3628,8 +3637,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "93ec0ea325b2b35854f926f07818dfff800ec94796355e3ef4b4443003983a7f",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3640,8 +3649,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "9a4a164600c04bfd0da107230dbbf2a3dc583af353bb619e87ef725adcbf04a7",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3652,8 +3661,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "f468adc28b693874389571ffc311ea5cef74131dfd2fff90ec5e4fc7b190a14f",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3664,8 +3673,8 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "897aee249862a58523c80850893da2b211456d5826127cb8d55aa0dc39e7f9a3",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "The manifest or contained asset-specific staging directory supplies the destination. Temporary filenames use a generated UUID. The source is checked as a local file and bytes are verified before the staged copy is published. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
         "test_optional_assets",
         "test_security_boundaries"
@@ -3676,10 +3685,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "88a7b2a3ac2dfe0945077e2a365c119b7bb7c9a9afa8e974abaa84d5ccb85e3f",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3687,10 +3698,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "372fd4d7a69569ddc56a4d7fda66de11f2161a1c1fd66dfc9aae66515b31831f",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3698,10 +3711,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "fec44dd5e569f4ebadb8772cba0ce49751538e14a7c99281d4acb4f17df29233",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3709,10 +3724,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "4938cfee2c58f396e1f78ff17c82fb996421b23b9d111552f417c01710a09198",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3720,10 +3737,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "49d86893f5ee26c9555b88bb78a955c3de2671f50492dc9bf5d4b82677f8746f",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3731,10 +3750,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "95ed07ded4efd91ae174cf0462fd133508335505735ad58cc33d9fd04186736b",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "Download paths are resolved by the catalog plan under the managed cache or asset-specific staging directory. The exclusive temporary file has a generated name and bytes are verified before publication. Existing destinations are checked for a matching SHA-256. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3764,10 +3785,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "e056cda6bca54d3c1448ff1c16ebff2bd21e9674233dfe67f5f91bce44f781c2",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "MD5 is used only for legacy upstream transfer verification with usedforsecurity=False. The active cache requires a pinned SHA-256; items without one remain in manual staging.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "MD5 is used only for legacy upstream transfer verification with usedforsecurity=False. The active cache requires a pinned SHA-256; items without one remain in manual staging. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3775,10 +3798,12 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "43c5bb7d7c59e1f8cd9b8ca92b97b433c7cf22e502889af4816e812924a35f06",
-      "file_sha256": "7420e10559c8a4f0bdf39a594880ee85b9f848a09dcbd657aee4480eb7a8bf5b",
-      "reason": "MD5 is used only for legacy upstream transfer verification with usedforsecurity=False. The active cache requires a pinned SHA-256; items without one remain in manual staging.",
+      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "reason": "MD5 is used only for legacy upstream transfer verification with usedforsecurity=False. The active cache requires a pinned SHA-256; items without one remain in manual staging. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
+        "test_optional_assets",
+        "test_security_boundaries"
       ]
     },
     {
@@ -3985,10 +4010,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "fc454775f3d94964a07abf909886b6f29578cb311ae8ff1bee8ae01e0097b368",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -3997,13 +4024,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "e46e1dcacdd843e2ac1a7fee15e65e86d621b9780f57280018723ab6a4bb0ca9",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
-        "test_on_demand"
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4012,13 +4040,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1968bdaa0ddb61024c3b504202b0e27074fbaf6578c5f2494f9afd33e25ae0da",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
-        "test_on_demand"
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4027,11 +4056,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a22a1fed863800caf61ab1653079699b7f41d3d2f8887c0c5d66e43fab316486",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "The installer runs a script it just wrote. On Windows the vector is wsl.exe with a fixed distro and user. On Linux the vector is bash and that script path. shell=True is not used.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "The installer runs a script it just wrote. On Windows the vector is wsl.exe with a fixed distro and user. On Linux the vector is bash and that script path. shell=True is not used. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts.ToolHostTests.test_linux_file_is_installed_without_wsl"
+        "test_tool_hosts.ToolHostTests.test_linux_file_is_installed_without_wsl",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4040,13 +4070,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "8481db053172b2dea656e272c3e31689268143d9f7022d57b6bc42c483892290",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
-        "test_on_demand"
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4055,13 +4086,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1b76ca3750f0f1f4afdaf895c5524e71b1130cf03d1febc5ffcca7f119c084fc",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
-        "test_on_demand"
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4070,11 +4102,13 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "3de990f439d70968f16cb412f77120955c64743505bbe8ba4c51839691eacdd8",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "The argument vector is the current interpreter, pip, a fixed option list, the suite package folder, and requirement pins from the tool table. The tool id must already be a declared recipe.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "The argument vector is the current interpreter, pip, a fixed option list, the suite package folder, and requirement pins from the tool table. The tool id must already be a declared recipe. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand.OnDemandTests.test_linux_pip_install_uses_the_suite_folder",
-        "test_on_demand.OnDemandTests.test_linux_multiqc_wrapper_calls_the_suite_module"
+        "test_on_demand.OnDemandTests.test_linux_multiqc_wrapper_calls_the_suite_module",
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4083,13 +4117,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "43973cac3b888177eda85807006a63dd34f0e2d0534eaa3b7de0c7fb25503e39",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
         "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
         "test_agent_control",
-        "test_on_demand"
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4217,11 +4252,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "fc32e8e5b2cb24b77d945ec68050daf3bd0d8ecd219b6d92fc45089d6352a679",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "The resolved Docker executable probes one of the local Unix socket paths selected by the runtime adapter via protocol and format arguments.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "The resolved Docker executable probes one of the local Unix socket paths selected by the runtime adapter via protocol and format arguments. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4230,11 +4266,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "c7f74028b82e8b66250cf0bf16897b4775c9fdccd72e1b105f7cba1c72179127",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "The resolved runtime inspects local images from a fixed list of DeepVariant tags; this inspection does not run or pull images.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "The resolved runtime inspects local images from a fixed list of DeepVariant tags; this inspection does not run or pull images. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4243,11 +4280,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "b3c51ab1c9410dbb90a496803920b25b03e6248495c03b3b028cb51dd0ceb002",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "The local GPU probe runs fixed Python source in the selected DeepVariant image with no host files and networking disabled.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "The local GPU probe runs fixed Python source in the selected DeepVariant image with no host files and networking disabled. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4256,11 +4294,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "64f5b16aa837ca58489133f05eb7950bfd68f9046c89cca953b5041f192df38d",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "Runs Homebrew through its known executable with an argument vector. The formula is supplied by the managed tool registry.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "Runs Homebrew through its known executable with an argument vector. The formula is supplied by the managed tool registry. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4269,11 +4308,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "af6c90080e9c8f90e28b083e7be14fc6211597227e5035eaea67eb770e308e29",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "Executes the managed HaploGrep JAR with the fixed trees argument to verify the registered tree is present.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "Executes the managed HaploGrep JAR with the fixed trees argument to verify the registered tree is present. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4306,11 +4346,12 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1a0c3e9ade4f38256a7f71a7a88f190c71a5e72cdf0dd028e2bf5a0650b7ca8a",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "Installs only curated OpenCRAVAT modules using a fixed container recipe and registry values in the generated shell commands.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "Installs only curated OpenCRAVAT modules using a fixed container recipe and registry values in the generated shell commands. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
-        "test_tool_hosts"
+        "test_tool_hosts",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "Re-reviewed after the RFMix ARM64 image build change. The flagged snippet is unchanged. subprocess calls remain explicit argument vectors for local tools, with no shell=True."
     },
@@ -4376,12 +4417,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "4cec25ad2956391705bc7ebcb686310acbacccec83348150a5600546b5509a06",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
         "test_rfmix_runtime.RfmixImageBuildTests.test_compile_failure_is_not_retried",
-        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
+        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported."
     },
@@ -4390,12 +4433,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "28f8e705485c0fc97da2e9ef696d42a1305931494fc0f7f46e7679a34a232704",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
         "test_rfmix_runtime.RfmixImageBuildTests.test_compile_failure_is_not_retried",
-        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
+        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported."
     },
@@ -4404,12 +4449,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a022ee4cbdc5fea29ee60a846a8836d08afc9e6b751945605f50e17d3151aabc",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
         "test_rfmix_runtime.RfmixImageBuildTests.test_compile_failure_is_not_retried",
-        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
+        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "New docker build and load calls for the pinned Kiri recipe. The fallback runs only after the exporter reports that it is unsupported."
     },
@@ -4418,12 +4465,14 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "89122e17932724485d6b084abdf103d8fbae6ac3d6af963a63395f790b5e1ef1",
-      "file_sha256": "0a2b7f2180de7d648bdf68cf12b684096065299e87c001db020ed6cbe8eb624b",
-      "reason": "An explicit argument vector pulls the pinned Ensembl VEP index into the local Kiri engine. The image reference is a constant. shell=True is not used. The GRCh38 cache download is a separate installer.",
+      "file_sha256": "7df93e5d9420615f99ac888a4551138655e7681264ade2f55cb08bee29f7c7c8",
+      "reason": "An explicit argument vector pulls the pinned Ensembl VEP index into the local Kiri engine. The image reference is a constant. shell=True is not used. The GRCh38 cache download is a separate installer. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_vep_runtime.VepImageTests.test_prepare_pulls_the_pinned_index_without_the_cache",
         "test_vep_runtime.VepImageTests.test_prepare_skips_the_pull_when_the_image_is_present",
-        "test_vep_runtime.VepImageTests.test_missing_image_after_the_pull_is_an_error"
+        "test_vep_runtime.VepImageTests.test_missing_image_after_the_pull_is_an_error",
+        "test_on_demand",
+        "test_security_boundaries.SecurityPathTests.test_shared_reference_link_accepts_only_configured_target"
       ],
       "diff_review": "The existing VEP pull moved into prepare_vep_image so the image start can run without the 27 GB cache."
     }
