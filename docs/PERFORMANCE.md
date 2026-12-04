@@ -82,8 +82,8 @@ This is a small local warm-run comparison, not a RAM, production-server or DNA-c
 | Bun capability | Suite decision |
 | --- | --- |
 | Run | Adopted for the checked quality workload with Node fallback. |
-| Install | Candidate only; retain the audited npm lockfile, dependency versions and installation-script policy. Do not duplicate node_modules just to change package managers. |
-| Test | Does not replace Python scientific/unit tests or Windows native contract checks. The current JS toolchain has no Jest/Vitest suite to migrate. |
+| Install | Optional frozen Bun lock, checked against npm's versions/integrities and overrides; npm remains the default after local fresh-install measurements favored it. |
+| Test | Bun now runs dependency/override and runner-policy contracts in CI. Python scientific/unit tests and Windows native contract checks retain their roles. |
 | Build/type-check | No current TypeScript/bundler pipeline that warrants replacement; these commands do not compile Python or C#. |
 | Format | Keep existing format/lint/security gates until an alternative passes their output and policy contracts. |
 | HTTP, SQL, Redis, S3 | Backend migration candidates requiring real application measurements and API compatibility checks, rather than a runtime-only switch. |
@@ -123,7 +123,17 @@ Seven alternating warm complete `sequence_tools.stats` runs per variant on Windo
 | FASTQ, all 94 allowed quality characters | 1.732 s | 0.943 s | 966,575 / 45,709 bytes |
 | FASTA | 0.602 s | 0.443 s | 1,034,528 / 37,647 bytes |
 
-These are around 50%, 46% and 26% less elapsed time, respectively, and around 95â€“96% lower traced Python peaks in these fixtures. Allocation measurements use a separate tracemalloc run after imports; they are not whole-process RSS or a guarantee for every file. Independent regressions cover mixed/repeated/unique lengths, base-weighted N50, all quality scores, invalid Unicode/control characters, nucleotide counts/order, sampling limits and input hashes. No parser, scientific algorithm or optional-tool requirement is replaced.
+These are around 50%, 46% and 26% less elapsed time, respectively, and around 95Ã¢â‚¬â€œ96% lower traced Python peaks in these fixtures. Allocation measurements use a separate tracemalloc run after imports; they are not whole-process RSS or a guarantee for every file. Independent regressions cover mixed/repeated/unique lengths, base-weighted N50, all quality scores, invalid Unicode/control characters, nucleotide counts/order, sampling limits and input hashes. No parser, scientific algorithm or optional-tool requirement is replaced.
+
+## Further Bun integration
+
+The code-quality CI job now pins Bun 1.4.5 and runs its quality checks, native JSONC lock verification and five contract tests under Bun. The npm audit remains enabled. npm and Bun lockfiles are checked for identical root requirements, nested security overrides, package versions and SHA-512 integrity values. Installed inventory must contain all required versions and no unlocked versions; optional binaries for other platforms remain locked without needing installation. These contracts pass against both npm-installed and Bun-installed node_modules on Windows. The same directory is reused, rather than maintaining parallel persistent installations. The new GitHub workflow passes local actionlint; it has not yet run remotely.
+
+Three alternating fresh-install samples per installer used separate temporary directories, disabled lifecycle scripts and warm local caches in offline mode. Each install passed the installed inventory and override checks. npm ci's median was 5.458 s; Bun install's was 9.432 s on this Windows x64 laptop. Both installed 127 package versions for the host. Temporary installations were removed. The slower Bun result is why npm remains the default installer; this does not establish a Linux/macOS result or a network-download benchmark. Bun remains an explicitly supported optional installer.
+
+The opt-in `check:bun:smol` script forwards `--smol` to the actual scanner and requires supported Bun rather than silently using Node. Three alternating full quality runs per mode returned identical summaries. Medians were 6.276 s normally and 6.192 s with smol, within the observed timing variation. Sampled parent working-set peaks were 324,947,968 and 324,251,648 bytes respectively, with substantially overlapping ranges. Summed process-family peaks varied more, and shared pages can be counted twice. These measurements do not establish a reliable RAM reduction; ordinary Bun remains the default. No quality gate is removed by either mode.
+
+See [Bun's lock migration](https://bun.sh/docs/pm/lockfile), [nested overrides](https://bun.sh/docs/pm/overrides) and [installation controls](https://bun.sh/docs/pm/cli/install). The prior measured runtime improvement applies to running the quality tools, not automatically to package installation or DNA calculations.
 
 ## Coverage and language choices
 

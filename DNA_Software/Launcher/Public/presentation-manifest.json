@@ -119,8 +119,8 @@
     },
     {
       "path": "docs/QUALITY.md",
-      "sha256": "5dc6b44e4849d4b53c2666565b91494a7f3c8e36c25159fd1b0415e8ec4a1438",
-      "bytes": 3611
+      "sha256": "434c622c991275ac310721bd524de4e985584f79769da428b902d77477f14d6d",
+      "bytes": 5795
     },
     {
       "path": "docs/RESEARCH_LAB.md",
@@ -759,8 +759,8 @@
     },
     {
       "path": "docs/PERFORMANCE.md",
-      "sha256": "68c75eda996e6e70c344c9b4e429f81edbb15137b7747577c9c7183fe46f9b5c",
-      "bytes": 17886
+      "sha256": "ad4602d2bbb66ca96049fa2a01c25c984410dce555eb82c15edfd4c8130c91c0",
+      "bytes": 20218
     },
     {
       "path": "docs/OPTIMIZATION_MATRIX.md",

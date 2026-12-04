@@ -18,8 +18,12 @@ if (requested === "bun" && !supported) {
   throw Error("The Bun quality runner requires Bun 1.4.5 or newer");
 }
 const runtime = supported ? "bun" : process.versions.bun ? "node" : process.execPath;
-console.log(`Quality runtime: ${supported ? "Bun " + version[0] : "Node"}`);
-const result = spawnSync(runtime, [fileURLToPath(new URL("./run.mjs", import.meta.url))], {
+const smol = process.argv.includes("--smol");
+if (smol && !supported) throw Error("The smol quality mode requires supported Bun");
+console.log(`Quality runtime: ${supported ? "Bun " + version[0] : "Node"}${smol ? " (smol)" : ""}`);
+const args = [fileURLToPath(new URL("./run.mjs", import.meta.url))];
+if (smol) args.unshift("--smol");
+const result = spawnSync(runtime, args, {
   stdio: "inherit",
   env: process.env,
 });

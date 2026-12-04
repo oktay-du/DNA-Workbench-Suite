@@ -23,7 +23,10 @@
   "scripts": {
     "check": "node check.mjs",
     "check:node": "node run.mjs",
-    "check:bun": "node check.mjs --bun"
+    "check:bun": "bun check.mjs --bun",
+    "check:bun:smol": "bun --smol check.mjs --bun --smol",
+    "verify:locks": "bun lock-contract.mjs",
+    "test:bun": "bun test"
   },
   "license": "MIT"
 }

@@ -4,13 +4,14 @@ The build workflow checks Python, C#, JavaScript, HTML, CSS, PowerShell, Shell, 
 
 | Tool | Version / configuration | Purpose |
 | --- | --- | --- |
-| Ruff | 0.17.4, hash-locked | Python errors, unused bindings and consistent formatting |
+| Ruff | 0.17.6, hash-locked | Python errors, unused bindings and consistent formatting |
 | .NET analyzers | .NET 8 recommended rules, warnings fail the build | C# correctness, culture-safe protocols and allocation/lookup issues |
-| ESLint | 10.14.0 | Recommended JavaScript checks with classic-script globals derived from actual page script groups |
-| Prettier | 3.9.10 | JavaScript, HTML and CSS readability |
-| Stylelint | 18.0.0 | CSS syntax, unknown properties, invalid colors and duplicate declarations |
-| HTML Validate | 11.18.0 | HTML structure, IDs and required attributes |
-| jscpd | 5.4.2 | Exact duplicate blocks of at least 12 lines and 100 tokens |
+| ESLint | 10.16.0 | Recommended JavaScript checks with classic-script globals derived from actual page script groups |
+| Prettier | 3.10.2 | JavaScript, HTML and CSS readability |
+| Stylelint | 18.2.0 | CSS syntax, unknown properties, invalid colors and duplicate declarations |
+| HTML Validate | 11.25.0 | HTML structure, IDs and required attributes |
+| jscpd | 5.4.3 | Exact duplicate blocks of at least 12 lines and 100 tokens |
+| Bun | 1.4.5 in CI | Quality runtime, native JSONC lock parsing and lock-contract tests |
 | Atheris | 3.1.0, hash-locked | Coverage-guided parser fuzzing with synthetic seeds |
 
 PSScriptAnalyzer, ShellCheck, actionlint, CodeQL, Bandit, Bearer and dependency audits are described in [Security checks](SECURITY_CHECKS.md). Positive controls verify that the web checks and duplicate detector actually reject invalid examples. Native tests verify catalog serialization and startup defaults after C# changes.
@@ -23,13 +24,32 @@ ruff check DNA_Software/Launcher scripts fuzz
 ruff format --check DNA_Software/Launcher scripts fuzz
 npm ci --prefix tools/quality --ignore-scripts
 npm audit --prefix tools/quality
-node tools/quality/run.mjs
+bun tools/quality/lock-contract.mjs
+bun test --cwd tools/quality
+bun run --cwd tools/quality check:bun
 python scripts/Benchmark-Workflows.py --output quality-reports/benchmarks.json
 ```
 
-Use Node 26 and Python 3.12. Install the three dependencies in `requirements-dev.txt` for the complete synthetic regression suite. On Windows, build with `DNA_Software/Launcher/build.ps1`, then run `scripts/Test-NativeContracts.ps1` using Windows PowerShell. The native compiler remains compatible with C# 5 / .NET Framework 4.8; analyzers are enabled in the SDK project. On Linux, `sh DNA_Software/Launcher/build_linux.sh` writes `DNAWorkbench-Linux-x64.zip`.
+Use Node 26, Python 3.12 and Bun 1.4.5. Without Bun, use `npm run check:node --prefix tools/quality` for the quality runner. Install the dependencies in `requirements-dev.txt` for the complete synthetic regression suite. On Windows, build with `DNA_Software/Launcher/build.ps1`, then run `scripts/Test-NativeContracts.ps1` using Windows PowerShell. The native compiler remains compatible with C# 5 / .NET Framework 4.8; analyzers are enabled in the SDK project. On Linux, `sh DNA_Software/Launcher/build_linux.sh` writes `DNAWorkbench-Linux-x64.zip`.
 
-Web reports are written to `quality-reports/`. Formatting and fixes are reviewed changes, not automatic modifications to DNA-processing algorithms. The ESLint/config-array minimatch overrides select patched 11.0.4 for GHSA-g3hv-75wg-m249; npm audit and positive-control checks cover the locked tool graph.
+Web reports are written to `quality-reports/`. Formatting and fixes are reviewed changes, not automatic modifications to DNA-processing algorithms. The ESLint/config-array minimatch overrides select patched 11.0.8 for GHSA-g3hv-75wg-m249; npm audit and positive-control checks cover the locked tool graph.
+
+## Bun installation and lock contracts
+
+The npm lock remains the source for dependency updates and npm audit. The migrated `bun.lock` records the same package versions and SHA-512 integrity values, including optional platform variants. Five Bun tests reject version/integrity changes, missing/extra packages, root-dependency drift and changed security overrides. Installed inventory checks require every non-optional locked version, reject unlocked versions and resolve both ESLint minimatch overrides to 11.0.8. Optional binaries for other platforms need not be installed.
+
+An optional Bun installation uses the same node_modules directory:
+
+```powershell
+bun install --cwd tools/quality --frozen-lockfile --ignore-scripts --use-system-ca --linker hoisted
+bun tools/quality/lock-contract.mjs
+```
+
+Keep lifecycle scripts disabled and integrity verification enabled. TLS uses the system trust store; do not disable certificate validation. On Windows with a locally trusted HTTPS inspection CA, npm audit may need Node's `--use-system-ca` option as well. After a deliberate npm dependency update, regenerate the Bun lock and run the contracts before committing both locks.
+
+CI pins the setup-bun action by commit and Bun to 1.4.5. It retains npm ci and npm audit, then runs the Bun contracts/tests and the full quality runner under Bun. Local clean-install measurements favored npm; see [performance evidence](PERFORMANCE.md). This workflow change has been linted locally, not executed on GitHub yet.
+
+`bun run --cwd tools/quality check:bun:smol` additionally forwards Bun's memory-oriented `--smol` mode to the actual scanner process. It is an opt-in comparison mode; measurements did not establish a reliable parent-process RAM improvement for this workload. The normal runtime remains the default. Neither mode skips lint, formatting, duplicate detection, UI regression checks or their positive controls.
 
 ## Performance evidence
 

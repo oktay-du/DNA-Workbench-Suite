@@ -283,6 +283,13 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements-quality.txt
           npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - name: Verify Bun compatibility and lock contracts
+        run: |
+          bun tools/quality/lock-contract.mjs
+          bun test --cwd tools/quality
       - name: Audit JavaScript tool dependencies
         run: npm audit --prefix tools/quality
       - name: Check Python, web sources and duplicate blocks
@@ -293,7 +300,7 @@ jobs:
           ruff format --check DNA_Software/Start/runtime_patch.py DNA_Software/Start/build_pillow310.py DNA_Software/Start/deepvariant_compat.py
           ruff check DNA_Software/Start/gramps_web_guard.py
           ruff format --check DNA_Software/Start/gramps_web_guard.py
-          node tools/quality/run.mjs
+          bun run --cwd tools/quality check:bun
       - name: Synthetic job-view benchmark
         run: python scripts/Benchmark-Workflows.py --output quality-reports/benchmarks.json
       - name: Check optional R adapter syntax
