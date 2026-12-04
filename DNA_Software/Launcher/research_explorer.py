@@ -6,7 +6,7 @@ No upstream implementation is included in this module.
 
 from pathlib import Path
 from collections import Counter
-import gzip
+import fast_gzip as gzip
 import hashlib
 import html
 import json

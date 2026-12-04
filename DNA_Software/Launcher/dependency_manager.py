@@ -6,7 +6,8 @@ import hardware
 """Public metadata and immutable update staging. No personal DNA is transmitted."""
 from portable_paths import distro_name
 from pathlib import Path
-import datetime, gzip, hashlib, os, re, subprocess, sys, urllib.request
+import datetime, hashlib, os, re, subprocess, sys, urllib.request
+import fast_gzip as gzip
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]

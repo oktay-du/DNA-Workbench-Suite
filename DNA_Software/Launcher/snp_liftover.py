@@ -5,7 +5,8 @@ alignments require their own pipelines and are reported as not converted.
 """
 
 from pathlib import Path
-import gzip, json, sqlite3, sys
+import json, sqlite3, sys
+import fast_gzip as gzip
 import source_store, profile_pipeline as pp
 
 

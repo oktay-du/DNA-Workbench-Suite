@@ -7,7 +7,8 @@ clinical validation, or evidence of independence between uploaded providers.
 """
 from pathlib import Path
 from contextlib import contextmanager
-import csv, gzip, hashlib, io, re, sqlite3, datetime, sys, zipfile
+import csv, hashlib, io, re, sqlite3, datetime, sys, zipfile
+import fast_gzip as gzip
 import portable_json as json
 import source_store, inspector
 

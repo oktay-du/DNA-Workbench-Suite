@@ -1,7 +1,8 @@
 """Per-person SQLite source library and optional source-preserving VCF index."""
 
 from pathlib import Path
-import sqlite3, os, re, uuid, hashlib, datetime, zipfile, gzip
+import sqlite3, os, re, uuid, hashlib, datetime, zipfile
+import fast_gzip as gzip
 import portable_json as json
 import security_paths
 

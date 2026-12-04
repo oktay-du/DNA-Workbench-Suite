@@ -4,7 +4,8 @@ import security_paths
 Bounded header probes never certify a complete file or biological identity.
 """
 from pathlib import Path
-import gzip, bz2, lzma, re, zipfile
+import bz2, lzma, re, zipfile
+import fast_gzip as gzip
 
 ARCHIVES = {"zip", "tar", "7z", "rar"}
 TEXT_PACKS = ["none", "gzip", "bgzf"]

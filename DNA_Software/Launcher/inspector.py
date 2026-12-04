@@ -1,7 +1,8 @@
 """Content-based provenance and conservative file QC; no phenotype guesses."""
 
 from pathlib import Path
-import csv, gzip, hashlib, io, re, zipfile, datetime, time
+import csv, hashlib, io, re, zipfile, datetime, time
+import fast_gzip as gzip
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -2,7 +2,7 @@ from contextlib import closing
 
 """Conservative, tool-specific source suggestions and reproducible result freshness."""
 from pathlib import Path
-import gzip
+import fast_gzip as gzip
 import portable_json as json
 import source_store
 import security_paths

@@ -4,7 +4,8 @@ import network_io
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 from html.parser import HTMLParser
-import base64, datetime, gzip, hashlib, io, mimetypes, os, re, subprocess, sys, tarfile, urllib.request, uuid, zipfile
+import base64, datetime, hashlib, io, mimetypes, os, re, subprocess, sys, tarfile, urllib.request, uuid, zipfile
+import fast_gzip as gzip
 import portable_json as json
 
 APP = Path(__file__).parent

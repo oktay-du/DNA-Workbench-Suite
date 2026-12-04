@@ -1,11 +1,13 @@
 """Local sequence utilities. Concatenation is never individual-genotype consensus."""
 
 from pathlib import Path
-import collections, gzip, hashlib, html, json, sqlite3, sys, uuid, zipfile
+import collections, hashlib, html, json, sqlite3, sys, uuid, zipfile
+import fast_gzip as gzip
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages"))
 ALPHABET = set("ACGTURYSWKMBDHVN-.")
+_NUCLEOTIDE_DELETE = str.maketrans("", "", "".join(ALPHABET))
 
 
 def opener(path):
@@ -67,7 +69,7 @@ def fasta_events(path, cancel=lambda: False):
                 if not current:
                     raise ValueError("FASTA sequence before the first header")
                 seq = "".join(line.split()).upper()
-                if set(seq) - ALPHABET:
+                if seq.translate(_NUCLEOTIDE_DELETE):
                     raise ValueError(
                         "Invalid nucleotide symbols at line " + str(line_no)
                     )
@@ -103,7 +105,7 @@ def stats(person, inputs, out, log=print, cancel=lambda: False):
                         sampled = True
                         break
                     seq = seq.upper()
-                    if set(seq) - ALPHABET:
+                    if seq.translate(_NUCLEOTIDE_DELETE):
                         raise ValueError("Invalid nucleotide symbols in FASTQ")
                     scores = [ord(c) - 33 for c in q]
                     if not scores or min(scores) < 0 or max(scores) > 93:

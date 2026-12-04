@@ -181,6 +181,7 @@ LAUNCHER += ["Locks/pyliftover-windows.txt"]
 LAUNCHER += [
     "portable_paths.py",
     "portable_json.py",
+    "fast_gzip.py",
     "Portable.ps1",
     "test_portability.py",
     "PORTABILITY.md",

@@ -5,7 +5,8 @@ import security_paths
 No startup scan, implicit archive import, inferred owner or fabricated tool result.
 """
 from pathlib import Path
-import contextlib, datetime, gzip, hashlib, json, os, re, shutil, threading, time, uuid
+import contextlib, datetime, hashlib, json, os, re, shutil, threading, time, uuid
+import fast_gzip as gzip
 import suite_api, source_store, inspector
 
 GUARD = threading.RLock()

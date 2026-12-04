@@ -1,12 +1,19 @@
 """Local data adapters for the Windows DNA launcher. No network or uploads."""
 
 from pathlib import Path
-import sys, json, gzip, csv, re, html, collections
+import sys, json, csv, re, html, collections
 
+try:
+    import fast_gzip as gzip
+except ImportError:
+    # Container jobs may mount this helper alone at /helpers.py.
+    import gzip
+
+_parents = Path(__file__).resolve().parents
 _host_packages = (
-    Path(__file__).resolve().parents[2] / "DNA_Software/Linux/PythonPackages"
+    _parents[2] / "DNA_Software/Linux/PythonPackages" if len(_parents) > 2 else None
 )
-if sys.platform != "win32" and _host_packages.is_dir():
+if sys.platform != "win32" and _host_packages is not None and _host_packages.is_dir():
     sys.path.insert(0, str(_host_packages))
 
 

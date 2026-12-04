@@ -90,6 +90,25 @@ This is a small local warm-run comparison, not a RAM, production-server or DNA-c
 
 See [Bun's Node compatibility documentation](https://bun.sh/docs/runtime/nodejs-compat) and [1.4.5 security fixes](https://bun.sh/blog/bun-v1.4.5). A manufacturer's benchmark is not evidence that every suite function becomes faster.
 
+## Compressed input and sequence validation
+
+The next local change routes gzip reads in fifteen import, inspection, archive, reference, sequence and viewer modules through optional [python-isal](https://github.com/pycompression/python-isal), pinned to 1.9.1. The dependency is limited to supported CPython/platform combinations; other hosts retain stdlib gzip. It is installed with desktop requirements, not automatically downloaded on application startup. Minimal Windows embedded installs without the wheel also retain stdlib. `DNA_GZIP_BACKEND=stdlib` disables the fast reader. Container jobs mounting only `linux_helpers.py` retain a standalone stdlib path; root-level helper mounts no longer assume three parent directories.
+
+Only reads change backend. Compression levels, GzipFile constructors and compression APIs retain stdlib behavior so generated archive bytes are not silently changed. Native invalid-deflate exceptions are translated to the existing gzip/OSError contract. Invalid CRCs, size trailers, deflate blocks and truncated streams remain rejected; decoder errors do not trigger a retry that could accept a damaged input. Bounded previews remain previews rather than full-file integrity checks. Concatenated gzip members, BGZF blocks, UTF-8/BOM/newline behavior, seeking, caller-owned streams and the no-dependency path have synthetic regression coverage. No extra decompressed copy or worker thread is created.
+
+FASTA/FASTQ nucleotide validation uses the native `str.translate` deletion table instead of constructing a set for every sequence. Allowed symbols, Unicode normalization order, errors and scientific methods retain their prior meaning. Randomized Unicode/invalid-symbol cases compare against the original alphabet rule.
+
+Seven interleaved warm samples on the same Windows x64/CPython 3.13 laptop, before source `6107975`, give these medians. Inputs are synthetic and temporary; complete outputs/event digests were compared, and input copies were removed after measurement.
+
+| Workload | Before | After | Scope |
+| --- | --- | --- | --- |
+| Gzipped VCF text-line traversal | 113.23 ms | 71.68 ms | 300,000 records, 10,817,840 decompressed bytes, 1,405,969 compressed bytes; around 37% less time |
+| Gzip block traversal plus SHA-256 | 37.22 ms | 17.14 ms | Same data, 8 MiB read requests; around 54% less time |
+| Complete FASTA event validation | 414.09 ms | 263.24 ms | 1,000 records, 8,114,890 decompressed bytes; around 36% less time |
+| FASTA validation with stdlib gzip | 414.09 ms | 287.64 ms | Isolates the native string-operation change, around 31% less time |
+
+These are complete synthetic read/validation loops, not whole-workflow genotype analysis or a total-process RAM benchmark. `pip-audit` found no known advisory for the three pinned desktop requirements on 2026-12-04; that does not certify vulnerability-free native code or clean-host compatibility. Actual clean-host/other-architecture execution remains necessary.
+
 ## Coverage and language choices
 
 The generated [optimization worklist](OPTIMIZATION_MATRIX.md) accounts for all 47 registered tools, 80 catalog functions and 9 workflows. It is a measurement backlog, not a claim that every row has already been optimized or run on every OS/architecture. Native code, Rust, Go, Python extensions, streaming and tool-specific runtimes are all eligible; choose by complete-task latency, RAM, installation size and preserved results. Keep compatible fallback routes where needed.

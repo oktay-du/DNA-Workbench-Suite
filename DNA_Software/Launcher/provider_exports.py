@@ -1,7 +1,8 @@
 """Read provider exports as evidence, never execute or silently turn reports into calls."""
 
 from pathlib import Path
-import csv, gzip, hashlib, html, json, re, zipfile
+import csv, hashlib, html, json, re, zipfile
+import fast_gzip as gzip
 
 KINDS = [
     "Detect automatically",

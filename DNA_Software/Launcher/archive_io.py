@@ -3,7 +3,8 @@
 """
 
 from pathlib import PurePosixPath
-import zipfile, tarfile, gzip, bz2, lzma, shutil, stat
+import zipfile, tarfile, bz2, lzma, shutil, stat
+import fast_gzip as gzip
 import tool_contracts, security_paths
 
 

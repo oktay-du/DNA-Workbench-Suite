@@ -1,10 +1,31 @@
-import hashlib, importlib.util, json, tempfile, unittest
+import hashlib, importlib.util, io, json, random, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import sequence_tools as seq
 
 
 class SequenceToolsTests(unittest.TestCase):
+    def test_native_validation_keeps_the_nucleotide_alphabet(self):
+        rng = random.Random(20261204)
+        cases = ["acgturyswkmbdhvn-.", "AＣGT", "ACGT$", "ACGTß", "ACGT\x00", "ACGT🧬"]
+        cases += ["ACGT" + chr(rng.randrange(0x110000)) for _ in range(500)]
+        for raw in cases:
+            expected = "".join(raw.split()).upper()
+            with (
+                self.subTest(raw=repr(raw)),
+                patch.object(
+                    seq, "opener", return_value=io.StringIO(">synthetic\n" + raw + "\n")
+                ),
+            ):
+                if set(expected) - seq.ALPHABET:
+                    with self.assertRaises(ValueError):
+                        list(seq.fasta_events("synthetic.fa"))
+                else:
+                    self.assertEqual(
+                        list(seq.fasta_events("synthetic.fa")),
+                        [("header", "synthetic"), ("sequence", expected)],
+                    )
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)

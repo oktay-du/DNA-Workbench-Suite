@@ -1,7 +1,8 @@
 """Local, source-labelled creative exports. No genotype or route is invented."""
 
 from pathlib import Path
-import base64, gzip, hashlib, html, math, re, struct, sys, unicodedata, zipfile
+import base64, hashlib, html, math, re, struct, sys, unicodedata, zipfile
+import fast_gzip as gzip
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]
