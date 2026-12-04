@@ -661,11 +661,11 @@
   },
   {
     "path": "DNA_Software/Launcher/sequence_tools.py",
-    "sha256": "d6e6316ad0cca22fd1181101818233c579ef5588b8a6864b02772bae2984825e"
+    "sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708"
   },
   {
     "path": "DNA_Software/Launcher/test_sequence_tools.py",
-    "sha256": "69d0c5209a71b03e40e3b6793b29e492c6401d8a2d168b41bbc7d67eead78ee6"
+    "sha256": "7aa8ecce1d5d694aaaa657f1f15ecc87b0e87065d0564310b5c8d057db5a0e4c"
   },
   {
     "path": "DNA_Software/Launcher/SEQUENCE_TOOLS.md",
@@ -693,7 +693,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "0a2f57265c0cfb2ad8b9accf69dfc6aefb3191d81bf391d6daa0317fb8d12e06"
+    "sha256": "842eddbea05af65b23ff02b5708a81ca4860bdf712bb890ebacfaa2dd8061dcd"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -817,7 +817,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "7fd54aa2dfc66fcede353698029b3e5178183f0f64294f7adae624e83036c0b7"
+    "sha256": "45cec032a7ff3c61b372e99793504afc47daa5626dec805a4f10677034724cf7"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -2301,7 +2301,7 @@
   },
   {
     "path": "docs/PERFORMANCE.md",
-    "sha256": "dc0426fc9d95d0a1d8052db2157388f5be3c11a5225794e8611f978ed781d59f"
+    "sha256": "68c75eda996e6e70c344c9b4e429f81edbb15137b7747577c9c7183fe46f9b5c"
   },
   {
     "path": "docs/OPTIMIZATION_MATRIX.md",

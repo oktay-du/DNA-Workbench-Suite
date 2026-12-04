@@ -1,4 +1,4 @@
-import hashlib, importlib.util, io, json, random, tempfile, unittest
+import collections, hashlib, importlib.util, io, json, random, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import sequence_tools as seq
@@ -98,6 +98,29 @@ class SequenceToolsTests(unittest.TestCase):
         self.assertEqual(sum(chunks), 2400000)
         self.assertLessEqual(max(chunks), 1024 * 1024)
 
+    def test_fasta_n50_uses_base_weight_with_repeated_and_unique_lengths(self):
+        for lengths in [[1] * 900 + [1000] * 100, list(range(1, 101))]:
+            self.a.write_text(
+                "".join(
+                    f">synthetic-{i}\n" + "A" * n + "\n" for i, n in enumerate(lengths)
+                ),
+                encoding="utf-8",
+            )
+            seq.stats("p", {"files": [str(self.a)]}, self.out, lambda _: None)
+            row = json.loads((self.out / "sequence-statistics.json").read_text())[
+                "files"
+            ][0]
+            running = 0
+            for expected_n50 in sorted(lengths, reverse=True):
+                running += expected_n50
+                if running >= sum(lengths) / 2:
+                    break
+            self.assertEqual(row["N50_of_scanned_sequences"], expected_n50)
+            self.assertEqual(row["records_scanned"], len(lengths))
+            self.assertEqual(row["bases_scanned"], sum(lengths))
+            self.assertEqual(row["base_counts"], {"A": sum(lengths)})
+            self.assertIsNone(row["mean_phred33"])
+
     @unittest.skipUnless(importlib.util.find_spec("Bio"), "Optional Biopython package")
     def test_fastq_sampling_does_not_claim_full_file(self):
         p = self.root / "reads.fq"
@@ -107,6 +130,72 @@ class SequenceToolsTests(unittest.TestCase):
         self.assertTrue(r["sampled_only"])
         self.assertFalse(r["complete_file_scanned"])
         self.assertEqual(r["Q30_base_calls_in_sample"], 4)
+
+    @unittest.skipUnless(importlib.util.find_spec("Bio"), "Optional Biopython package")
+    def test_quality_and_length_histograms_match_expanded_statistics(self):
+        rng = random.Random(20261204)
+        reads = []
+        for i in range(500):
+            length = rng.choice([1, 2, 100, 150, 300])
+            sequence = "".join(rng.choices("ACGTURYSWKMBDHVN-.", k=length))
+            quality = "".join(chr(rng.randrange(94) + 33) for _ in range(length))
+            reads.append((sequence, quality))
+        source = self.root / "statistics.fq"
+        source.write_text(
+            "".join(f"@read-{i}\n{s}\n+\n{q}\n" for i, (s, q) in enumerate(reads)),
+            encoding="utf-8",
+        )
+        original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+        for limit in [1, 137, 500, 501]:
+            selected = reads[:limit]
+            lengths = [len(s) for s, _ in selected]
+            scores = [ord(c) - 33 for _, q in selected for c in q]
+            running = 0
+            for n50 in sorted(lengths, reverse=True):
+                running += n50
+                if running >= sum(lengths) / 2:
+                    break
+            seq.stats(
+                "p",
+                {"files": [str(source)], "read_limit": str(limit)},
+                self.out,
+                lambda _: None,
+            )
+            row = json.loads((self.out / "sequence-statistics.json").read_text())[
+                "files"
+            ][0]
+            self.assertEqual(row["records_scanned"], len(selected))
+            self.assertEqual(row["bases_scanned"], sum(lengths))
+            self.assertEqual(row["N50_of_scanned_sequences"], n50)
+            self.assertEqual(row["mean_phred33"], sum(scores) / len(scores))
+            self.assertEqual(
+                row["Q30_base_calls_in_sample"], sum(s >= 30 for s in scores)
+            )
+            self.assertEqual(row["sampled_only"], limit < len(reads))
+            self.assertEqual(row["complete_file_scanned"], limit >= len(reads))
+            self.assertEqual(sum(row["base_counts"].values()), sum(lengths))
+            expected_counts = dict(collections.Counter("".join(s for s, _ in selected)))
+            self.assertEqual(row["base_counts"], expected_counts)
+            self.assertEqual(list(row["base_counts"]), list(expected_counts))
+        self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), original_hash)
+
+    @unittest.skipUnless(importlib.util.find_spec("Bio"), "Optional Biopython package")
+    def test_invalid_quality_symbols_do_not_produce_statistics(self):
+        source = self.root / "invalid.fq"
+        for quality in [" \x00", "~\x7f", "ĀI", "\udfffI"]:
+            # StringIO retains lone surrogates without putting invalid UTF-8 on disk.
+            source.write_text("@bad\nAC\n+\nII\n", encoding="utf-8")
+            with (
+                self.subTest(quality=repr(quality)),
+                patch.object(
+                    seq,
+                    "opener",
+                    return_value=io.StringIO("@bad\nAC\n+\n" + quality + "\n"),
+                ),
+                self.assertRaises(ValueError),
+            ):
+                seq.stats("p", {"files": [str(source)]}, self.out, lambda _: None)
+            self.assertFalse((self.out / "sequence-statistics.json").exists())
 
     @unittest.skipUnless(
         importlib.util.find_spec("pyfastx"), "Optional pyfastx package"

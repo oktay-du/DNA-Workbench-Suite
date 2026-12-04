@@ -109,6 +109,22 @@ Seven interleaved warm samples on the same Windows x64/CPython 3.13 laptop, befo
 
 These are complete synthetic read/validation loops, not whole-workflow genotype analysis or a total-process RAM benchmark. `pip-audit` found no known advisory for the three pinned desktop requirements on 2026-12-04; that does not certify vulnerability-free native code or clean-host compatibility. Actual clean-host/other-architecture execution remains necessary.
 
+## Sequence-statistics aggregation
+
+Sequence statistics now stores a frequency table of read/contig lengths instead of an expanded Python list. N50 still weights lengths by the number of bases, including repeated lengths. Record counts and sampling boundaries are retained. The space needed for this table depends on distinct lengths rather than the number of reads; this is not a constant-memory promise for arbitrary unique lengths.
+
+FASTQ quality validation uses a native deletion table for the exact Phred+33 range (ASCII 33 through 126). Quality characters are counted directly and mapped to numeric scores once per input file, replacing the per-read integer list and repeated conversions. Mean Phred, Q30 and invalid-symbol rejection retain their semantics. For nucleotide chunks of at least 128 characters, ordered distinct symbols and native `str.count` replace per-base counter increments; shorter chunks keep the previous counter path. First-occurrence key order is retained as well as counts.
+
+Seven alternating warm complete `sequence_tools.stats` runs per variant on Windows x64, CPython 3.13 and the existing pinned Biopython 1.88 compare against `bfc2415`. Each case has 20,000 synthetic records with lengths 300, 310, 320 and 330. FASTQ inputs are 13,008,890 bytes each; FASTA is 6,648,890 bytes. Both the entire JSON and HTML output were checked byte-for-byte equal. Inputs and temporary output files were removed after measurement; no personal records were accessed.
+
+| Complete statistics workload | Before | After | Peak traced Python allocation before / after |
+| --- | --- | --- | --- |
+| FASTQ, uniform quality character | 1.699 s | 0.843 s | 959,242 / 39,632 bytes |
+| FASTQ, all 94 allowed quality characters | 1.732 s | 0.943 s | 966,575 / 45,709 bytes |
+| FASTA | 0.602 s | 0.443 s | 1,034,528 / 37,647 bytes |
+
+These are around 50%, 46% and 26% less elapsed time, respectively, and around 95â€“96% lower traced Python peaks in these fixtures. Allocation measurements use a separate tracemalloc run after imports; they are not whole-process RSS or a guarantee for every file. Independent regressions cover mixed/repeated/unique lengths, base-weighted N50, all quality scores, invalid Unicode/control characters, nucleotide counts/order, sampling limits and input hashes. No parser, scientific algorithm or optional-tool requirement is replaced.
+
 ## Coverage and language choices
 
 The generated [optimization worklist](OPTIMIZATION_MATRIX.md) accounts for all 47 registered tools, 80 catalog functions and 9 workflows. It is a measurement backlog, not a claim that every row has already been optimized or run on every OS/architecture. Native code, Rust, Go, Python extensions, streaming and tool-specific runtimes are all eligible; choose by complete-task latency, RAM, installation size and preserved results. Keep compatible fallback routes where needed.

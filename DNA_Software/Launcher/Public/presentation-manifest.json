@@ -759,8 +759,8 @@
     },
     {
       "path": "docs/PERFORMANCE.md",
-      "sha256": "dc0426fc9d95d0a1d8052db2157388f5be3c11a5225794e8611f978ed781d59f",
-      "bytes": 15508
+      "sha256": "68c75eda996e6e70c344c9b4e429f81edbb15137b7747577c9c7183fe46f9b5c",
+      "bytes": 17886
     },
     {
       "path": "docs/OPTIMIZATION_MATRIX.md",

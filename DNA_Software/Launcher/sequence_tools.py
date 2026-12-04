@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages"))
 ALPHABET = set("ACGTURYSWKMBDHVN-.")
 _NUCLEOTIDE_DELETE = str.maketrans("", "", "".join(ALPHABET))
+_PHRED33_DELETE = str.maketrans("", "", "".join(chr(v) for v in range(33, 127)))
 
 
 def opener(path):
@@ -91,7 +92,7 @@ def stats(person, inputs, out, log=print, cancel=lambda: False):
         sources.append(before)
         name = Path(value).name.lower()
         counts = collections.Counter()
-        lengths = []
+        lengths = collections.Counter()
         quality = collections.Counter()
         sampled = False
         if name.endswith((".fastq", ".fastq.gz", ".fq", ".fq.gz")):
@@ -107,37 +108,48 @@ def stats(person, inputs, out, log=print, cancel=lambda: False):
                     seq = seq.upper()
                     if seq.translate(_NUCLEOTIDE_DELETE):
                         raise ValueError("Invalid nucleotide symbols in FASTQ")
-                    scores = [ord(c) - 33 for c in q]
-                    if not scores or min(scores) < 0 or max(scores) > 93:
+                    if not q or q.translate(_PHRED33_DELETE):
                         raise ValueError("Invalid Phred+33 quality values")
-                    counts.update(seq)
-                    lengths.append(len(seq))
-                    quality.update(scores)
+                    if len(seq) >= 128:
+                        counts.update(
+                            {base: seq.count(base) for base in dict.fromkeys(seq)}
+                        )
+                    else:
+                        counts.update(seq)
+                    lengths[len(seq)] += 1
+                    quality.update(q)
         else:
             length = 0
             for kind, value_ in fasta_events(value, cancel):
                 if kind == "header":
                     if length:
-                        lengths.append(length)
+                        lengths[length] += 1
                     length = 0
                 else:
-                    counts.update(value_)
+                    if len(value_) >= 128:
+                        counts.update(
+                            {base: value_.count(base) for base in dict.fromkeys(value_)}
+                        )
+                    else:
+                        counts.update(value_)
                     length += len(value_)
-            lengths.append(length)
+            lengths[length] += 1
         stable(before)
+        quality = {ord(c) - 33: count for c, count in quality.items()}
+        record_count = sum(lengths.values())
         total = sum(counts.values())
         canonical = sum(counts[c] for c in "ACGTU")
-        half = sum(lengths) / 2
+        half = sum(length * count for length, count in lengths.items()) / 2
         running = 0
         n50 = 0
         for length in sorted(lengths, reverse=True):
-            running += length
+            running += length * lengths[length]
             if running >= half:
                 n50 = length
                 break
         row = {
             "source": before,
-            "records_scanned": len(lengths),
+            "records_scanned": record_count,
             "bases_scanned": total,
             "sampled_only": sampled,
             "complete_file_scanned": not sampled,
@@ -163,7 +175,7 @@ def stats(person, inputs, out, log=print, cancel=lambda: False):
         log(
             Path(value).name
             + ": "
-            + str(len(lengths))
+            + str(record_count)
             + " records / "
             + str(total)
             + " bases"
