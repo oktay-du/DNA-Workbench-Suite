@@ -21,7 +21,9 @@
     }
   },
   "scripts": {
-    "check": "node run.mjs"
+    "check": "node check.mjs",
+    "check:node": "node run.mjs",
+    "check:bun": "node check.mjs --bun"
   },
   "license": "MIT"
 }

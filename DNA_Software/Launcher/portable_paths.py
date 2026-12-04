@@ -111,28 +111,37 @@ def rebase(value, root=ROOT, aliases=None):
     root = Path(root)
     if aliases is None:
         aliases = remembered_roots(root)
+    current = str(root).replace("\\", "/").rstrip("/")
+    current_lower = current.lower()
+    prefixes = None
 
     def convert(s):
+        nonlocal prefixes
         if not isinstance(s, str):
             return s
         s = __import__("layout_migration").path(s, root)
         normalized = s.replace("\\", "/")
-        for old in sorted(aliases, key=len, reverse=True):
-            prefix = str(old).replace("\\", "/").rstrip("/")
-            current = str(root).replace("\\", "/").rstrip("/")
+        normalized_lower = normalized.lower()
+        if prefixes is None:
+            prefixes = [
+                str(old).replace("\\", "/").rstrip("/")
+                for old in sorted(aliases, key=len, reverse=True)
+            ]
+        for prefix in prefixes:
+            prefix_lower = prefix.lower()
             # Moving from a drive root into one of its own subdirectories must
             # not rebase paths that already refer to the new location again.
-            if current.lower().startswith((prefix + "/").lower()) and (
-                normalized.lower() == current.lower()
-                or normalized.lower().startswith((current + "/").lower())
+            if current_lower.startswith(prefix_lower + "/") and (
+                normalized_lower == current_lower
+                or normalized_lower.startswith(current_lower + "/")
             ):
                 return s
             if (
-                normalized.lower() == prefix.lower()
-                or normalized.lower() == (prefix + "/").lower()
+                normalized_lower == prefix_lower
+                or normalized_lower == prefix_lower + "/"
             ):
                 return str(root)
-            if normalized.lower().startswith((prefix + "/").lower()):
+            if normalized_lower.startswith(prefix_lower + "/"):
                 tail = normalized[len(prefix) + 1 :]
                 if (
                     tail.split("/")[0] == "DNA_Archiv"
@@ -146,11 +155,14 @@ def rebase(value, root=ROOT, aliases=None):
                     return str(root.joinpath(*parts))
         return s
 
-    if isinstance(value, dict):
-        return {convert(k): rebase(v, root, aliases) for k, v in value.items()}
-    if isinstance(value, list):
-        return [rebase(v, root, aliases) for v in value]
-    return convert(value)
+    def walk(item):
+        if isinstance(item, dict):
+            return {convert(k): walk(v) for k, v in item.items()}
+        if isinstance(item, list):
+            return [walk(v) for v in item]
+        return convert(item)
+
+    return walk(value)
 
 
 def registered(root=ROOT):

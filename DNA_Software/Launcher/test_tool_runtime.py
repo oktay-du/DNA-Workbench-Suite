@@ -10,6 +10,24 @@ import workflows
 
 
 class ToolRuntimeDocumentTests(unittest.TestCase):
+    def test_optimization_worklist_covers_each_tool_function_and_workflow(self):
+        data = tool_runtime.performance_inventory()
+        self.assertEqual({row["tool"] for row in data["tools"]}, set(on_demand.TOOLS))
+        self.assertEqual(
+            {row["task"] for row in data["tasks"]},
+            {row["id"] for row in tool_runtime.catalog()},
+        )
+        self.assertEqual(
+            {row["workflow"] for row in data["workflows"]}, set(workflows.RECIPES)
+        )
+        document = Path(__file__).resolve().parents[2] / "docs/OPTIMIZATION_MATRIX.md"
+        self.assertEqual(
+            document.read_text(encoding="utf-8"), tool_runtime.render_performance()
+        )
+        self.assertTrue(
+            all(row["status"] == "measurement-required" for row in data["tools"])
+        )
+
     def test_document_matches_the_registry(self):
         document = Path(__file__).resolve().parents[2] / "docs/TOOL_RUNTIME.md"
         text = tool_runtime.render()

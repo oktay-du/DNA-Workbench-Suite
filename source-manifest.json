@@ -1,7 +1,7 @@
 [
   {
     "path": "requirements-desktop.txt",
-    "sha256": "ccf2ddb05cb591bcf595a56080186545437498af36a62fe8beba5ad27bdd0227"
+    "sha256": "29670a891824412549afc33c387d4217c15afc61414a5687b976b49f80f3c958"
   },
   {
     "path": "DNA.cmd",
@@ -629,11 +629,11 @@
   },
   {
     "path": "DNA_Software/Launcher/portable_paths.py",
-    "sha256": "756b3117a65ce9282ffff0fe4f4da01c302558922ae094b4d0b1b965569b2fff"
+    "sha256": "afda65a28abb9f50830791099f414abe777fa55afaff471be6bd48b91b92f9b3"
   },
   {
     "path": "DNA_Software/Launcher/portable_json.py",
-    "sha256": "43bc9587ee1e3b9992b2cb60d3e8693b5de56ef90ca613841e10b2e174cd0b3a"
+    "sha256": "d31053fea9bf21f1420575534a5dc3306249c079519b2371559d1f8f60654079"
   },
   {
     "path": "DNA_Software/Launcher/Portable.ps1",
@@ -689,7 +689,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "550b8c3f07f611dfce15418f32bf335438b3284342360c0408aeddc8d4c7aa5f"
+    "sha256": "b193e02091bf169ab8d99793873de22747f9a3ffb13e45847a712c4916243a58"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -813,7 +813,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "6230300a120555c5d721be013293b5b178d86ad87cb964871ba538cea92ce786"
+    "sha256": "804e53e8a7f3de2b36d47b3458d8f3a9755bd41abe4c2db6d7f38653c0c0c219"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -981,11 +981,11 @@
   },
   {
     "path": "DNA_Software/Launcher/tool_runtime.py",
-    "sha256": "02cccc843ad698db131003a13475d34eaaf85f1a64594966fdac2ea7f7d83e9f"
+    "sha256": "b5b2b9ba84e5dc4e70625bc4cf5bcd2931e69b56346830295f0336a885011bb0"
   },
   {
     "path": "DNA_Software/Launcher/test_tool_runtime.py",
-    "sha256": "fd414121559f3f81bc2186290cb5cf9b48e8ea16313a598fa413fe4a7c014560"
+    "sha256": "7dd399a10f3dec3e99fa44bd377a1e7ad9c5c1d67e3d9de375030a0d29f53e09"
   },
   {
     "path": "DNA_Software/Launcher/test_rfmix_runtime.py",
@@ -2297,6 +2297,10 @@
   },
   {
     "path": "docs/PERFORMANCE.md",
-    "sha256": "fe0bba0c21af636094e92e7a2dac3a6ef86cc55925abecd43c10ed57255338e0"
+    "sha256": "2d5233f0fbf33774548ad1c14a2182fd18eb2bc3a2861d189c3a5cbe434f42a8"
+  },
+  {
+    "path": "docs/OPTIMIZATION_MATRIX.md",
+    "sha256": "91c89d288ddb57b3b89f9dcc9d4c7c90c4268e661d8d8d20e76ace1d6ffb9580"
   }
 ]

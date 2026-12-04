@@ -51,7 +51,50 @@ Fewer processes can reduce duplicated worker state, at the cost of less parallel
 
 Keep Redis/Valkey, Dragonfly and Microsoft Garnet on the cache comparison list. Test the exact Celery commands, transactions, expiration, persistence, reconnects and cancellation semantics before switching. [Dragonfly's throughput/resource claims](https://github.com/dragonflydb/dragonfly) and [Garnet's benchmarks](https://microsoft.github.io/garnet/docs/benchmarking/results-resp-bench) describe particular workloads, not guaranteed improvements for Gramps.
 
-Go/PHP comparisons may instead concern [FrankenPHP](https://frankenphp.dev/), [RoadRunner](https://docs.roadrunner.dev/docs) or web-framework benchmarks. Those are different layers from the profile database or task cache. The specific comparison that prompted this investigation is not identified. No PHP/Go server is installed and the Python/C# launcher is not rewritten on the strength of such a comparison.
+Go/PHP comparisons may instead concern [FrankenPHP](https://frankenphp.dev/), [RoadRunner](https://docs.roadrunner.dev/docs) or web-framework benchmarks. Those are different layers from the profile database or task cache. Languages and components may be replaced where workload measurements and compatibility checks support the change; the current Python/C#/WebView2 architecture is not a permanent constraint.
+
+## Shared JSON and path helpers
+
+The next comparison uses synthetic metadata on this Windows x64 laptop, CPython 3.13.17, against commit `e2d5b9e`. Medians use seven samples. No personal records were read.
+
+| Workload | Before | After | Scope |
+| --- | --- | --- | --- |
+| Cold portable-metadata decoding | 46.908 ms | 21.009 ms | 500 synthetic job rows; decoded values checked equal, around 55% less elapsed time |
+| Retained parsed-cache allocation | 48,110,530 bytes | 16,688,600 bytes | After 300 distinct roughly 80 kB JSON documents; `tracemalloc`, not whole-process RSS |
+
+Path rebasing now prepares the install root and aliases once per document instead of once per nested value. The parsed cache uses LRU eviction and a 16 MiB estimated payload budget as well as the existing entry/input limits. The budget counts retained inputs and parsed Python containers; caller copies, allocator overhead and other application memory are outside that estimate. Cache clearing invalidates in-flight insertions, and cached return values remain independent mutable copies.
+
+An optional, version-pinned `msgspec==0.23.0` decoder accelerates plain reads. It is included in `requirements-desktop.txt`; minimal Windows embedded environments without it retain the standard decoder and still receive the path/cache improvements. Custom hooks, unsupported encodings and parser edge cases fall back to the standard library. Writers and source hashes retain their existing byte format. Regression cases cover large integers, Unicode, nonfinite values, error types, hooks, eviction and cache invalidation. The desktop requirements audit reported no known advisories for msgspec or cryptography on 2026-12-04; that is not a guarantee against future findings.
+
+Parser-only comparisons were faster with both msgspec and orjson, but the original full transformation improved by under 2%. Such small repeatable gains remain eligible: their value depends on how often the operation runs. They must not be added as percentages of unrelated workloads or advertised as whole-app gains. `orjson` was rejected as a general replacement because a synthetic integer larger than 64 bits became a float; msgspec retained that integer exactly.
+
+## Optional Bun quality runner
+
+With existing quality dependencies and no reinstall, three interleaved runs per runtime produced the following medians. All runs returned the same checks: 22 JavaScript, 8 CSS and 9 HTML files, zero duplicate blocks, positive controls passed, no errors.
+
+| Runtime | Median elapsed | Scope |
+| --- | --- | --- |
+| Node 26.13.1 | 7.125 s | Complete source-quality runner |
+| Bun 1.4.5 | 6.136 s | Same runner and checks, around 14% less elapsed time |
+
+This is a small local warm-run comparison, not a RAM, production-server or DNA-calculation benchmark. `npm run check --prefix tools/quality` now selects installed stable Bun 1.4.5 or newer, otherwise Node. `DNA_QUALITY_RUNTIME=node` or `npm run check:node --prefix tools/quality` forces Node; `check:bun` explicitly requires Bun. A failed quality check remains failed and is not hidden by retrying under another runtime. Bun is optional and is not downloaded by the runner.
+
+| Bun capability | Suite decision |
+| --- | --- |
+| Run | Adopted for the checked quality workload with Node fallback. |
+| Install | Candidate only; retain the audited npm lockfile, dependency versions and installation-script policy. Do not duplicate node_modules just to change package managers. |
+| Test | Does not replace Python scientific/unit tests or Windows native contract checks. The current JS toolchain has no Jest/Vitest suite to migrate. |
+| Build/type-check | No current TypeScript/bundler pipeline that warrants replacement; these commands do not compile Python or C#. |
+| Format | Keep existing format/lint/security gates until an alternative passes their output and policy contracts. |
+| HTTP, SQL, Redis, S3 | Backend migration candidates requiring real application measurements and API compatibility checks, rather than a runtime-only switch. |
+
+See [Bun's Node compatibility documentation](https://bun.sh/docs/runtime/nodejs-compat) and [1.4.5 security fixes](https://bun.sh/blog/bun-v1.4.5). A manufacturer's benchmark is not evidence that every suite function becomes faster.
+
+## Coverage and language choices
+
+The generated [optimization worklist](OPTIMIZATION_MATRIX.md) accounts for all 47 registered tools, 80 catalog functions and 9 workflows. It is a measurement backlog, not a claim that every row has already been optimized or run on every OS/architecture. Native code, Rust, Go, Python extensions, streaming and tool-specific runtimes are all eligible; choose by complete-task latency, RAM, installation size and preserved results. Keep compatible fallback routes where needed.
+
+[PyPy](https://pypy.org/features.html) is a candidate for long-running pure-Python work, not an automatic replacement for extension-heavy scientific/model environments. [Free-threaded CPython](https://docs.python.org/3/howto/free-threading-python.html), Numba and compiled extensions likewise need per-tool dependency and scientific regression checks. Do not exchange scientific algorithms, disable durability or reduce validation for an attractive isolated benchmark. Real container/scientific runs remain blocked on this laptop by the missing configured DNA-SSD VHDX and runtime cache; no replacement VM or reference-data copy is created by these changes.
 
 ## Remaining measurement targets
 
