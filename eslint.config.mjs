@@ -7,6 +7,7 @@ const js = require("@eslint/js");
 const globals = require("globals");
 const { parse } = require("espree");
 const app = fileURLToPath(new URL("./DNA_Software/Launcher/", import.meta.url));
+const declarationCache = new Map();
 function bindingNames(node, names) {
   if (!node) return;
   if (node.type === "Identifier") names.add(node.name);
@@ -17,6 +18,8 @@ function bindingNames(node, names) {
   else if (node.type === "RestElement") bindingNames(node.argument, names);
 }
 function declarations(filename, includeWindow = true) {
+  const cached = declarationCache.get(filename);
+  if (cached) return includeWindow ? cached.shared : cached.local;
   const ast = parse(readFileSync(path.join(app, filename), "utf8"), {
     ecmaVersion: "latest",
     sourceType: "script",
@@ -41,8 +44,10 @@ function declarations(filename, includeWindow = true) {
       else if (value && typeof value === "object") walk(value);
     }
   }
-  if (includeWindow) walk(ast);
-  return names;
+  const local = new Set(names);
+  walk(ast);
+  declarationCache.set(filename, { local, shared: names });
+  return includeWindow ? names : local;
 }
 const groups = readdirSync(app)
   .filter((n) => n.endsWith(".html"))

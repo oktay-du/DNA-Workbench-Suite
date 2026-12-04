@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, mkdtempSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { duplicates } from "./duplicate-scan.mjs";
 const require = createRequire(import.meta.url);
 const { ESLint } = require("eslint");
 const stylelint = require("stylelint");
@@ -84,31 +84,6 @@ for (const file of [
 }
 save("formatting.json", formatting);
 if (formatting.length) errors.push("Formatting differences");
-const duplicateBin = path.join(path.dirname(require.resolve("jscpd/package.json")), "run-jscpd.js");
-function duplicates(folder, target) {
-  const result = spawnSync(
-    process.execPath,
-    [
-      duplicateBin,
-      folder,
-      "--format",
-      "python,javascript,csharp",
-      "--min-lines",
-      "12",
-      "--min-tokens",
-      "100",
-      "--reporters",
-      "json",
-      "--output",
-      target,
-      "--ignore",
-      "**/test_*.py,**/WebView2/**,**/bin/**,**/obj/**",
-    ],
-    { encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } }
-  );
-  if (result.status !== 0) throw Error("Duplicate scanner failed: " + result.stderr);
-  return JSON.parse(readFileSync(path.join(target, "jscpd-report.json"), "utf8"));
-}
 const clones = duplicates(app, path.join(out, "duplicates"));
 if (clones.statistics.total.clones) errors.push("Duplicate blocks require review");
 const sample = mkdtempSync(path.join(out, "duplicate-probe-"));

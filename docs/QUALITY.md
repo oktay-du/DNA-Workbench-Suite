@@ -53,6 +53,10 @@ CI pins the setup-bun action by commit and Bun to 1.4.5. It retains npm ci and n
 
 ## Performance evidence
 
+The duplicate check uses jscpd 5.4.3's `runJscpd` API in the current Bun/Node process. The vendor still selects the same native Rust binary for the host; the extra JavaScript CLI wrapper process is unnecessary. Formats, exclusions, thresholds and both the real scan and deliberately duplicated positive control are retained. Launch errors, signals and nonzero exit statuses fail the check. A prior report is removed before each scan, so even a zero exit without a fresh report cannot silently accept stale results. Two additional Bun tests exercise real duplicate detection/exclusions and scanner failure/stale-output cases.
+
+ESLint's derived classic-script declaration metadata is computed once per source file. Only name sets are retained, not full syntax trees; local and window-exported names remain separate. The cache lasts for one configuration import and subsequent quality invocations rebuild it from source. The full generated configuration was compared against the previous implementation and is deeply equal. See [the measured runner comparison](PERFORMANCE.md) for scope and limits.
+
 The job view reads profile and transfer lists once per request. It does not persist a cache of profile results: added jobs, progress and deleted files are refreshed on subsequent requests. Tests enforce both freshness and bounded query counts.
 
 A synthetic local benchmark with eight profiles and 96 jobs measured a median of 486 ms before and 327 ms after this change (three repeats). Profile queries fell from 105 to 1 per view; transfer-list reads fell from 9 to 1. These figures describe that fixture and machine. CI publishes its own timings rather than enforcing a hardware-dependent speed threshold.

@@ -123,7 +123,7 @@ Seven alternating warm complete `sequence_tools.stats` runs per variant on Windo
 | FASTQ, all 94 allowed quality characters | 1.732 s | 0.943 s | 966,575 / 45,709 bytes |
 | FASTA | 0.602 s | 0.443 s | 1,034,528 / 37,647 bytes |
 
-These are around 50%, 46% and 26% less elapsed time, respectively, and around 95Ã¢â‚¬â€œ96% lower traced Python peaks in these fixtures. Allocation measurements use a separate tracemalloc run after imports; they are not whole-process RSS or a guarantee for every file. Independent regressions cover mixed/repeated/unique lengths, base-weighted N50, all quality scores, invalid Unicode/control characters, nucleotide counts/order, sampling limits and input hashes. No parser, scientific algorithm or optional-tool requirement is replaced.
+These are around 50%, 46% and 26% less elapsed time, respectively, and around 95ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“96% lower traced Python peaks in these fixtures. Allocation measurements use a separate tracemalloc run after imports; they are not whole-process RSS or a guarantee for every file. Independent regressions cover mixed/repeated/unique lengths, base-weighted N50, all quality scores, invalid Unicode/control characters, nucleotide counts/order, sampling limits and input hashes. No parser, scientific algorithm or optional-tool requirement is replaced.
 
 ## Further Bun integration
 
@@ -134,6 +134,21 @@ Three alternating fresh-install samples per installer used separate temporary di
 The opt-in `check:bun:smol` script forwards `--smol` to the actual scanner and requires supported Bun rather than silently using Node. Three alternating full quality runs per mode returned identical summaries. Medians were 6.276 s normally and 6.192 s with smol, within the observed timing variation. Sampled parent working-set peaks were 324,947,968 and 324,251,648 bytes respectively, with substantially overlapping ranges. Summed process-family peaks varied more, and shared pages can be counted twice. These measurements do not establish a reliable RAM reduction; ordinary Bun remains the default. No quality gate is removed by either mode.
 
 See [Bun's lock migration](https://bun.sh/docs/pm/lockfile), [nested overrides](https://bun.sh/docs/pm/overrides) and [installation controls](https://bun.sh/docs/pm/cli/install). The prior measured runtime improvement applies to running the quality tools, not automatically to package installation or DNA calculations.
+
+## Bun runner overhead and configuration parsing
+
+The next comparison combines direct use of jscpd's public `runJscpd` API with once-per-source ESLint declaration extraction. It eliminates a JavaScript wrapper child process while keeping the vendor's native Rust scanner and platform selection. The ESLint metadata cache retains only separate local/shared name sets; it does not retain complete syntax trees or persist across invocations. The generated ESLint configurations compare deeply equal before and after.
+
+Three alternating complete warm Bun quality runs per variant on the same Windows x64 laptop compare against `e1b245d`. Both variants scan the same current sources, including 26 JavaScript/tool files, 8 CSS and 9 HTML files. Full scan summaries and both duplicate reports were compared equal, excluding only detection timestamps. The legacy runner/configuration were loaded from that commit with import locations adjusted for temporary placement; no old checkout or dependency copy was made.
+
+| Full quality-run measurement | Before | After |
+| --- | --- | --- |
+| Median elapsed | 6.120 s | 5.284 s |
+| Maximum concurrent child processes | 2 | 1 |
+| Median peak summed private committed bytes, process family | 769,941,504 | 701,665,280 |
+| Median peak summed working sets, process family | 412,835,840 | 356,618,240 |
+
+This is around 14% less elapsed time and 9% lower private committed peak in this fixture. Windows process memory was sampled every 20 ms; private committed bytes are not resident physical RAM, and summed working sets can double-count shared pages. Parent-only working-set peaks were essentially unchanged (327,487,488 versus 328,531,968 bytes). These are development-tool measurements, not a claim that scientific calculations or the whole desktop app become faster by the same percentages. No check is skipped: duplicate detection, invalid-input positive controls, UI regression checks and error propagation remain active. Node remains supported and is verified separately.
 
 ## Coverage and language choices
 
