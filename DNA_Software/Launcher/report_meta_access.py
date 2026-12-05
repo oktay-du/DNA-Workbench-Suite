@@ -99,7 +99,13 @@ def revision(root, person):
 
 
 def _stamp(parts):
-    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+    """Hash length-prefixed path bytes so newlines and non-UTF-8 cannot collide."""
+    digest = hashlib.sha256()
+    for part in parts:
+        raw = os.fsencode(part)
+        digest.update(len(raw).to_bytes(8, "big"))
+        digest.update(raw)
+    return digest.hexdigest()
 
 
 class ReportMetaCache:
@@ -230,6 +236,9 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
     The adapter sees only the already loaded sources. It cannot run commands.
     Every generated sentence stays an unconfirmed guess.
     """
+    text = str(question or "").strip()
+    if not text:
+        raise report_metadata.ReportMetaError("empty_question", "Enter a question.")
     document = cached_read(root, person, backend=backend, store=store)
     sources = [
         {
@@ -269,17 +278,18 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
             "Unconfirmed guess: no completed local report metadata for " + person + "."
         )
     words.append("This is not a diagnosis and not a confirmed fact.")
-    text = []
-    for word in words:
+    pieces = []
+    for index, word in enumerate(words):
         if cancel is not None and cancel.is_set():
             yield {"event": "cancelled", "person": person, "confirmed": False}
             return
-        text.append(word)
-        yield {"event": "token", "text": word, "confirmed": False}
+        piece = word if index == 0 else " " + word
+        pieces.append(piece)
+        yield {"event": "token", "text": piece, "confirmed": False}
     yield {
         "event": "done",
         "person": person,
-        "answer": " ".join(text),
+        "answer": "".join(pieces),
         "sources": sources,
         "adapter": "local-test-adapter",
         "cache": document.get("cache"),

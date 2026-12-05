@@ -1,6 +1,7 @@
 """Profile-scoped report metadata cache and source-cited local query."""
 
 import json
+import os
 import tempfile
 import threading
 import unittest
@@ -166,6 +167,17 @@ class ReportMetaAccessTests(unittest.TestCase):
         projects.symlink_to(self.root / "elsewhere", target_is_directory=True)
         self.assertNotEqual(report_meta_access.revision(self.root, "Alex"), before)
 
+    def test_unusual_symlink_targets_still_stamp(self):
+        base = self.root / "Projects" / "Launcher" / "Alex"
+        newline_link = base / "job_nl"
+        newline_link.symlink_to("one\ntwo")
+        stamped = report_meta_access.revision(self.root, "Alex")
+        raw_link = base / "job_raw"
+        os.symlink(b"\xff", raw_link)
+        again = report_meta_access.revision(self.root, "Alex")
+        self.assertNotEqual(again, stamped)
+        self.assertTrue(again)
+
     def test_command_uses_the_profile_cache(self):
         with (
             patch.object(suite_api, "ROOT", self.root),
@@ -206,7 +218,16 @@ class ReportMetaAccessTests(unittest.TestCase):
         self.assertEqual([item["job"] for item in alex_done["sources"]], ["job_a"])
         self.assertEqual([item["job"] for item in robin_done["sources"]], ["job_r"])
         self.assertTrue(any(event["event"] == "token" for event in alex))
+        self.assertEqual(
+            "".join(event["text"] for event in alex if event["event"] == "token"),
+            alex_done["answer"],
+        )
         self.assertNotIn("job_r", alex_done["answer"])
+        with self.assertRaises(report_metadata.ReportMetaError) as raised:
+            report_meta_access.stream(
+                self.root, "Alex", "   ", backend="python", store=self.store
+            )
+        self.assertEqual(raised.exception.code, "empty_question")
         cancel = threading.Event()
         cancel.set()
         cancelled = report_meta_access.stream(
