@@ -1,8 +1,8 @@
-# Release 1.0.12 validation and remaining security work
+# Release validation and remaining security work
 
 Windows x64 (AMD64, AMD and Intel CPUs) is the primary target. Linux, macOS and ARM packages remain compatibility previews. Package builds, command/help checks and complete calculations are different kinds of evidence. No clinical validation is claimed.
 
-## Functionality restoration after 1.0.12 (unreleased)
+## Functionality restoration in 1.0.13
 
 The 1.0.12 managed GATK validation-only profile was too restrictive. The current source restores the complete command launcher and Jetty/Spark libraries while retaining the other version-bound security repairs. No commands are rejected by a suite allowlist, and Spark UI is no longer forcibly disabled. A missing Jackson Scala module in the earlier dependency replacement is also restored at the compatible 2.18 version line, pinned by SHA-256 and size. Installed 1.0.12 container profiles are recognized for upgrade to the new GATK image tag.
 
