@@ -809,9 +809,15 @@ def _build_definitions():
     )
     add(
         "ai.report_stream",
-        "Stream an unconfirmed local guess grounded in one profile's cached report metadata. The adapter cannot run commands.",
+        "Stream an unconfirmed local guess grounded in one profile's cached report metadata. Uses the local model when installed; otherwise falls back to the deterministic test adapter. The adapter cannot run commands.",
         obj(fields("person question"), ["person", "question"]),
         "reports:stream",
+    )
+    add(
+        "reports.search",
+        "Profile-scoped full-text search over indexed local report metadata. Never returns hits from another profile.",
+        obj(fields("person query"), ["person", "query"]),
+        "reports:search",
     )
     add(
         "profile.documents.import",
@@ -1516,18 +1522,22 @@ def invoke(handler, args):
             )
         if action == "export":
             return profile_files.export_paths(args["person"], args["ids"])
-    if group == "reports" and action in {"metadata", "ask", "stream"}:
+    if group == "reports" and action in {"metadata", "ask", "stream", "search"}:
         import report_meta_access
+        import report_fts
+        import report_model
 
         person = suite_api.checked_person(args["person"])
         if action == "ask":
             return report_meta_access.ask(suite_api.ROOT, person, args["question"])
         if action == "stream":
             return {
-                "events": report_meta_access.stream(
+                "events": report_model.stream(
                     suite_api.ROOT, person, args["question"]
                 )
             }
+        if action == "search":
+            return report_fts.search(suite_api.ROOT, person, args["query"])
         return report_meta_access.cached_read(suite_api.ROOT, person)
     if group in ("documents", "transfer"):
         import profile_documents, profile_transfer

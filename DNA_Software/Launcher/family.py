@@ -490,11 +490,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
             self.close_connection = True
             return
-        import suite_v2
         import visual_tools
 
-        if suite_v2.serve(self):
-            return
+        if self.path == "/v2" or self.path.startswith("/v2/"):
+            import suite_v2
+
+            if suite_v2.serve(self):
+                return
         if visual_tools.serve(self):
             return
         locale_asset = localization.ui_assets().get(self.path)

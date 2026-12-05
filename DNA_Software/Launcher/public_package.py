@@ -160,6 +160,9 @@ LAUNCHER += [
 LAUNCHER += ["comparison_cache.py", "test_comparison_cache.py"]
 LAUNCHER += ["report_metadata.py", "test_report_metadata.py"]
 LAUNCHER += ["report_meta_access.py", "test_report_meta_access.py"]
+LAUNCHER += ["suite_v2.py", "test_suite_v2.py"]
+LAUNCHER += ["report_fts.py", "test_report_fts.py"]
+LAUNCHER += ["report_model.py", "test_report_model.py"]
 LAUNCHER += [
     "analysis_reports.py",
     "document_processing.py",
