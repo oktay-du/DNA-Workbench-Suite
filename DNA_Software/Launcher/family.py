@@ -492,6 +492,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         import visual_tools
 
+        route = self.path.split("?", 1)[0]
+        if route == "/v2" or route.startswith("/v2/"):
+            import suite_v2
+
+            if suite_v2.serve(self):
+                return
         if visual_tools.serve(self):
             return
         locale_asset = localization.ui_assets().get(self.path)

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/dna-core", "crates/dna-cli"]
+exclude = ["apps/desktop/src-tauri"]
 
 [workspace.package]
 edition = "2021"

@@ -19,7 +19,7 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
-          toolchain: 1.83.0
+          toolchain: 1.92.0
       - name: Compare dna-report-meta.exe with the Python reader
         shell: pwsh
         env:
@@ -47,6 +47,22 @@ jobs:
         run: |
           python DNA_Software/Launcher/public_package.py
           python DNA_Software/Launcher/release_tools.py --target windows
+      - name: Smoke the staged Windows x64 package layout
+        shell: powershell
+        run: |
+          $bundle = (Get-ChildItem 'DNAWorkbench_Release/*/DNAWorkbench-Windows-x64.zip' | Select-Object -First 1).FullName
+          if (-not $bundle) { throw 'Windows x64 package zip not found' }
+          $stage = Split-Path $bundle -Parent
+          # Stage folder holds DNA_Launcher.exe plus DNAWorkbench_Source.zip (Python tree).
+          # The redistributable zip omits the source archive by design.
+          .\scripts\Smoke-Windows-Package.ps1 -PackageRoot $stage -PreviousVersion '1.0.13' -ReportPath (Join-Path $stage 'windows-package-smoke.json')
+          $scratch = Join-Path $env:RUNNER_TEMP 'dna-win-x64-smoke'
+          if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
+          Expand-Archive -LiteralPath $bundle -DestinationPath $scratch
+          if (-not (Test-Path -LiteralPath (Join-Path $scratch 'DNA_Launcher.exe'))) {
+            throw 'Windows x64 zip missing DNA_Launcher.exe'
+          }
+          python scripts/Build-ReleaseCandidate.py --version ((Get-Content DNA_Software/Launcher/install-lock.json -Raw | ConvertFrom-Json).app_version) --base 1.0.13 --artifacts $stage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           retention-days: 7
@@ -375,7 +391,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
-          toolchain: 1.83.0
+          toolchain: 1.92.0
           components: rustfmt, clippy
       - name: Format, lint, build and test the report-metadata reader
         run: |
@@ -385,6 +401,89 @@ jobs:
           cargo build --locked --bin dna-report-meta
           test -x target/debug/dna-report-meta
           python3 -m unittest discover -s DNA_Software/Launcher -p "test_report_metadata.py"
+
+  suite-v2-web:
+    name: Suite 2.0 TypeScript web surface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install, test and build the preview UI
+        run: |
+          bun install --cwd apps/web --frozen-lockfile
+          bun test --cwd apps/web
+          bun run --cwd apps/web build
+          test -f apps/web/dist/assets/main.js
+          test -f apps/web/dist/assets/main.css
+      - name: Verify optional /v2 host helper
+        run: python3 -m unittest discover -s DNA_Software/Launcher -p "test_suite_v2.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: suite-v2-web-dist
+          path: apps/web/dist/
+          retention-days: 7
+
+  suite-v2-desktop-linux:
+    name: Suite 2.0 Tauri desktop (Linux check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          # tauri-plugin-dialog 2.9 / tauri-plugin-fs 2.8 require rustc >= 1.94
+          toolchain: 1.100.1
+      - name: Install WebKitGTK build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Build web assets required by Tauri context
+        run: |
+          bun install --cwd apps/web --frozen-lockfile
+          bun run --cwd apps/web build
+      - name: Test the Tauri host crate
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
+
+  suite-v2-desktop-windows:
+    name: Suite 2.0 Tauri desktop (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          # tauri-plugin-dialog 2.9 / tauri-plugin-fs 2.8 require rustc >= 1.94
+          toolchain: 1.100.1
+          targets: x86_64-pc-windows-msvc
+      - name: Install frontend and Tauri CLI
+        shell: bash
+        run: |
+          bun install --cwd apps/web --frozen-lockfile
+          bun install --cwd apps/desktop --frozen-lockfile
+          bun run --cwd apps/web build
+      - name: Build Windows x64 desktop preview
+        working-directory: apps/desktop
+        shell: bash
+        run: bunx tauri build --bundles nsis
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: suite-v2-desktop-windows-x64
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*
+            apps/desktop/src-tauri/target/release/dna-desktop.exe
+          retention-days: 7
+          if-no-files-found: error
 
   csharp-analyzers:
     name: C# build and analyzers

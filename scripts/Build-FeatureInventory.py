@@ -60,14 +60,14 @@ CSHARP_DIALOGS = [
         "title": "Select local data folder",
         "file": "DNA_Software/Launcher/ModernShell.cs",
         "user_task": "Choose a local folder via native dialog",
-        "new_entry": "pending:tauri.dialog",
+        "new_entry": "tauri:dialog.open.directory",
     },
     {
         "id": "csharp.open_files",
         "title": "Select local files",
         "file": "DNA_Software/Launcher/ModernShell.cs",
         "user_task": "Choose local files via native dialog",
-        "new_entry": "pending:tauri.dialog",
+        "new_entry": "tauri:dialog.open.file",
     },
 ]
 
