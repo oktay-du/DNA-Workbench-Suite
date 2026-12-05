@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -123,13 +124,18 @@ class ReportMetadataTests(unittest.TestCase):
         self.assertEqual(len(document["reports"]), 2)
 
     def test_rust_mismatch_falls_back_and_strict_mode_raises(self):
-        script = self.root / "fake-rust.sh"
-        script.write_text(
-            '#!/bin/sh\nprintf \'%s\\n\' \'{"schema":1,"person":"Alex","reports":[],"errors":[]}\'\n',
-            encoding="utf-8",
+        payload = json.dumps(
+            {"schema": 1, "person": "Alex", "reports": [], "errors": []}
+        ).encode()
+        completed = subprocess.CompletedProcess(
+            args=["dna-report-meta"], returncode=0, stdout=payload, stderr=b""
         )
-        script.chmod(script.stat().st_mode | stat.S_IEXEC)
-        with patch.object(report_metadata, "binary_path", return_value=script):
+        binary = self.root / "dna-report-meta"
+        binary.write_bytes(b"")
+        with (
+            patch.object(report_metadata, "binary_path", return_value=binary),
+            patch.object(report_metadata.subprocess, "run", return_value=completed),
+        ):
             fallback = report_metadata.read(self.root, "Alex", backend="auto")
             self.assertEqual(fallback["fallback"], "rust_mismatch")
             self.assertEqual(len(fallback["reports"]), 2)

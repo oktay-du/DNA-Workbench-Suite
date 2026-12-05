@@ -5556,7 +5556,7 @@
       "path": "DNA_Software/Launcher/report_metadata.py",
       "rule": "B404",
       "code_sha256": "42e8e6fa79fb1ba996f314bb0746429686f03fe22e9460278ccb7e02ffccfc87",
-      "file_sha256": "141b34a6abea342a4c0ce3536b957b3f451e6c47c9c8db82be28b5457e2e443b",
+      "file_sha256": "cbf6b3367143e4a1dd27f98971a44e6efdd60a746b31939b8f8aca2446cf84b5",
       "reason": "Importing subprocess does not execute a command. The only call starts the fixed dna-report-meta binary with an argument vector and no shell.",
       "tests": [
         "test_report_metadata"
@@ -5567,21 +5567,9 @@
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/report_metadata.py",
       "rule": "B603",
-      "code_sha256": "e67c82811908f53f6e6c1358ff6ff6246917310c7c2d1d048219dfd434b8ef17",
-      "file_sha256": "141b34a6abea342a4c0ce3536b957b3f451e6c47c9c8db82be28b5457e2e443b",
+      "code_sha256": "72c4d973e4cc0019ff461451fd20a431e0b873873a05294e249507c3dad7992d",
+      "file_sha256": "cbf6b3367143e4a1dd27f98971a44e6efdd60a746b31939b8f8aca2446cf84b5",
       "reason": "An explicit argument vector starts the workspace dna-report-meta binary. shell is not used. The profile id is a validated managed identifier and the workspace root is a path argument, not a shell string.",
-      "tests": [
-        "test_report_metadata"
-      ],
-      "review_date": "2026-12-05"
-    },
-    {
-      "tool": "Bearer",
-      "path": "DNA_Software/Launcher/report_metadata.py",
-      "rule": "python_lang_os_command_injection",
-      "code_sha256": "34c9b07a439996dd497680597f58cbdd272e1009cf73ef651e47c041b9a95a1e",
-      "file_sha256": "141b34a6abea342a4c0ce3536b957b3f451e6c47c9c8db82be28b5457e2e443b",
-      "reason": "The process is the fixed dna-report-meta binary. Arguments are an argv list with shell disabled. The profile id is a managed identifier and the workspace path is not interpreted by a shell.",
       "tests": [
         "test_report_metadata"
       ],
