@@ -802,6 +802,12 @@ def _build_definitions():
         "reports:metadata",
     )
     add(
+        "reports.ask",
+        "Answer from cached local report metadata and cite the profile's completed jobs. Does not call a model or make a diagnosis.",
+        obj(fields("person question"), ["person", "question"]),
+        "reports:ask",
+    )
+    add(
         "profile.documents.import",
         "Save selected report files and extract page-cited text in a profile-owned background job.",
         obj(
@@ -1504,11 +1510,13 @@ def invoke(handler, args):
             )
         if action == "export":
             return profile_files.export_paths(args["person"], args["ids"])
-    if group == "reports" and action == "metadata":
-        import report_metadata
+    if group == "reports" and action in {"metadata", "ask"}:
+        import report_meta_access
 
         person = suite_api.checked_person(args["person"])
-        return report_metadata.read(suite_api.ROOT, person)
+        if action == "ask":
+            return report_meta_access.ask(suite_api.ROOT, person, args["question"])
+        return report_meta_access.cached_read(suite_api.ROOT, person)
     if group in ("documents", "transfer"):
         import profile_documents, profile_transfer
 
