@@ -249,8 +249,9 @@ def read(root, person, backend=None):
         python_doc["backend"] = "python"
         python_doc["fallback"] = "rust_binary_missing"
         return python_doc
-    # Fixed reader binary. person is a managed identifier and root is a path
-    # argument. shell is not used. See security/ReviewedFindings.json.
+    # This disable covers only the following call. The program is the
+    # workspace dna-report-meta binary, shell is off, and --person is a
+    # managed identifier. See docs/SECURITY_CHECKS.md.
     # bearer:disable python_lang_os_command_injection
     completed = subprocess.run(
         [str(binary), "--root", str(root), "--person", person],

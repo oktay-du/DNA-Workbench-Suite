@@ -156,6 +156,57 @@ class ReportMetadataTests(unittest.TestCase):
         self.assertEqual(document["person"], "Alex")
 
 
+@unittest.skipUnless(os.name == "nt", "Requires the Windows dna-report-meta.exe")
+class WindowsReportMetaSmokeTests(unittest.TestCase):
+    def test_real_exe_matches_python(self):
+        exe = (
+            Path(__file__).resolve().parents[2]
+            / "target"
+            / "debug"
+            / "dna-report-meta.exe"
+        )
+        if not exe.is_file():
+            if os.environ.get("DNA_REPORT_META_REQUIRE_WINDOWS_EXE") == "1":
+                self.fail("dna-report-meta.exe was not built")
+            self.skipTest("dna-report-meta.exe is not built")
+        folder = self._workspace()
+        completed = subprocess.run(
+            [str(exe), "--root", str(folder), "--person", "Alex"],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        rust_doc = json.loads(completed.stdout.decode("utf-8"))
+        python_doc = report_metadata.collect(folder, "Alex")
+        self.assertEqual(rust_doc["reports"], python_doc["reports"])
+        self.assertEqual(rust_doc["errors"], python_doc["errors"])
+        self.assertNotIn("backend", rust_doc)
+
+    def _workspace(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        write_report(
+            root,
+            "Alex",
+            "job_a",
+            {
+                "person": "Alex",
+                "task": "vcf_qc",
+                "job": "job_a",
+                "artifacts": [{"name": "a.txt", "bytes": 3, "sha256": "cd" * 32}],
+            },
+        )
+        write_report(
+            root,
+            "Alex",
+            "job_b",
+            {"person": "Other", "task": "pca", "job": "job_b"},
+        )
+        return root
+
+
 @unittest.skipUnless(
     report_metadata.binary_path(), "dna-report-meta binary is not built"
 )

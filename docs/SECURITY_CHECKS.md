@@ -6,6 +6,8 @@ The suite is a local desktop application. Its authenticated loopback API may rea
 
 All raw Bandit and Bearer findings remain in the uploaded report. Reviewed non-vulnerabilities are recorded in `security/ReviewedFindings.json`, with a reason, supporting tests, a source-file hash and a finding fingerprint. Any unreviewed finding fails the audit. Changing a reviewed source file invalidates that review until it is checked again. Do not update hashes or dismiss alerts without reviewing the affected boundary.
 
+One Bearer disable comment applies only to the `subprocess.run` call in `report_metadata.read`. That call starts the workspace binary `dna-report-meta` or `dna-report-meta.exe` with a fixed argument vector, `--root` and `--person`, and does not use a shell. `--person` is accepted only when it is a managed identifier. Bearer treats any variable passed to `subprocess` as command injection, including this reviewed vector, so the comment is attached to that single call. It does not cover other process launches, tool installers, or a future reader that accepts a command string. Those stay in the normal scan.
+
 Dependency checks cover declared pins and the NuGet project; they do not certify external services, scientific models or every installed optional tool. A successful scan is not a guarantee of security.
 
 ## Source quality
