@@ -132,6 +132,18 @@ export class SuiteClient {
   }> {
     return this.execute("reports.search", { person, query });
   }
+
+  sampleCreate(): Promise<unknown> {
+    return this.execute("sample.create", {});
+  }
+
+  aiStatus(): Promise<Record<string, unknown>> {
+    return this.execute("ai.status", {});
+  }
+
+  aiStop(): Promise<unknown> {
+    return this.execute("ai.stop", {});
+  }
 }
 
 export function readInjectedToken(): string {

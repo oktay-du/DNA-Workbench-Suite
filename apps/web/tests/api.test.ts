@@ -72,4 +72,21 @@ describe("SuiteClient", () => {
       },
     ]);
   });
+
+  test("posts sample.create and ai.status without arguments", async () => {
+    const commands: string[] = [];
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body || "{}"));
+      commands.push(body.command);
+      return new Response(JSON.stringify({ result: { ok: true, installed: false } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    const client = new SuiteClient({ token: "test-token", fetchImpl });
+    await client.sampleCreate();
+    await client.aiStatus();
+    await client.aiStop();
+    expect(commands).toEqual(["sample.create", "ai.status", "ai.stop"]);
+  });
 });

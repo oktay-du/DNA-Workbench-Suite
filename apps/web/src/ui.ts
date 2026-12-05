@@ -60,6 +60,21 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     className: "secondary",
     text: "Choose files",
   });
+  const sampleCreateBtn = el("button", {
+    type: "button",
+    className: "secondary",
+    text: "Create synthetic samples",
+  });
+  const aiStatusBtn = el("button", {
+    type: "button",
+    className: "secondary",
+    text: "AI status",
+  });
+  const aiStopBtn = el("button", {
+    type: "button",
+    className: "secondary",
+    text: "Stop local AI",
+  });
   const pickedPaths = el("p", { className: "muted", id: "picked-paths" });
   pickedPaths.textContent = "Native dialogs require the Tauri desktop preview.";
   const searchBox = el("input", {
@@ -81,13 +96,14 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     el("label", { for: "question", text: "Question" }),
     question,
     el("div", { className: "actions" }, [loadMeta, searchBtn, askBtn, streamBtn]),
+    el("div", { className: "actions" }, [sampleCreateBtn, aiStatusBtn, aiStopBtn]),
     el("div", { className: "actions" }, [pickFolderBtn, pickFilesBtn]),
     pickedPaths,
     el(
       "p",
       { className: "disclaimer" },
       [
-        "Answers stay local, cite completed jobs only, and are not a diagnosis. Chosen paths stay on this device and are not uploaded.",
+        "Answers stay local, cite completed jobs only, and are not a diagnosis. Synthetic samples and chosen paths stay on this device and are not uploaded.",
       ],
     ),
   );
@@ -98,7 +114,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       "p",
       { className: "muted" },
       [
-        "Uses reports.metadata, reports.ask and ai.report_stream over the existing command bus.",
+        "Uses workspace.snapshot, sample.create, reports.*, ai.status/stop and ai.report_stream over the existing command bus.",
       ],
     ),
   );
@@ -123,9 +139,37 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     searchBtn.disabled = busy;
     askBtn.disabled = busy;
     streamBtn.disabled = busy;
+    sampleCreateBtn.disabled = busy;
+    aiStatusBtn.disabled = busy;
+    aiStopBtn.disabled = busy;
     pickFolderBtn.disabled = busy;
     pickFilesBtn.disabled = busy;
     personSelect.disabled = busy;
+  }
+
+  async function refreshPeople(preferredId?: string): Promise<void> {
+    const listed = await client.workspaceSnapshot();
+    people = listed.people || [];
+    personSelect.replaceChildren();
+    if (!people.length) {
+      personSelect.append(el("option", { value: "", text: "No profiles — create synthetic samples" }));
+      return;
+    }
+    for (const person of people) {
+      const label = person.label || person.name || person.id;
+      personSelect.append(
+        el("option", {
+          value: person.id,
+          text: label === person.id ? person.id : `${label} (${person.id})`,
+        }),
+      );
+    }
+    const preferred =
+      people.find((row) => row.id === preferredId) ||
+      people.find((row) => row.id === "DEMO_Alex") ||
+      people.find((row) => /example/i.test(row.label || row.name || "")) ||
+      people[0];
+    personSelect.value = preferred.id;
   }
 
   async function nativeDialog() {
@@ -262,6 +306,44 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     }),
   );
 
+  sampleCreateBtn.addEventListener("click", () =>
+    withGuard(async () => {
+      await client.sampleCreate();
+      await refreshPeople();
+      if (!selectedPerson()) {
+        showError("Synthetic samples were requested, but no profiles are listed yet.");
+        return;
+      }
+      const document = await client.reportMetadata(selectedPerson());
+      renderReports(document);
+      answer.textContent =
+        "Added the four synthetic demo profiles when they were missing. Existing people were left unchanged.";
+      sources.replaceChildren();
+      metaBox.replaceChildren(el("div", { text: "sample.create completed (synthetic only)" }));
+    }),
+  );
+
+  aiStatusBtn.addEventListener("click", () =>
+    withGuard(async () => {
+      const status = await client.aiStatus();
+      answer.textContent = JSON.stringify(status, null, 2);
+      sources.replaceChildren();
+      metaBox.replaceChildren(el("div", { text: "ai.status" }));
+    }),
+  );
+
+  aiStopBtn.addEventListener("click", () =>
+    withGuard(async () => {
+      const stopped = await client.aiStop();
+      answer.textContent =
+        typeof stopped === "undefined" || stopped === null
+          ? "Local model runtime stop requested."
+          : JSON.stringify(stopped, null, 2);
+      sources.replaceChildren();
+      metaBox.replaceChildren(el("div", { text: "ai.stop" }));
+    }),
+  );
+
   streamBtn.addEventListener("click", () =>
     withGuard(async () => {
       const payload = await client.reportStream(selectedPerson(), question.value);
@@ -288,29 +370,12 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   );
 
   void withGuard(async () => {
-    const listed = await client.workspaceSnapshot();
-    people = listed.people || [];
-    personSelect.replaceChildren();
-    if (!people.length) {
-      personSelect.append(el("option", { value: "", text: "No profiles — run sample.create" }));
-      showError("No profiles found. Create synthetic demos with sample.create first.");
+    await refreshPeople();
+    if (!selectedPerson()) {
+      showError("No profiles found. Create synthetic demos with Create synthetic samples first.");
       return;
     }
-    for (const person of people) {
-      const label = person.label || person.name || person.id;
-      personSelect.append(
-        el("option", {
-          value: person.id,
-          text: label === person.id ? person.id : `${label} (${person.id})`,
-        }),
-      );
-    }
-    const preferred =
-      people.find((row) => row.id === "DEMO_Alex") ||
-      people.find((row) => /example/i.test(row.label || row.name || "")) ||
-      people[0];
-    personSelect.value = preferred.id;
-    const document = await client.reportMetadata(preferred.id);
+    const document = await client.reportMetadata(selectedPerson());
     renderReports(document);
   });
 }
