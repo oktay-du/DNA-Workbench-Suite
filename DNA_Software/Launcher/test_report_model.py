@@ -129,8 +129,8 @@ class ReportModelTests(unittest.TestCase):
             completer=lambda system, user: "fast answer. This is not a diagnosis.",
         )
         self.assertIn("elapsed_ms", metrics)
-        self.assertIn("peak_rss_mib", metrics)
-        self.assertIn("linux", metrics["host"]["system"].casefold())
+        self.assertIsNotNone(metrics["peak_rss_mib"])
+        self.assertTrue(metrics["host"]["system"])
         self.assertIn("done", metrics["events"])
 
 

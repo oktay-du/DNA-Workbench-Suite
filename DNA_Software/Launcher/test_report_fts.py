@@ -37,6 +37,11 @@ class ReportFtsTests(unittest.TestCase):
         write_report(self.root, "Robin", "job_r", "mito", "robin-mito.txt")
 
     def tearDown(self):
+        for person in ("Alex", "Robin"):
+            try:
+                report_fts.drop(self.root, person)
+            except OSError:
+                pass
         self.tmp.cleanup()
 
     def test_search_stays_inside_one_profile(self):

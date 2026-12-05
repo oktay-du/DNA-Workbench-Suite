@@ -6,9 +6,11 @@ Queries always open only that profile's database, so hits cannot cross profiles.
 
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 import re
 import sqlite3
+import time
 
 import report_meta_access
 import report_metadata
@@ -30,7 +32,8 @@ def _connect(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=20)
     db.row_factory = sqlite3.Row
-    db.execute("PRAGMA journal_mode=WAL")
+    # DELETE journal avoids lingering -wal/-shm handles on Windows test cleanup.
+    db.execute("PRAGMA journal_mode=DELETE")
     db.execute("PRAGMA synchronous=NORMAL")
     db.execute(
         """
@@ -88,7 +91,7 @@ def sync(root, person, backend=None, store=None):
     )
     path = db_path(root, person)
     revision = str(document.get("revision") or "")
-    with _connect(path) as db:
+    with closing(_connect(path)) as db:
         current = db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()
         if current and current["value"] == revision:
             return {
@@ -121,17 +124,32 @@ def sync(root, person, backend=None, store=None):
         }
 
 
+def _unlink_retry(path):
+    if not path.is_file():
+        return
+    last = None
+    for _ in range(8):
+        try:
+            path.unlink()
+            return
+        except OSError as error:
+            last = error
+            time.sleep(0.05)
+    if last is not None:
+        raise last
+
+
 def drop(root, person):
     """Remove the profile's FTS database entirely."""
     path = db_path(root, person)
     if path.is_file():
-        path.unlink()
-    side = Path(str(path) + "-wal")
-    if side.is_file():
-        side.unlink()
-    side = Path(str(path) + "-shm")
-    if side.is_file():
-        side.unlink()
+        with closing(_connect(path)) as db:
+            db.execute("DELETE FROM report_fts")
+            db.execute("DELETE FROM meta")
+            db.commit()
+        _unlink_retry(path)
+    _unlink_retry(Path(str(path) + "-wal"))
+    _unlink_retry(Path(str(path) + "-shm"))
     return {"person": person, "removed": True, "path": str(path)}
 
 
@@ -146,7 +164,7 @@ def search(root, person, query, limit=8, backend=None, store=None):
     match = _fts_query(text)
     hits = []
     if match:
-        with _connect(db_path(root, person)) as db:
+        with closing(_connect(db_path(root, person))) as db:
             for row in db.execute(
                 """
                 SELECT job, task, body, bm25(report_fts) AS rank

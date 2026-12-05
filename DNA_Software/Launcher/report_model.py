@@ -236,12 +236,53 @@ def stream(*args, **kwargs):
     return list(stream_events(*args, **kwargs))
 
 
+def _peak_rss_mib():
+    """Best-effort resident set size for the current process."""
+    import platform
+    import sys
+
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        counters = PROCESS_MEMORY_COUNTERS()
+        counters.cb = ctypes.sizeof(counters)
+        handle = ctypes.windll.kernel32.GetCurrentProcess()
+        if not ctypes.windll.psapi.GetProcessMemoryInfo(
+            handle, ctypes.byref(counters), counters.cb
+        ):
+            return None
+        return round(counters.PeakWorkingSetSize / (1024.0 * 1024.0), 2)
+    try:
+        import resource
+    except ImportError:  # pragma: no cover
+        return None
+    usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # Linux reports KiB; macOS reports bytes.
+    if platform.system() == "Darwin":
+        return round(usage / (1024.0 * 1024.0), 2)
+    return round(usage / 1024.0, 2)
+
+
 def measure_stream(root, person, question, completer, sample_label="synthetic"):
     """Return timing and RSS samples for one synthetic stream on this host."""
-    import resource
     import platform
 
-    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    before = _peak_rss_mib()
     started = time.perf_counter()
     events = stream(
         root,
@@ -251,14 +292,16 @@ def measure_stream(root, person, question, completer, sample_label="synthetic"):
         completer=completer,
     )
     elapsed_ms = int((time.perf_counter() - started) * 1000)
-    after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    # Linux ru_maxrss is KiB; macOS is bytes. Normalize to MiB best-effort.
-    scale = 1024.0 if platform.system() == "Darwin" else 1.0
-    peak_mib = max(before, after) / scale / 1024.0
+    after = _peak_rss_mib()
+    peak = None
+    if before is not None and after is not None:
+        peak = max(before, after)
+    elif after is not None:
+        peak = after
     return {
         "sample": sample_label,
         "elapsed_ms": elapsed_ms,
-        "peak_rss_mib": round(peak_mib, 2),
+        "peak_rss_mib": peak,
         "events": [event.get("event") for event in events],
         "host": {
             "system": platform.system(),
