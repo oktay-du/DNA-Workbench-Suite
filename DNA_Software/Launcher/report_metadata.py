@@ -188,21 +188,30 @@ def collect(root, person):
     return {"schema": 1, "person": person, "reports": reports, "errors": errors}
 
 
+def _executable(path):
+    """Return an executable file, including the Windows `.exe` cargo emits."""
+    candidate = Path(path)
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return candidate
+    if candidate.suffix.lower() != ".exe":
+        windows = candidate.with_suffix(".exe")
+        if windows.is_file() and os.access(windows, os.X_OK):
+            return windows
+    return None
+
+
 def binary_path():
     override = os.environ.get("DNA_REPORT_META_BIN", "")
     if override:
-        candidate = Path(override)
-        return (
-            candidate if candidate.is_file() and os.access(candidate, os.X_OK) else None
-        )
+        return _executable(override)
     root = Path(__file__).resolve().parents[2]
     for relative in (
         "target/debug/dna-report-meta",
         "target/release/dna-report-meta",
     ):
-        candidate = root / relative
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return candidate
+        found = _executable(root / relative)
+        if found is not None:
+            return found
     return None
 
 

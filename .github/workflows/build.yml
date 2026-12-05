@@ -363,11 +363,13 @@ jobs:
         with:
           toolchain: 1.83.0
           components: rustfmt, clippy
-      - name: Format, lint and test the report-metadata reader
+      - name: Format, lint, build and test the report-metadata reader
         run: |
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
+          cargo build --locked --bin dna-report-meta
+          test -x target/debug/dna-report-meta
           python3 -m unittest discover -s DNA_Software/Launcher -p "test_report_metadata.py"
 
   csharp-analyzers:

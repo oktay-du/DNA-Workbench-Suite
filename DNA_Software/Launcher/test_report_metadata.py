@@ -98,6 +98,17 @@ class ReportMetadataTests(unittest.TestCase):
             report_metadata.collect(self.root, "Sam")
         self.assertEqual(raised.exception.code, "profile_symlink")
 
+    def test_windows_executable_suffix_is_accepted(self):
+        folder = self.root / "bin"
+        folder.mkdir()
+        windows = folder / "dna-report-meta.exe"
+        windows.write_text("#!/bin/sh\n", encoding="utf-8")
+        windows.chmod(windows.stat().st_mode | stat.S_IEXEC)
+        with patch.dict(
+            os.environ, {"DNA_REPORT_META_BIN": str(folder / "dna-report-meta")}
+        ):
+            self.assertEqual(report_metadata.binary_path(), windows)
+
     def test_python_backend_does_not_require_rust(self):
         with patch.object(report_metadata, "binary_path", return_value=None):
             document = report_metadata.read(self.root, "Alex", backend="python")
