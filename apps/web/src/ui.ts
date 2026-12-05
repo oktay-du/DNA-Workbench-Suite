@@ -141,7 +141,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     streamBtn.disabled = busy;
     sampleCreateBtn.disabled = busy;
     aiStatusBtn.disabled = busy;
-    aiStopBtn.disabled = busy;
+    // Keep Stop enabled so ai.stop can interrupt a blocking stream request.
     pickFolderBtn.disabled = busy;
     pickFilesBtn.disabled = busy;
     personSelect.disabled = busy;
@@ -332,17 +332,25 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     }),
   );
 
-  aiStopBtn.addEventListener("click", () =>
-    withGuard(async () => {
-      const stopped = await client.aiStop();
-      answer.textContent =
-        typeof stopped === "undefined" || stopped === null
-          ? "Local model runtime stop requested."
-          : JSON.stringify(stopped, null, 2);
-      sources.replaceChildren();
-      metaBox.replaceChildren(el("div", { text: "ai.stop" }));
-    }),
-  );
+  aiStopBtn.addEventListener("click", () => {
+    void (async () => {
+      showError("");
+      aiStopBtn.disabled = true;
+      try {
+        const stopped = await client.aiStop();
+        answer.textContent =
+          typeof stopped === "undefined" || stopped === null
+            ? "Local model runtime stop requested."
+            : JSON.stringify(stopped, null, 2);
+        sources.replaceChildren();
+        metaBox.replaceChildren(el("div", { text: "ai.stop" }));
+      } catch (err) {
+        showError(err instanceof Error ? err.message : String(err));
+      } finally {
+        aiStopBtn.disabled = false;
+      }
+    })();
+  });
 
   streamBtn.addEventListener("click", () =>
     withGuard(async () => {

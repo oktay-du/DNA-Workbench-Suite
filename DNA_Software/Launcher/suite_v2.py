@@ -9,11 +9,19 @@ import mimetypes
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "apps" / "web" / "dist"
+# Match the legacy /app workspace host: token-bearing preview stays same-origin.
+PREVIEW_CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'"
+)
 BOOTSTRAP = """<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="__CSP__" />
     <meta name="dna-suite-token" content="__TOKEN__" />
     <title>DNA Workbench</title>
     <script>window.DNA_SUITE_TOKEN = "__TOKEN__";</script>
@@ -63,11 +71,16 @@ def serve(handler):
             handler.end_headers()
             handler.wfile.write(message)
             return True
-        document = BOOTSTRAP.replace("__TOKEN__", handler.server.token).encode("utf-8")
+        document = (
+            BOOTSTRAP.replace("__CSP__", PREVIEW_CSP)
+            .replace("__TOKEN__", handler.server.token)
+            .encode("utf-8")
+        )
         handler.send_response(200)
         handler.send_header("Content-Type", "text/html; charset=utf-8")
         handler.send_header("Content-Length", str(len(document)))
         handler.send_header("Cache-Control", "no-store")
+        handler.send_header("Content-Security-Policy", PREVIEW_CSP)
         handler.end_headers()
         handler.wfile.write(document)
         return True
@@ -88,6 +101,7 @@ def serve(handler):
     handler.send_header("Content-Type", content_type)
     handler.send_header("Content-Length", str(len(data)))
     handler.send_header("Cache-Control", "no-store")
+    handler.send_header("Content-Security-Policy", PREVIEW_CSP)
     handler.end_headers()
     handler.wfile.write(data)
     return True

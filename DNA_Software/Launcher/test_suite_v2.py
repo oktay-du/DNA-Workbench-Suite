@@ -28,6 +28,10 @@ class SuiteV2Tests(unittest.TestCase):
         self.assertIn("__TOKEN__", suite_v2.BOOTSTRAP)
         self.assertIn("/v2/assets/main.js", suite_v2.BOOTSTRAP)
         self.assertIn('meta name="dna-suite-token"', suite_v2.BOOTSTRAP)
+        self.assertIn("__CSP__", suite_v2.BOOTSTRAP)
+        self.assertIn("connect-src 'self'", suite_v2.PREVIEW_CSP)
+        self.assertIn("object-src 'none'", suite_v2.PREVIEW_CSP)
+        self.assertIn("form-action 'none'", suite_v2.PREVIEW_CSP)
 
 
 if __name__ == "__main__":

@@ -199,7 +199,7 @@
     },
     {
       "path": "DNA_Software/Launcher/public_package.py",
-      "sha256": "bee704445a57986c86d8916d9748656cc7b173438331e826e88e0607d1254b19"
+      "sha256": "fcff0a7c9f6ad6a64957627c1c0e98bb971f3d6836d3b690e9ccf728e2e622ae"
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
@@ -587,11 +587,11 @@
     },
     {
       "path": "DNA_Software/Launcher/suite_v2.py",
-      "sha256": "854da203bfa60297d7c8a2055b613e25243989f2afd03109298e6b9d829bfc9a"
+      "sha256": "083298ab3f797d31724a9946213ee1dff047fcf7b5a2afba588c9fbf99ad93d6"
     },
     {
       "path": "DNA_Software/Launcher/test_suite_v2.py",
-      "sha256": "4b09f542e19cd175a6ab701189121c9dfce2cdf988996af5c1639c4ffe28f329"
+      "sha256": "2745b5ac300fffb2896f9d4ab0ec52e24b683dc8f50c47ea2baf201c05a00f25"
     },
     {
       "path": "DNA_Software/Launcher/report_fts.py",
