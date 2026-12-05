@@ -17,6 +17,20 @@ jobs:
           python-version: '3.12'
       - name: Install synthetic-test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.83.0
+      - name: Compare dna-report-meta.exe with the Python reader
+        shell: pwsh
+        env:
+          DNA_REPORT_META_REQUIRE_WINDOWS_EXE: "1"
+          PYTHONPATH: DNA_Software/Launcher
+        run: |
+          cargo build --locked --bin dna-report-meta
+          if (-not (Test-Path -Path target\debug\dna-report-meta.exe)) {
+            throw 'dna-report-meta.exe was not built'
+          }
+          python -m unittest test_report_metadata.WindowsReportMetaSmokeTests
       - name: Synthetic regression checks
         run: python -m unittest discover -s DNA_Software/Launcher -p "test_*.py"
       - name: Execute native Windows x64 tool fixtures
@@ -352,6 +366,25 @@ jobs:
           name: parser-fuzzing-evidence
           path: fuzz-artifacts/
           retention-days: 7
+
+  rust-report-meta:
+    name: Rust report metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.83.0
+          components: rustfmt, clippy
+      - name: Format, lint, build and test the report-metadata reader
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+          cargo build --locked --bin dna-report-meta
+          test -x target/debug/dna-report-meta
+          python3 -m unittest discover -s DNA_Software/Launcher -p "test_report_metadata.py"
 
   csharp-analyzers:
     name: C# build and analyzers

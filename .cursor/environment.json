@@ -1,0 +1,4 @@
+{
+  "snapshot": "snapshot-20261106-8a8941d5-fd1f-4c68-9f4d-c9aa734e60e1",
+  "install": "[ ! -d '/agent/repos/dna-workbench-suite' ] || cd '/agent/repos/dna-workbench-suite' || exit $?\nbash scripts/cloud-setup.sh"
+}
