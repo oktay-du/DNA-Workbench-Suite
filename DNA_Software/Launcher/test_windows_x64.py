@@ -3,20 +3,10 @@
 import json
 from pathlib import Path
 import struct
-import sys
+import tempfile
 import unittest
 
-
-AMD64 = 0x8664
-
-
-def machine(binary):
-    if binary[:2] != b"MZ" or len(binary) < 64:
-        raise ValueError("Missing DOS executable header")
-    offset = struct.unpack_from("<I", binary, 0x3C)[0]
-    if offset + 6 > len(binary) or binary[offset : offset + 4] != b"PE\x00\x00":
-        raise ValueError("Missing PE signature")
-    return struct.unpack_from("<H", binary, offset + 4)[0]
+import windows_pe
 
 
 class WindowsX64Tests(unittest.TestCase):
@@ -29,30 +19,38 @@ class WindowsX64Tests(unittest.TestCase):
         }
         python = items["python-windows"]
         self.assertIn("x86_64-pc-windows-msvc", python["name"])
+        self.assertIn("x86_64", python["url"])
         self.assertIn("windows-x86_64", python["target"])
         self.assertNotIn("aarch64", python["url"].lower())
         self.assertIn(".x64.cab", items["webview2-runtime"]["name"])
 
-    def test_machine_reads_coff_value_and_rejects_truncation(self):
+    def test_machine_reads_coff_value_and_rejects_a_bad_header(self):
         data = bytearray(70)
         data[:2] = b"MZ"
         struct.pack_into("<I", data, 0x3C, 64)
         data[64:68] = b"PE\x00\x00"
-        struct.pack_into("<H", data, 68, AMD64)
-        self.assertEqual(machine(data), AMD64)
+        struct.pack_into("<H", data, 68, windows_pe.AMD64)
+        self.assertEqual(windows_pe.machine(data), windows_pe.AMD64)
         with self.assertRaises(ValueError):
-            machine(data[:-1])
+            windows_pe.machine(data[:-1])
+        with self.assertRaises(ValueError):
+            windows_pe.machine(b"MZ" + b"\x00" * 62)
+
+    def test_file_reader_matches_the_header_parser(self):
+        data = bytearray(80)
+        data[:2] = b"MZ"
+        struct.pack_into("<I", data, 0x3C, 70)
+        data[70:74] = b"PE\x00\x00"
+        struct.pack_into("<H", data, 74, windows_pe.AMD64)
+        with tempfile.NamedTemporaryFile(delete=False) as handle:
+            handle.write(data)
+            name = handle.name
+        path = Path(name)
+        try:
+            self.assertEqual(windows_pe.machine_of(path), windows_pe.AMD64)
+        finally:
+            path.unlink()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        for argument in sys.argv[1:]:
-            path = Path(argument)
-            actual = machine(path.read_bytes())
-            if actual != AMD64:
-                raise SystemExit(
-                    f"{path.name}: expected AMD64, found PE machine {actual:#06x}"
-                )
-            print(f"{path.name}: AMD64 PE")
-    else:
-        unittest.main()
+    unittest.main()

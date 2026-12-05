@@ -320,5 +320,17 @@ class RfmixSmokeTests(unittest.TestCase):
         )
 
 
+class BcftoolsPrepareTests(unittest.TestCase):
+    def test_sort_and_index_keep_the_shared_memory_budget(self):
+        sort, index = engine.bcftools_sort_and_index(
+            "/query", "ziel.vcf.gz", "ziel_sort.XXXXXX", 4
+        )
+        self.assertEqual(
+            sort,
+            "bcftools sort -m 1G -Oz -o ziel.vcf.gz -T ziel_sort.XXXXXX /query",
+        )
+        self.assertEqual(index, "bcftools index --threads 3 -ft ziel.vcf.gz")
+
+
 if __name__ == "__main__":
     unittest.main()

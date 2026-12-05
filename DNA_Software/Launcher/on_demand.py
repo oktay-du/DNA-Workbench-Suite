@@ -1098,7 +1098,9 @@ def prepare_vep_image(prefix, env):
 def install_vep_cache():
     import tempfile
 
-    cache = ROOT / "References/VEP"
+    import security_paths
+
+    cache = security_paths.contained(ROOT, "References/VEP")
     if not kiri_vep_cache(ROOT):
         archive = fetch("vep-cache-116-grch38")
         with tempfile.TemporaryDirectory(dir=cache) as directory:
@@ -1223,7 +1225,9 @@ OPENCRAVAT_MODULE_VERSIONS = {
 
 
 def install_opencravat_models(local):
-    modules = ROOT / "References/OpenCRAVAT/modules"
+    import security_paths
+
+    modules = security_paths.contained(ROOT, "References/OpenCRAVAT/modules")
     if not local:
         raise ValueError(
             "Start the local Kiri engine before installing OpenCRAVAT modules."
@@ -1298,9 +1302,9 @@ def fetch(artifact, license_reviewed=False):
     item = next(i for i in LOCK["items"] if i["id"] == artifact)
     if item.get("license_notice") and not license_reviewed:
         raise ValueError(LICENSE)
-    p = (ROOT / item["relative_path"]).resolve()
-    if not p.is_relative_to(ROOT.resolve()):
-        raise ValueError("Invalid destination path.")
+    import security_paths
+
+    p = security_paths.contained(ROOT, item["relative_path"])
     expected = item.get("expected_sha256")
     if not expected:
         raise ValueError(

@@ -1,5 +1,6 @@
 from system_tools import windows_executable
 import network_io
+import security_paths
 import hardware
 
 """Public metadata and immutable update staging. No personal DNA is transmitted."""
@@ -269,19 +270,80 @@ def stage(ids):
                 v = item.get("version", "snapshot")
             if name in [".", ".."] or any(c in name for c in "\\/:"):
                 raise ValueError("Inadmissible artifact name.")
-            dest = (
-                ROOT
-                / "DNA_Software/Updates"
-                / item["id"]
-                / (
-                    datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            reference = item.get("group") == "references"
+            if reference and not asset and expected:
+                existing = security_paths.contained(ROOT, item["relative_path"])
+                if existing.is_file():
+                    with existing.open("rb") as stream:
+                        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if digest.lower() != expected.lower():
+                        raise ValueError(
+                            "Existing reference checksum differs; nothing overwritten"
+                        )
+                    result.update(
+                        status="Verified existing reference reused",
+                        path=str(existing),
+                        version=v,
+                        sha256=digest,
+                        bytes=existing.stat().st_size,
+                        source=url,
+                        publisher_hash_verified=not bool(item.get("checksum_origin")),
+                    )
+                    results.append(result)
+                    continue
+            if reference:
+                key = (
+                    expected.lower()
+                    if expected
+                    else datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
                     + "_"
                     + os.urandom(3).hex()
                 )
-                / name
-            )
+                if expected and not re.fullmatch(r"[a-f0-9]{64}", key):
+                    raise ValueError("Invalid reference checksum")
+                dest = security_paths.contained(
+                    ROOT,
+                    "References/Updates/"
+                    + security_paths.identifier(item["id"])
+                    + "/"
+                    + key
+                    + "/"
+                    + name,
+                )
+                if expected and dest.is_file():
+                    with dest.open("rb") as stream:
+                        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if digest.lower() != expected.lower():
+                        raise ValueError(
+                            "Staged reference checksum differs; nothing overwritten"
+                        )
+                    result.update(
+                        status="Verified staged reference reused",
+                        path=str(dest),
+                        version=v,
+                        sha256=digest,
+                        bytes=dest.stat().st_size,
+                        source=url,
+                        publisher_hash_verified=bool(
+                            asset or not item.get("checksum_origin")
+                        ),
+                    )
+                    results.append(result)
+                    continue
+            else:
+                dest = (
+                    ROOT
+                    / "DNA_Software/Updates"
+                    / item["id"]
+                    / (
+                        datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                        + "_"
+                        + os.urandom(3).hex()
+                    )
+                    / name
+                )
             # Legacy publisher MD5 detects transfer errors only; it is not authentication.
-            dest.parent.mkdir(parents=True, exist_ok=False)
+            dest.parent.mkdir(parents=True, exist_ok=reference)
             part = dest.with_name(dest.name + ".part")
             sha = hashlib.sha256()
             md5 = hashlib.md5(usedforsecurity=False)
@@ -345,17 +407,17 @@ def stage_clinvar(item):
 
     for url in urls:
         checks[url] = checksum(url)
-    folder = (
-        ROOT
-        / "DNA_Software/Updates/ClinVar"
-        / ("GRCh38" if "GRCh38" in base else "GRCh37")
-        / (
-            datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            + "_"
-            + os.urandom(3).hex()
-        )
+    snapshot = hashlib.sha256(
+        "|".join(checks[url] for url in urls).encode()
+    ).hexdigest()
+    folder = security_paths.contained(
+        ROOT,
+        "References/Updates/ClinVar/"
+        + ("GRCh38" if "GRCh38" in base else "GRCh37")
+        + "/"
+        + snapshot,
     )
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     artifacts = []
     for url in urls:
         dest = folder / url.rsplit("/", 1)[-1]
@@ -363,20 +425,28 @@ def stage_clinvar(item):
         md5 = hashlib.md5(usedforsecurity=False)
         sha = hashlib.sha256()
         size = 0
-        with get(url) as response, part.open("wb") as out:
-            while True:
-                block = response.read(8 * 1024 * 1024)
-                if not block:
-                    break
-                out.write(block)
-                md5.update(block)
-                sha.update(block)
-                size += len(block)
+        if dest.is_file():
+            with dest.open("rb") as stream:
+                while block := stream.read(8 * 1024 * 1024):
+                    md5.update(block)
+                    sha.update(block)
+                    size += len(block)
+        else:
+            with get(url) as response, part.open("wb") as out:
+                while True:
+                    block = response.read(8 * 1024 * 1024)
+                    if not block:
+                        break
+                    out.write(block)
+                    md5.update(block)
+                    sha.update(block)
+                    size += len(block)
         if md5.hexdigest() != checks[url]:
             raise ValueError("ClinVar-MD5 is not true; version not released.")
         if checksum(url) != checks[url]:
             raise ValueError("ClinVar changed during the download.")
-        part.replace(dest)
+        if part.exists():
+            part.replace(dest)
         artifacts.append(
             {
                 "file": dest.name,

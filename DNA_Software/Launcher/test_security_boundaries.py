@@ -28,6 +28,24 @@ class SecurityPathTests(unittest.TestCase):
                 security_paths.identifier(value)
         self.assertEqual(security_paths.identifier("P001_Ich"), "P001_Ich")
 
+    def test_configured_reference_store_never_falls_back_to_local_directory(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            settings = root / "DNA_Software/UserData/Launcher/reference-location.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text(
+                json.dumps({"schema": 1, "target": str(root / "shared")})
+            )
+            with patch.object(security_paths, "_ROOT", root):
+                with self.assertRaisesRegex(ValueError, "refusing a local copy"):
+                    security_paths.contained(root, "References/new-version/data.fa")
+                (root / "References").mkdir()
+                with self.assertRaisesRegex(ValueError, "refusing a local copy"):
+                    security_paths.contained(root, "References/new-version/data.fa")
+            self.assertFalse((root / "References/new-version").exists())
+
     def test_artifact_names_cannot_escape_results(self):
         with tempfile.TemporaryDirectory() as folder:
             for value in (

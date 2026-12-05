@@ -48,6 +48,30 @@ class DependencyTests(unittest.TestCase):
         self.assertFalse((self.base / self.item["relative_path"]).exists())
         self.assertTrue(r["publisher_hash_verified"])
 
+    def test_reference_update_stays_in_reference_store_and_reuses_checksum(self):
+        self.item.update(group="references", relative_path="References/Demo/demo.bin")
+        with patch.object(dm, "get", return_value=io.BytesIO(b"test artifact")) as get:
+            first = dm.stage(["demo"])["items"][0]
+            self.assertEqual(get.call_count, 1)
+        self.assertTrue(
+            Path(first["path"]).is_relative_to(self.base / "References/Updates")
+        )
+        with patch.object(dm, "get", side_effect=AssertionError("Redundant download")):
+            second = dm.stage(["demo"])["items"][0]
+        self.assertEqual(first["path"], second["path"])
+        self.assertIn("reused", second["status"])
+        self.assertFalse((self.base / "DNA_Software/Updates").exists())
+
+    def test_reference_update_reuses_installed_pinned_file(self):
+        self.item.update(group="references", relative_path="References/Demo/demo.bin")
+        reference = self.base / self.item["relative_path"]
+        reference.parent.mkdir(parents=True)
+        reference.write_bytes(b"test artifact")
+        with patch.object(dm, "get", side_effect=AssertionError("Redundant download")):
+            result = dm.stage(["demo"])["items"][0]
+        self.assertEqual(Path(result["path"]), reference)
+        self.assertIn("reused", result["status"])
+
     def test_checksum_mismatch_never_activated(self):
         with patch.object(dm, "get", return_value=io.BytesIO(b"bad artifact!")):
             r = dm.stage(["demo"])["items"][0]
@@ -113,6 +137,17 @@ class DependencyTests(unittest.TestCase):
         self.assertFalse(result["publisher_hash_verified"])
         self.assertEqual(len(result["artifacts"]), 2)
         self.assertIn("not independently publisher-verified", result["integrity_note"])
+
+        def metadata_only(url):
+            self.assertTrue(
+                url.endswith(".md5"), "Cached ClinVar payload downloaded again"
+            )
+            return response(url)
+
+        with patch.object(dm, "get", side_effect=metadata_only):
+            repeated = dm.stage_clinvar({"id": "clinvar", "url": base})
+        self.assertEqual(repeated["path"], result["path"])
+        self.assertTrue(Path(result["path"]).is_relative_to(self.base / "References"))
 
 
 if __name__ == "__main__":
