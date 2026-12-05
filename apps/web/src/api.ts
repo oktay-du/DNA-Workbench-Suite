@@ -1,4 +1,4 @@
-/** Loopback client for the existing suite command bus. */
+/** Loopback / desktop-bridge client for the existing suite command bus. */
 
 export type ExecuteResult<T = unknown> = {
   result: T;
@@ -51,30 +51,43 @@ export type StreamEvent = {
   kind?: string;
 };
 
+export type ExecuteTransport = (
+  command: string,
+  args: Record<string, unknown>,
+) => Promise<unknown>;
+
 export type SuiteClientOptions = {
-  token: string;
+  /** Required for same-origin HTTP; unused when a desktop transport is set. */
+  token?: string;
   baseUrl?: string;
   fetchImpl?: typeof fetch;
+  /** Prefer this for Tauri so the webview never cross-origin fetches loopback. */
+  transport?: ExecuteTransport;
 };
 
 export class SuiteClient {
   readonly token: string;
   readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly transport?: ExecuteTransport;
 
   constructor(options: SuiteClientOptions) {
-    if (!options.token) {
-      throw new Error("Local session token is required.");
-    }
-    this.token = options.token;
+    this.transport = options.transport;
+    this.token = options.token || "";
     this.baseUrl = (options.baseUrl || "").replace(/\/$/, "");
     this.fetchImpl = options.fetchImpl || fetch.bind(globalThis);
+    if (!this.transport && !this.token) {
+      throw new Error("Local session token is required.");
+    }
   }
 
   async execute<T = unknown>(
     command: string,
     args: Record<string, unknown> = {},
   ): Promise<T> {
+    if (this.transport) {
+      return (await this.transport(command, args)) as T;
+    }
     const response = await this.fetchImpl(`${this.baseUrl}/agent/execute`, {
       method: "POST",
       headers: {
@@ -122,4 +135,21 @@ export function readInjectedToken(): string {
     'meta[name="dna-suite-token"]',
   ) as HTMLMetaElement | null;
   return meta?.content || "";
+}
+
+type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+export function tauriInvoke(): TauriInvoke | null {
+  const invoke = (globalThis as {
+    __TAURI__?: { core?: { invoke?: TauriInvoke } };
+  }).__TAURI__?.core?.invoke;
+  return typeof invoke === "function" ? invoke : null;
+}
+
+export function tauriExecuteTransport(invoke: TauriInvoke): ExecuteTransport {
+  return async (command, args) =>
+    invoke("suite_execute", {
+      command,
+      arguments: args,
+    });
 }

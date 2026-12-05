@@ -3,11 +3,13 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
+use url::Url;
 
 #[derive(Debug, Serialize)]
 struct ControlInfo {
     url: String,
-    token: String,
+    /// Present only for diagnostics; the webview must use suite_execute, not this token.
+    has_token: bool,
     instance: String,
     root: String,
 }
@@ -17,6 +19,15 @@ struct HostStatus {
     control: Option<ControlInfo>,
     error: Option<String>,
     legacy_default: bool,
+    bridge: bool,
+}
+
+#[derive(Clone, Debug)]
+struct InternalControl {
+    url: String,
+    token: String,
+    instance: String,
+    root: String,
 }
 
 fn candidate_control_paths() -> Vec<PathBuf> {
@@ -40,28 +51,53 @@ fn candidate_control_paths() -> Vec<PathBuf> {
     paths
 }
 
-fn load_control(path: &Path) -> Result<ControlInfo, String> {
-    let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let value: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
-    let url = value
-        .get("url")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "control.json missing url".to_string())?
-        .to_string();
-    if !(url.starts_with("http://127.0.0.1:") || url.starts_with("http://localhost:")) {
+fn parse_loopback_http(raw: &str) -> Result<String, String> {
+    let parsed = Url::parse(raw).map_err(|error| error.to_string())?;
+    if parsed.scheme() != "http" {
         return Err("control endpoint must be loopback HTTP".into());
     }
+    if parsed.username() != "" || parsed.password().is_some() {
+        return Err("control endpoint must not include credentials".into());
+    }
+    let host = parsed.host_str().unwrap_or("");
+    if host != "127.0.0.1" {
+        return Err("control endpoint must be loopback HTTP".into());
+    }
+    let port = parsed
+        .port()
+        .ok_or_else(|| "control endpoint must include an explicit port".to_string())?;
+    if parsed.path() != "/" && parsed.path() != "" {
+        return Err("control endpoint path must be empty".into());
+    }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err("control endpoint must not include query or fragment".into());
+    }
+    Ok(format!("http://127.0.0.1:{port}"))
+}
+
+fn load_control(path: &Path) -> Result<InternalControl, String> {
+    let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let value: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+    let url = parse_loopback_http(
+        value
+            .get("url")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "control.json missing url".to_string())?,
+    )?;
     let token = value
         .get("token")
         .and_then(Value::as_str)
         .ok_or_else(|| "control.json missing token".to_string())?
         .to_string();
+    if token.is_empty() {
+        return Err("control.json missing token".into());
+    }
     let instance = value
         .get("instance")
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    Ok(ControlInfo {
+    Ok(InternalControl {
         url,
         token,
         instance,
@@ -75,7 +111,7 @@ fn load_control(path: &Path) -> Result<ControlInfo, String> {
     })
 }
 
-fn find_control() -> Result<(PathBuf, ControlInfo), String> {
+fn find_control() -> Result<(PathBuf, InternalControl), String> {
     let mut last = "control.json not found; start dna_cli.py serve or DNA_Launcher.exe".to_string();
     for path in candidate_control_paths() {
         if !path.is_file() {
@@ -89,39 +125,57 @@ fn find_control() -> Result<(PathBuf, ControlInfo), String> {
     Err(last)
 }
 
+fn public_control(info: &InternalControl) -> ControlInfo {
+    ControlInfo {
+        url: info.url.clone(),
+        has_token: !info.token.is_empty(),
+        instance: info.instance.clone(),
+        root: info.root.clone(),
+    }
+}
+
 #[tauri::command]
 fn host_status() -> HostStatus {
     match find_control() {
         Ok((_path, control)) => HostStatus {
-            control: Some(control),
+            control: Some(public_control(&control)),
             error: None,
             legacy_default: true,
+            bridge: true,
         },
         Err(error) => HostStatus {
             control: None,
             error: Some(error),
             legacy_default: true,
+            bridge: true,
         },
     }
+}
+
+fn http_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new().redirects(0).build()
 }
 
 #[tauri::command]
 fn suite_execute(command: String, arguments: Value) -> Result<Value, String> {
     let (_path, control) = find_control()?;
-    let endpoint = format!(
-        "{}/agent/execute",
-        control.url.trim_end_matches('/')
-    );
+    let endpoint = format!("{}/agent/execute", control.url.trim_end_matches('/'));
     let body = serde_json::json!({
         "command": command,
         "arguments": arguments,
         "request_id": uuid_v4_lite(),
     });
-    let response = ureq::post(&endpoint)
+    let response = http_agent()
+        .post(&endpoint)
         .set("Content-Type", "application/json")
         .set("X-DNA-Token", &control.token)
         .send_json(body)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| match error {
+            ureq::Error::Status(code, _) if (300..400).contains(&code) => {
+                "Local control never follows redirects".to_string()
+            }
+            other => other.to_string(),
+        })?;
     let payload: Value = response.into_json().map_err(|error| error.to_string())?;
     if payload.get("error").is_some() {
         return Err(payload
@@ -161,6 +215,24 @@ mod tests {
     }
 
     #[test]
+    fn load_control_rejects_userinfo_smuggling() {
+        let mut file = NamedTempFile::new().expect("temp");
+        writeln!(
+            file,
+            r#"{{"url":"http://127.0.0.1:9@example.com/","token":"abc","instance":"x"}}"#
+        )
+        .unwrap();
+        assert!(load_control(file.path()).is_err());
+    }
+
+    #[test]
+    fn load_control_rejects_query_and_path() {
+        assert!(parse_loopback_http("http://127.0.0.1:9/admin").is_err());
+        assert!(parse_loopback_http("http://127.0.0.1:9/?x=1").is_err());
+        assert!(parse_loopback_http("http://localhost:9").is_err());
+    }
+
+    #[test]
     fn load_control_reads_loopback_token() {
         let mut file = NamedTempFile::new().expect("temp");
         writeln!(
@@ -172,6 +244,9 @@ mod tests {
         assert_eq!(info.token, "secret");
         assert_eq!(info.url, "http://127.0.0.1:43123");
         assert_eq!(info.instance, "demo");
+        let published = public_control(&info);
+        assert!(published.has_token);
+        assert_eq!(published.url, "http://127.0.0.1:43123");
     }
 }
 

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { SuiteClient } from "../src/api";
+import { SuiteClient, tauriExecuteTransport } from "../src/api";
 
 describe("SuiteClient", () => {
-  test("rejects an empty token", () => {
+  test("rejects an empty token without a desktop transport", () => {
     expect(() => new SuiteClient({ token: "" })).toThrow("Local session token");
   });
 
@@ -48,5 +48,28 @@ describe("SuiteClient", () => {
       })) as typeof fetch;
     const client = new SuiteClient({ token: "x", fetchImpl });
     await expect(client.ask("DEMO_Alex", "hello")).rejects.toThrow("Invalid local session.");
+  });
+
+  test("uses the Tauri bridge transport instead of fetch", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const invoke = async (cmd: string, args?: Record<string, unknown>) => {
+      seen.push({ cmd, ...(args || {}) });
+      expect(cmd).toBe("suite_execute");
+      return {
+        person: "DEMO_Alex",
+        reports: [],
+        cache: "miss",
+      };
+    };
+    const client = new SuiteClient({ transport: tauriExecuteTransport(invoke) });
+    const document = await client.reportMetadata("DEMO_Alex");
+    expect(document.person).toBe("DEMO_Alex");
+    expect(seen).toEqual([
+      {
+        cmd: "suite_execute",
+        command: "reports.metadata",
+        arguments: { person: "DEMO_Alex" },
+      },
+    ]);
   });
 });
