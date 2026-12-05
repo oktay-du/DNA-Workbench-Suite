@@ -1,5 +1,5 @@
 {
-  "version": "1.0.13",
+  "version": "2.0.0-rc.1",
   "files": [
     {
       "path": "requirements-desktop.txt",
@@ -135,7 +135,7 @@
     },
     {
       "path": "DNA_Software/Launcher/family.py",
-      "sha256": "1cd673e9fbb0934fb5133123399198a9e3be216d36e607422d91fb37fe78dea2"
+      "sha256": "3d1d57ad0dd1094fa13c5bfbf379cf60b8e7e43a8325f4040b1493c7104f1c6c"
     },
     {
       "path": "DNA_Software/Launcher/family.html",
@@ -175,7 +175,7 @@
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
-      "sha256": "f1f98662e3c8e0fdd1185aff25858ee2c2b21317fce329e56f5be1e75ffb037a"
+      "sha256": "fbdd4a4888818fccd87a1fc2f6c2f552b96e32e93c23b59d5cd7cb809092feaa"
     },
     {
       "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -199,7 +199,7 @@
     },
     {
       "path": "DNA_Software/Launcher/public_package.py",
-      "sha256": "a57e14e622ee0e392cf6615571623519d0a55a31caf1b4f08553bc9cb92099f7"
+      "sha256": "bee704445a57986c86d8916d9748656cc7b173438331e826e88e0607d1254b19"
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
@@ -586,6 +586,30 @@
       "sha256": "b11f5bab70181117f945f21eeb3648749c1a422587dc3f92fc0643746ef75063"
     },
     {
+      "path": "DNA_Software/Launcher/suite_v2.py",
+      "sha256": "854da203bfa60297d7c8a2055b613e25243989f2afd03109298e6b9d829bfc9a"
+    },
+    {
+      "path": "DNA_Software/Launcher/test_suite_v2.py",
+      "sha256": "4b09f542e19cd175a6ab701189121c9dfce2cdf988996af5c1639c4ffe28f329"
+    },
+    {
+      "path": "DNA_Software/Launcher/report_fts.py",
+      "sha256": "9b6595a4e02cbe3db2b5d4be76f34e79462a5db48323958d47a06e7dfb02caac"
+    },
+    {
+      "path": "DNA_Software/Launcher/test_report_fts.py",
+      "sha256": "0257ba104440a4612b031c990ddb74fb6af3d555bbdc0684a30089ba7a71fa14"
+    },
+    {
+      "path": "DNA_Software/Launcher/report_model.py",
+      "sha256": "62903e509886a32dc08865f425547895dc654761e417f307e411383ac3aff0b6"
+    },
+    {
+      "path": "DNA_Software/Launcher/test_report_model.py",
+      "sha256": "1e0c40c6236bbd2cbd5924b34872a60ee2d6de3577913a7873753a76c5448981"
+    },
+    {
       "path": "DNA_Software/Launcher/analysis_reports.py",
       "sha256": "3bdddf52f6503d19aec97b3f81405ee1fd085484d8d08cc6d270a0ecf3b25f46"
     },
@@ -891,7 +915,7 @@
     },
     {
       "path": "DNA_Software/Launcher/command_bus.py",
-      "sha256": "55509cfe91e5a845978794a1ba2ebfec27853b1413579023a55c9bf98b1a0e7f"
+      "sha256": "12265cfa71fc241d4e7fa14b4786d31e5362eb63172140b3c7fa21f0b26a7ea8"
     },
     {
       "path": "DNA_Software/Launcher/agent_control.py",
@@ -1099,7 +1123,7 @@
     },
     {
       "path": "Cargo.toml",
-      "sha256": "fe852aff962b87bd16a1cfa27cbc56269e80b321634211d1256382e7989c6f5e"
+      "sha256": "afa46e5d8c762178a42beac7eb5ec15f2c25f8b79e58cf047c6e3398eeb9333e"
     },
     {
       "path": "Cargo.lock",

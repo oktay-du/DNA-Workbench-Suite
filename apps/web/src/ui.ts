@@ -47,6 +47,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   const personSelect = el("select", { id: "person", "aria-label": "Profiles" });
   sidebar.append(personSelect);
   const loadMeta = el("button", { type: "button", className: "secondary", text: "Load reports" });
+  const searchBtn = el("button", { type: "button", className: "secondary", text: "Search reports" });
   const askBtn = el("button", { type: "button", text: "Ask with sources" });
   const streamBtn = el("button", { type: "button", className: "secondary", text: "Stream guess" });
   const question = el("textarea", {
@@ -58,7 +59,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   sidebar.append(
     el("label", { for: "question", text: "Question" }),
     question,
-    el("div", { className: "actions" }, [loadMeta, askBtn, streamBtn]),
+    el("div", { className: "actions" }, [loadMeta, searchBtn, askBtn, streamBtn]),
     el(
       "p",
       { className: "disclaimer" },
@@ -96,6 +97,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   function setBusy(busy: boolean): void {
     loadMeta.disabled = busy;
+    searchBtn.disabled = busy;
     askBtn.disabled = busy;
     streamBtn.disabled = busy;
     personSelect.disabled = busy;
@@ -157,6 +159,21 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       renderReports(document);
       answer.textContent = "";
       sources.replaceChildren();
+    }),
+  );
+
+  searchBtn.addEventListener("click", () =>
+    withGuard(async () => {
+      const result = await client.search(selectedPerson(), question.value);
+      renderSources(result.sources || []);
+      answer.textContent = (result.hits || [])
+        .map((hit) => `${hit.job} (${hit.task}) · ${hit.snippet || ""}`)
+        .join("\n");
+      metaBox.replaceChildren(
+        el("div", {
+          text: `search hits=${(result.hits || []).length} revision=${result.revision || "—"}`,
+        }),
+      );
     }),
   );
 

@@ -47,6 +47,16 @@ jobs:
         run: |
           python DNA_Software/Launcher/public_package.py
           python DNA_Software/Launcher/release_tools.py --target windows
+      - name: Smoke the staged Windows x64 package layout
+        shell: powershell
+        run: |
+          $bundle = (Get-ChildItem 'DNAWorkbench_Release/*/DNAWorkbench-Windows-x64.zip' | Select-Object -First 1).FullName
+          if (-not $bundle) { throw 'Windows x64 package zip not found' }
+          $scratch = Join-Path $env:RUNNER_TEMP 'dna-win-x64-smoke'
+          Expand-Archive -LiteralPath $bundle -DestinationPath $scratch
+          .\scripts\Smoke-Windows-Package.ps1 -PackageRoot $scratch -PreviousVersion '1.0.13' -ReportPath (Join-Path $scratch 'windows-package-smoke.json')
+          Copy-Item (Join-Path $scratch 'windows-package-smoke.json') (Join-Path (Split-Path $bundle -Parent) 'windows-package-smoke.json') -Force
+          python scripts/Build-ReleaseCandidate.py --version ((Get-Content DNA_Software/Launcher/install-lock.json -Raw | ConvertFrom-Json).app_version) --base 1.0.13 --artifacts (Split-Path $bundle -Parent)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           retention-days: 7

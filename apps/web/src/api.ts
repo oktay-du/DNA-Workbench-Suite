@@ -124,6 +124,14 @@ export class SuiteClient {
   reportStream(person: string, question: string): Promise<{ events: StreamEvent[] }> {
     return this.execute("ai.report_stream", { person, question });
   }
+
+  search(person: string, query: string): Promise<{
+    hits: Array<{ person: string; job: string; task: string; snippet?: string }>;
+    sources: ReportSource[];
+    revision?: string;
+  }> {
+    return this.execute("reports.search", { person, query });
+  }
 }
 
 export function readInjectedToken(): string {
