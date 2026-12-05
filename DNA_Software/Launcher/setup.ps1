@@ -1,4 +1,4 @@
-param([string]$Root=(Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),[ValidateSet('Plan','Core','Linux','Tools','References','Sources')][string]$Mode='Plan',[switch]$InstallWslHost)
+﻿param([string]$Root=(Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),[ValidateSet('Plan','Core','Linux','Tools','References','Sources')][string]$Mode='Plan',[switch]$InstallWslHost)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath($Root)
 . (Join-Path $PSScriptRoot 'Portable.ps1')
@@ -18,7 +18,20 @@ function Get-DnaArchiveHash([string]$Path,[string]$Algorithm){
  $stream=[IO.File]::OpenRead($Path);$hash=[Security.Cryptography.HashAlgorithm]::Create($Algorithm)
  try{return [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-','')}finally{$hash.Dispose();$stream.Dispose()}
 }
+function Assert-DnaReferenceStorage {
+ $settings=Join-Path $Root 'DNA_Software/UserData/Launcher/reference-location.json'
+ if(-not(Test-Path -LiteralPath $settings -PathType Leaf)){return}
+ $config=Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+ if($config.schema -ne 1 -or -not $config.target -or -not [IO.Path]::IsPathRooted([string]$config.target)){throw 'Invalid shared reference configuration.'}
+ $reference=Join-Path $Root 'References'
+ $link=Get-Item -LiteralPath $reference -Force -ErrorAction Stop
+ $expected=[IO.Path]::GetFullPath([string]$config.target).TrimEnd([char]92)
+ if($link.LinkType -ne 'Junction' -or @($link.Target).Count -ne 1){throw 'Shared reference junction missing; refusing a local copy.'}
+ $actual=[IO.Path]::GetFullPath([string](@($link.Target)[0])).TrimEnd([char]92)
+ if(-not $actual.Equals($expected,[StringComparison]::OrdinalIgnoreCase) -or -not(Test-Path -LiteralPath $expected -PathType Container)){throw 'Shared reference target unavailable or changed; download stopped.'}
+}
 function Fetch($item){
+ if($item.group -eq 'references' -or $item.relative_path.StartsWith('References/')){Assert-DnaReferenceStorage}
  $target=Target $item.relative_path;New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)|Out-Null
  if(-not $item.expected_sha256 -and -not $item.expected_md5){throw ("No specified test value for:"+$item.name+"Check the source in the dependency menu.")}
  if(Test-Path -LiteralPath $target){$algorithm=if($item.expected_sha256){'SHA256'}else{'MD5'};$expected=if($item.expected_sha256){$item.expected_sha256}else{$item.expected_md5};if((Get-DnaArchiveHash $target $algorithm) -ieq $expected){return $target};throw ("Existing file differs; no override:"+$target)}

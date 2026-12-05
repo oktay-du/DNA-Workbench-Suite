@@ -1,3 +1,5 @@
+"""Portable local job runner for DNA Workbench. Never uploads DNA files."""
+
 from system_tools import (
     DEEPVARIANT_GPU_PROBE,
     desktop_tool_command,
@@ -13,7 +15,6 @@ from system_tools import (
     windows_executable,
 )
 
-"""Portable local job runner for DNA Workbench. Never uploads DNA files."""
 from portable_paths import distro_name
 from pathlib import Path, PurePosixPath
 import sys, os, subprocess, shlex, time, datetime, traceback, hashlib, csv, zipfile, html, re, socket, threading, gzip, shutil
@@ -30,6 +31,16 @@ TASKS = {t["id"]: t for t in CAT["tasks"]}
 CORE = ROOT / "DNA_Software/Start/DNA.ps1"
 NOW = lambda: datetime.datetime.now().astimezone().isoformat()
 Q = shlex.quote
+
+
+def bcftools_sort_and_index(source, output, temp, threads):
+    """Return the guest commands that sort one VCF and write its tabix index."""
+    return (
+        f"bcftools sort -m 1G -Oz -o {output} -T {temp} {source}",
+        f"bcftools index --threads {threads - 1} -ft {output}",
+    )
+
+
 VARIANT_FORMATS = {
     "VCF.gz (BGZF)": ("z", "converted.vcf.gz"),
     "VCF": ("v", "converted.vcf"),
@@ -1394,10 +1405,9 @@ class Job:
                 vcf_name = target + ".vcf.gz"
                 names.extend((vcf_name, vcf_name + ".tbi"))
                 commands.extend(
-                    [
-                        f"bcftools sort -m 1G -Oz -o {vcf_name} -T {target}_sort.XXXXXX {source}",
-                        f"bcftools index --threads {threads - 1} -ft {vcf_name}",
-                    ]
+                    bcftools_sort_and_index(
+                        source, vcf_name, f"{target}_sort.XXXXXX", threads
+                    )
                 )
             commands.extend(
                 [
@@ -1411,9 +1421,12 @@ class Job:
             inputs = {"vcf": "/input"}
             names = ["mt_input.vcf.gz", "mt_input.vcf.gz.tbi", "haplogroups.txt"]
             command = (
-                "bcftools sort -m 1G -Oz -o mt_input.vcf.gz -T mt_sort.XXXXXX /input "
-                f"&& bcftools index --threads {threads - 1} -ft mt_input.vcf.gz "
-                "&& cd /opt/haplogrep "
+                " && ".join(
+                    bcftools_sort_and_index(
+                        "/input", "mt_input.vcf.gz", "mt_sort.XXXXXX", threads
+                    )
+                )
+                + " && cd /opt/haplogrep "
                 "&& java -Djava.io.tmpdir=/output -jar haplogrep3.jar classify "
                 "--input /output/mt_input.vcf.gz --output /output/haplogroups.txt "
                 "--tree phylotree-fu-rcrs@1.3"
@@ -1432,9 +1445,12 @@ class Job:
             ]
             directories.append("yhaplo")
             command = (
-                "bcftools sort -m 1G -Oz -o y_input.vcf.gz -T y_sort.XXXXXX /input "
-                f"&& bcftools index --threads {threads - 1} -ft y_input.vcf.gz "
-                "&& yhaplo -i y_input.vcf.gz -o yhaplo -aao"
+                " && ".join(
+                    bcftools_sort_and_index(
+                        "/input", "y_input.vcf.gz", "y_sort.XXXXXX", threads
+                    )
+                )
+                + " && yhaplo -i y_input.vcf.gz -o yhaplo -aao"
             )
         elif action == "rfmix":
             import on_demand
@@ -1462,10 +1478,12 @@ class Job:
             commands = ["cd /tmp"]
             for target, source in (("ziel", "/query"), ("referenz", "/panel")):
                 commands.extend(
-                    [
-                        f"bcftools sort -m 1G -Oz -o {target}.vcf.gz -T {target}_sort.XXXXXX {source}",
-                        f"bcftools index --threads {threads - 1} -ft {target}.vcf.gz",
-                    ]
+                    bcftools_sort_and_index(
+                        source,
+                        f"{target}.vcf.gz",
+                        f"{target}_sort.XXXXXX",
+                        threads,
+                    )
                 )
             commands.append(
                 "rfmix -f ziel.vcf.gz -r referenz.vcf.gz -m /samples -g /map "
@@ -1650,9 +1668,15 @@ class Job:
             ]
             sites = " --sites hg38" if build == "GRCh38" else ""
             command = (
-                "bcftools sort -m 1G -Oz -o peddy_input.vcf.gz -T peddy_sort.XXXXXX /input "
-                f"&& bcftools index --threads {threads - 1} -ft peddy_input.vcf.gz "
-                "&& mkdir -p .tmp "
+                " && ".join(
+                    bcftools_sort_and_index(
+                        "/input",
+                        "peddy_input.vcf.gz",
+                        "peddy_sort.XXXXXX",
+                        threads,
+                    )
+                )
+                + " && mkdir -p .tmp "
                 "&& HOME=/output/.tmp TMPDIR=/output/.tmp MPLCONFIGDIR=/output/.tmp MPLBACKEND=Agg "
                 f"peddy --plot -p {min(threads, 4)}{sites} --prefix familien_qc peddy_input.vcf.gz /pedigree"
             )
@@ -1836,8 +1860,12 @@ class Job:
                 )
                 commands += [
                     f"mkdir {sub}",
-                    f"bcftools sort -m 1G -Oz -o {sorted_vcf} -T quelle_{index}_sort.XXXXXX {target}",
-                    f"bcftools index --threads {threads - 1} -ft {sorted_vcf}",
+                    *bcftools_sort_and_index(
+                        target,
+                        sorted_vcf,
+                        f"quelle_{index}_sort.XXXXXX",
+                        threads,
+                    ),
                     f"bcftools query -l {sorted_vcf} > {sub}/original_samples.txt",
                     f"test -s {sub}/original_samples.txt",
                     shlex.join(

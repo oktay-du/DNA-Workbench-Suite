@@ -97,6 +97,10 @@ def plan(asset):
     staging = security_paths.contained(
         ROOT / "DNA_Software/ManualAssets", security_paths.identifier(asset)
     )
+    if row["group"] == "references":
+        staging = security_paths.contained(
+            ROOT, "References/ManualAssets/" + security_paths.identifier(asset)
+        )
     cache = security_paths.contained(ROOT, row["cache_relative"])
     row.update(
         staging_folder=str(staging),

@@ -100,6 +100,8 @@ LAUNCHER += [
     "test_local_ai.py",
     "test_hardware.py",
     "test_windows_arm64.py",
+    "test_windows_x64.py",
+    "windows_pe.py",
 ]
 LAUNCHER += [
     "derived_sources.py",

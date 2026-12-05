@@ -1,6 +1,7 @@
 """Filesystem boundaries for managed metadata and explicitly selected local inputs."""
 
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import json
 import os
 import re
 
@@ -13,10 +14,53 @@ def identifier(value):
     return value
 
 
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _shared_reference_root(path):
+    reference = _ROOT / "References"
+    if not Path(path).absolute().is_relative_to(reference):
+        return None
+    settings = _ROOT / "DNA_Software/UserData/Launcher/reference-location.json"
+    if not (reference.is_symlink() or reference.is_junction()):
+        if settings.is_file():
+            raise ValueError(
+                "Configured shared reference link is missing; refusing a local copy"
+            )
+        return None
+    _no_links(settings)
+    if not settings.is_file():
+        return None
+    try:
+        config = json.loads(settings.read_text(encoding="utf-8-sig"))
+        if config["schema"] != 1 or not isinstance(config["target"], str):
+            raise ValueError("Invalid shared reference configuration")
+        configured = config["target"]
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise ValueError("Invalid shared reference configuration") from error
+    if os.name != "nt":
+        windows = PureWindowsPath(configured)
+        if windows.is_absolute() and windows.drive.endswith(":"):
+            configured = (
+                Path("/mnt") / windows.drive[0].lower() / Path(*windows.parts[1:])
+            )
+    target = Path(configured)
+    if not target.is_absolute() or target.absolute().is_relative_to(reference):
+        raise ValueError(
+            "Shared reference target must be an absolute separate directory"
+        )
+    target = local_path(target)
+    if not target.is_dir() or reference.resolve() != target:
+        raise ValueError("Shared reference link differs from its configured target")
+    return reference, target
+
+
 def _no_links(path, stop=None):
+    shared = _shared_reference_root(path)
     for part in (path, *path.parents):
         if part.is_symlink() or getattr(part, "is_junction", lambda: False)():
-            raise ValueError("Linked paths are not supported at this boundary")
+            if shared is None or part != shared[0]:
+                raise ValueError("Linked paths are not supported at this boundary")
         if stop is not None and part == stop:
             break
 
@@ -77,7 +121,9 @@ def contained(base, relative):
     _no_links(target, base)
     resolved = target.resolve()
     if not resolved.is_relative_to(base.resolve()):
-        raise ValueError("Artifact path escapes its directory")
+        shared = _shared_reference_root(target)
+        if shared is None or not resolved.is_relative_to(shared[1]):
+            raise ValueError("Artifact path escapes its directory")
     return resolved
 
 

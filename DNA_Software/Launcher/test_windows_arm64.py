@@ -6,17 +6,7 @@ import struct
 import sys
 import unittest
 
-
-ARM64 = 0xAA64
-
-
-def machine(binary):
-    if binary[:2] != b"MZ" or len(binary) < 64:
-        raise ValueError("Missing DOS executable header")
-    offset = struct.unpack_from("<I", binary, 0x3C)[0]
-    if offset + 6 > len(binary) or binary[offset : offset + 4] != b"PE\x00\x00":
-        raise ValueError("Missing PE signature")
-    return struct.unpack_from("<H", binary, offset + 4)[0]
+import windows_pe
 
 
 class WindowsArm64Tests(unittest.TestCase):
@@ -43,21 +33,14 @@ class WindowsArm64Tests(unittest.TestCase):
         data[:2] = b"MZ"
         struct.pack_into("<I", data, 0x3C, 64)
         data[64:68] = b"PE\x00\x00"
-        struct.pack_into("<H", data, 68, ARM64)
-        self.assertEqual(machine(data), ARM64)
+        struct.pack_into("<H", data, 68, windows_pe.ARM64)
+        self.assertEqual(windows_pe.machine(data), windows_pe.ARM64)
         with self.assertRaises(ValueError):
-            machine(data[:-1])
+            windows_pe.machine(data[:-1])
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        for argument in sys.argv[1:]:
-            path = Path(argument)
-            actual = machine(path.read_bytes())
-            if actual != ARM64:
-                raise SystemExit(
-                    f"{path.name}: expected ARM64, found PE machine {actual:#06x}"
-                )
-            print(f"{path.name}: ARM64 PE")
+        windows_pe.main(["--arm64", *sys.argv[1:]])
     else:
         unittest.main()
