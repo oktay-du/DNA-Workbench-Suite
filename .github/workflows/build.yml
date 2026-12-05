@@ -63,6 +63,18 @@ jobs:
           retention-days: 7
           name: DNA-Workbench-Suite-Linux-${{ matrix.arch }}
           path: DNAWorkbench_Release/*/DNAWorkbench-Linux-${{ matrix.arch }}.zip
+      - name: Build x64 AppImage
+        if: matrix.arch == 'x64'
+        run: |
+          python -m pip install -r requirements-dev.txt
+          bash DNA_Software/Launcher/build_linux_appimage.sh "$RUNNER_TEMP/appimage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: matrix.arch == 'x64'
+        with:
+          retention-days: 7
+          name: DNA-Workbench-Suite-AppImage-x64
+          path: ${{ runner.temp }}/appimage/DNA-Workbench-x86_64.AppImage
+          if-no-files-found: error
 
   macos:
     name: Preview macOS package (${{ matrix.arch }})
