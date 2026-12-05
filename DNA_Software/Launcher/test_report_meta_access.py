@@ -107,6 +107,64 @@ class ReportMetaAccessTests(unittest.TestCase):
         self.assertEqual(other["sources"][0]["job"], "job_r")
         self.assertNotEqual(other["sources"], answer["sources"])
 
+    def test_symlink_replacement_changes_the_revision(self):
+        job = self.root / "Projects" / "Launcher" / "Alex" / "job_link"
+        job.mkdir()
+        first_target = self.root / "first.json"
+        second_target = self.root / "second.json"
+        first_target.write_text('{"person":"Alex"}', encoding="utf-8")
+        second_target.write_text('{"person":"Other"}', encoding="utf-8")
+        link = job / "Results"
+        link.symlink_to(first_target, target_is_directory=False)
+        before = report_meta_access.revision(self.root, "Alex")
+        link.unlink()
+        link.symlink_to(second_target, target_is_directory=False)
+        after = report_meta_access.revision(self.root, "Alex")
+        self.assertNotEqual(before, after)
+
+    def test_large_or_unreadable_reports_do_not_fail_the_fingerprint(self):
+        report = (
+            self.root
+            / "Projects"
+            / "Launcher"
+            / "Alex"
+            / "job_a"
+            / "Results"
+            / "local-analysis-report.json"
+        )
+        report.write_bytes(b"x" * (report_metadata.MAX_BYTES + 1))
+        original = Path.read_bytes
+
+        def guarded(self):
+            if self.stat().st_size > report_metadata.MAX_BYTES:
+                raise AssertionError("read")
+            return original(self)
+
+        with patch.object(Path, "read_bytes", guarded):
+            stamped = report_meta_access.revision(self.root, "Alex")
+        self.assertTrue(stamped)
+        report.write_text(
+            '{"person":"Alex","task":"vcf_qc","job":"job_a"}', encoding="utf-8"
+        )
+        with patch.object(Path, "read_bytes", side_effect=OSError("denied")):
+            self.assertTrue(report_meta_access.revision(self.root, "Alex"))
+
+    def test_profile_symlink_is_not_followed(self):
+        projects = self.root / "Projects"
+        moved = self.root / "moved-projects"
+        projects.rename(moved)
+        projects.symlink_to(moved, target_is_directory=True)
+        before = report_meta_access.revision(self.root, "Alex")
+        hidden = moved / "Launcher" / "Alex" / "job_a" / "Results"
+        (hidden / "local-analysis-report.json").write_text(
+            '{"person":"Alex","task":"changed","job":"job_a"}', encoding="utf-8"
+        )
+        after = report_meta_access.revision(self.root, "Alex")
+        self.assertEqual(before, after)
+        projects.unlink()
+        projects.symlink_to(self.root / "elsewhere", target_is_directory=True)
+        self.assertNotEqual(report_meta_access.revision(self.root, "Alex"), before)
+
     def test_command_uses_the_profile_cache(self):
         with (
             patch.object(suite_api, "ROOT", self.root),

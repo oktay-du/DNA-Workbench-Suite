@@ -9,6 +9,8 @@ model and does not turn report metadata into a diagnosis.
 from pathlib import Path
 import copy
 import hashlib
+import os
+import stat
 import threading
 
 import report_metadata
@@ -16,27 +18,87 @@ import report_metadata
 SCOPE = "reports.metadata"
 _CACHE = None
 _CACHE_LOCK = threading.Lock()
+_HASH_LIMIT = 65536
+
+
+def _link_token(path):
+    """Describe a symlink without opening its target."""
+    try:
+        target = os.readlink(path)
+    except OSError:
+        target = "unreadable"
+    return "symlink:" + target
+
+
+def _file_token(path):
+    """Stamp one path from lstat. Never follow a link or read a large file."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return "unreadable"
+    if stat.S_ISLNK(info.st_mode):
+        return _link_token(path)
+    if not stat.S_ISREG(info.st_mode):
+        return "other"
+    if info.st_size > report_metadata.MAX_BYTES:
+        return "too_large:" + str(info.st_size) + ":" + str(info.st_mtime_ns)
+    if info.st_size > _HASH_LIMIT:
+        return "file:" + str(info.st_size) + ":" + str(info.st_mtime_ns)
+    try:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return "unreadable"
+    return "file:" + str(info.st_size) + ":" + digest
 
 
 def revision(root, person):
-    """Fingerprint completed report JSON files for one profile."""
+    """Fingerprint report paths for one profile without bypassing reader guards."""
     if not report_metadata.valid_identifier(person):
         return "invalid"
-    profile = Path(root) / "Projects" / "Launcher" / person
+    root_path = Path(root)
+    projects = root_path / "Projects"
+    launcher = projects / "Launcher"
+    profile = launcher / person
     parts = []
-    if profile.is_symlink():
-        parts.append("symlink")
-    elif profile.is_dir():
-        for job_path in sorted(profile.iterdir(), key=lambda item: item.name):
-            if job_path.is_symlink() or not report_metadata.valid_identifier(
-                job_path.name
-            ):
-                continue
-            report = job_path / "Results" / "local-analysis-report.json"
-            if report.is_symlink() or not report.is_file():
-                continue
-            digest = hashlib.sha256(report.read_bytes()).hexdigest()
-            parts.append(job_path.name + ":" + digest)
+    for label, path in (
+        ("Projects", projects),
+        ("Launcher", launcher),
+        ("profile", profile),
+    ):
+        try:
+            linked = path.is_symlink()
+        except OSError:
+            parts.append(label + ":unreadable")
+            return _stamp(parts)
+        if linked:
+            parts.append(label + ":" + _link_token(path))
+            return _stamp(parts)
+    if not profile.is_dir():
+        return _stamp(parts)
+    try:
+        names = sorted(item.name for item in profile.iterdir())
+    except OSError:
+        parts.append("profile:unreadable")
+        return _stamp(parts)
+    for name in names:
+        if not report_metadata.valid_identifier(name):
+            continue
+        job_path = profile / name
+        results = job_path / "Results"
+        report = results / "local-analysis-report.json"
+        if job_path.is_symlink():
+            parts.append(name + ":" + _link_token(job_path))
+            continue
+        if results.is_symlink():
+            parts.append(name + "/Results:" + _link_token(results))
+            continue
+        if not report.exists() and not report.is_symlink():
+            continue
+        parts.append(name + ":" + _file_token(report))
+    return _stamp(parts)
+
+
+def _stamp(parts):
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 

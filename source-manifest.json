@@ -577,11 +577,11 @@
   },
   {
     "path": "DNA_Software/Launcher/report_meta_access.py",
-    "sha256": "0b33eaed4b8463d5ef24a0f0797d3c031ea394b6c11f7567c3468650ce4fff88"
+    "sha256": "cd8a2096e1445a087b084d70c1de936f34a1ee54c939ddba8ff2bce1c342e34a"
   },
   {
     "path": "DNA_Software/Launcher/test_report_meta_access.py",
-    "sha256": "e76ebd907c51ed60f65361b3f9c74298b0aa48c3ddd1f54da59ba036f7ed94b4"
+    "sha256": "2edeac57947da922a6d7e6576fb7f8f3a5f90f93e95919601f8b9e05bc28d3b6"
   },
   {
     "path": "DNA_Software/Launcher/analysis_reports.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "f6ce9157bcfe9ee5ffc79f2ab658bbf29571f58002c7c63f088cdf5b80c15b68"
+    "sha256": "4f722e5b0720bcea0d357f952fc14b6dd7fabdb1a777ed45cb8df59367ce70f4"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
