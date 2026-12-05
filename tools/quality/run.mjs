@@ -3,11 +3,11 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, mkdtempSync } from
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { duplicates } from "./duplicate-scan.mjs";
+import { checkFormatting } from "./format-check.mjs";
 const require = createRequire(import.meta.url);
 const { ESLint } = require("eslint");
 const stylelint = require("stylelint");
 const { HtmlValidate } = require("html-validate");
-const prettier = require("prettier");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const app = path.join(root, "DNA_Software/Launcher");
 const out = path.resolve(process.env.QUALITY_OUTPUT || path.join(root, "quality-reports"));
@@ -70,18 +70,16 @@ const htmlProbe = await validator.validateString(
   '<!doctype html><html><head><title>Probe</title></head><body><div id="duplicate"></div><div id="duplicate"></div></body></html>'
 );
 if (htmlProbe.valid) throw Error("HTML positive control failed");
-const formatting = [];
-for (const file of [
+const formattingFiles = [
   ...files.filter((f) => /\.(js|css|html)$/.test(f)),
   path.join(root, "eslint.config.mjs"),
   ...readdirSync(path.join(root, "tools/quality"))
     .filter((n) => n.endsWith(".mjs"))
     .map((n) => path.join(root, "tools/quality", n)),
-]) {
-  const options = await prettier.resolveConfig(file);
-  if (!(await prettier.check(readFileSync(file, "utf8"), { ...options, filepath: file })))
-    formatting.push(path.relative(root, file));
-}
+];
+const formatting = (await checkFormatting(formattingFiles)).map((file) =>
+  path.relative(root, file)
+);
 save("formatting.json", formatting);
 if (formatting.length) errors.push("Formatting differences");
 const clones = duplicates(app, path.join(out, "duplicates"));
