@@ -353,6 +353,23 @@ jobs:
           path: fuzz-artifacts/
           retention-days: 7
 
+  rust-report-meta:
+    name: Rust report metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.83.0
+          components: rustfmt, clippy
+      - name: Format, lint and test the report-metadata reader
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+          python3 -m unittest discover -s DNA_Software/Launcher -p "test_report_metadata.py"
+
   csharp-analyzers:
     name: C# build and analyzers
     runs-on: windows-latest

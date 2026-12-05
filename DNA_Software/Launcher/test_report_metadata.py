@@ -1,0 +1,171 @@
+"""Parity between the Rust report reader and the Python fallback."""
+
+import json
+import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import command_bus
+import report_metadata
+import suite_api
+
+
+def write_report(root, person, job, payload):
+    folder = root / "Projects" / "Launcher" / person / job / "Results"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "local-analysis-report.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+
+
+class ReportMetadataTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        write_report(
+            self.root,
+            "Alex",
+            "job_b",
+            {
+                "person": "Alex",
+                "task": "mito",
+                "job": "job_b",
+                "completed": None,
+                "artifacts": [{"name": "z.txt", "bytes": 4}],
+            },
+        )
+        write_report(
+            self.root,
+            "Alex",
+            "job_a",
+            {
+                "schema": 1,
+                "person": "Alex",
+                "task": "vcf_qc",
+                "job": "job_a",
+                "completed": "2026-01-02T00:00:00+00:00",
+                "profile_uuid": "11111111-1111-1111-1111-111111111111",
+                "review": "unreviewed_local_analysis",
+                "kind": "analysis_output",
+                "artifacts": [
+                    {"name": "b.txt", "bytes": 2},
+                    {
+                        "name": "a.txt",
+                        "bytes": 1,
+                        "sha256": "ab" * 32,
+                    },
+                ],
+            },
+        )
+        write_report(
+            self.root,
+            "Alex",
+            "job_c",
+            {"person": "Other", "task": "pca", "job": "job_c"},
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_python_collects_sorted_metadata_and_file_errors(self):
+        document = report_metadata.collect(self.root, "Alex")
+        self.assertEqual(
+            [row["job"] for row in document["reports"]], ["job_a", "job_b"]
+        )
+        self.assertEqual(document["reports"][0]["artifacts"][0]["name"], "a.txt")
+        self.assertEqual(document["reports"][0]["artifact_count"], 2)
+        self.assertNotIn("sha256", document["reports"][0]["artifacts"][1])
+        self.assertEqual(document["errors"][0]["code"], "person_mismatch")
+        self.assertEqual(document["reports"][1]["completed"], None)
+
+    def test_empty_profile_is_a_successful_read(self):
+        document = report_metadata.collect(self.root, "Robin")
+        self.assertEqual(document["reports"], [])
+        self.assertEqual(document["errors"], [])
+
+    def test_invalid_person_and_symlink_are_fatal(self):
+        with self.assertRaises(report_metadata.ReportMetaError) as raised:
+            report_metadata.collect(self.root, "../Alex")
+        self.assertEqual(raised.exception.code, "invalid_person")
+        linked = self.root / "Projects" / "Launcher" / "Sam"
+        linked.symlink_to(
+            self.root / "Projects" / "Launcher" / "Alex", target_is_directory=True
+        )
+        with self.assertRaises(report_metadata.ReportMetaError) as raised:
+            report_metadata.collect(self.root, "Sam")
+        self.assertEqual(raised.exception.code, "profile_symlink")
+
+    def test_python_backend_does_not_require_rust(self):
+        with patch.object(report_metadata, "binary_path", return_value=None):
+            document = report_metadata.read(self.root, "Alex", backend="python")
+        self.assertEqual(document["backend"], "python")
+        self.assertNotIn("fallback", document)
+
+    def test_missing_rust_binary_falls_back(self):
+        with patch.object(report_metadata, "binary_path", return_value=None):
+            document = report_metadata.read(self.root, "Alex", backend="auto")
+        self.assertEqual(document["backend"], "python")
+        self.assertEqual(document["fallback"], "rust_binary_missing")
+        self.assertEqual(len(document["reports"]), 2)
+
+    def test_rust_mismatch_falls_back_and_strict_mode_raises(self):
+        script = self.root / "fake-rust.sh"
+        script.write_text(
+            '#!/bin/sh\nprintf \'%s\\n\' \'{"schema":1,"person":"Alex","reports":[],"errors":[]}\'\n',
+            encoding="utf-8",
+        )
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        with patch.object(report_metadata, "binary_path", return_value=script):
+            fallback = report_metadata.read(self.root, "Alex", backend="auto")
+            self.assertEqual(fallback["fallback"], "rust_mismatch")
+            self.assertEqual(len(fallback["reports"]), 2)
+            with self.assertRaises(report_metadata.ReportMetaError) as raised:
+                report_metadata.read(self.root, "Alex", backend="rust")
+        self.assertEqual(raised.exception.code, "rust_python_mismatch")
+
+    def test_command_uses_the_selected_workspace(self):
+        with (
+            patch.object(suite_api, "ROOT", self.root),
+            patch.object(
+                suite_api, "checked_person", side_effect=lambda person: person
+            ),
+            patch.dict(os.environ, {"DNA_REPORT_META_BACKEND": "python"}),
+        ):
+            document = command_bus.invoke("reports:metadata", {"person": "Alex"})
+        self.assertEqual(document["backend"], "python")
+        self.assertEqual(document["person"], "Alex")
+
+
+@unittest.skipUnless(
+    report_metadata.binary_path(), "dna-report-meta binary is not built"
+)
+class RustParityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        write_report(
+            self.root,
+            "Alex",
+            "job_a",
+            {
+                "person": "Alex",
+                "task": "vcf_qc",
+                "job": "job_a",
+                "artifacts": [{"name": "a.txt", "bytes": 3, "sha256": "cd" * 32}],
+            },
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_rust_matches_python_and_is_selected(self):
+        python_doc = report_metadata.collect(self.root, "Alex")
+        rust_doc = report_metadata.read(self.root, "Alex", backend="rust")
+        self.assertEqual(rust_doc["backend"], "rust")
+        self.assertEqual(rust_doc["reports"], python_doc["reports"])
+        self.assertEqual(rust_doc["errors"], python_doc["errors"])
+        auto = report_metadata.read(self.root, "Alex", backend="auto")
+        self.assertEqual(auto["backend"], "rust")

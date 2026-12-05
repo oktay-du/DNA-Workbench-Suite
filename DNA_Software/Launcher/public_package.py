@@ -158,6 +158,7 @@ LAUNCHER += [
     "test_profile_files.py",
 ]
 LAUNCHER += ["comparison_cache.py", "test_comparison_cache.py"]
+LAUNCHER += ["report_metadata.py", "test_report_metadata.py"]
 LAUNCHER += [
     "analysis_reports.py",
     "document_processing.py",
@@ -371,6 +372,18 @@ def entries():
         source = HERE / name
         if source.exists():
             yield source, "DNA_Software/Launcher/" + name
+    for name in (
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/dna-core/Cargo.toml",
+        "crates/dna-core/src/lib.rs",
+        "crates/dna-core/src/report_meta.rs",
+        "crates/dna-cli/Cargo.toml",
+        "crates/dna-cli/src/main.rs",
+    ):
+        source = ROOT / name
+        if source.is_file():
+            yield source, name
     for route, source in localization.ui_assets().items():
         if not source.is_file():
             raise FileNotFoundError(f"Missing interface language asset: {route}")
