@@ -808,6 +808,12 @@ def _build_definitions():
         "reports:ask",
     )
     add(
+        "ai.report_stream",
+        "Stream an unconfirmed local guess grounded in one profile's cached report metadata. The adapter cannot run commands.",
+        obj(fields("person question"), ["person", "question"]),
+        "reports:stream",
+    )
+    add(
         "profile.documents.import",
         "Save selected report files and extract page-cited text in a profile-owned background job.",
         obj(
@@ -1510,12 +1516,18 @@ def invoke(handler, args):
             )
         if action == "export":
             return profile_files.export_paths(args["person"], args["ids"])
-    if group == "reports" and action in {"metadata", "ask"}:
+    if group == "reports" and action in {"metadata", "ask", "stream"}:
         import report_meta_access
 
         person = suite_api.checked_person(args["person"])
         if action == "ask":
             return report_meta_access.ask(suite_api.ROOT, person, args["question"])
+        if action == "stream":
+            return {
+                "events": report_meta_access.stream(
+                    suite_api.ROOT, person, args["question"]
+                )
+            }
         return report_meta_access.cached_read(suite_api.ROOT, person)
     if group in ("documents", "transfer"):
         import profile_documents, profile_transfer

@@ -220,4 +220,79 @@ def ask(root, person, question, backend=None, store=None):
         "revision": document.get("revision"),
         "cache": document.get("cache"),
         "backend": document.get("backend"),
+        "confirmed": False,
     }
+
+
+def stream_events(root, person, question, backend=None, store=None, cancel=None):
+    """Stream a local test-adapter answer grounded in one profile's reports.
+
+    The adapter sees only the already loaded sources. It cannot run commands.
+    Every generated sentence stays an unconfirmed guess.
+    """
+    document = cached_read(root, person, backend=backend, store=store)
+    sources = [
+        {
+            "person": person,
+            "job": report.get("job"),
+            "task": report.get("task"),
+            "completed": report.get("completed"),
+        }
+        for report in document.get("reports") or []
+    ]
+    yield {
+        "event": "start",
+        "person": person,
+        "adapter": "local-test-adapter",
+        "cache": document.get("cache"),
+        "revision": document.get("revision"),
+        "confirmed": False,
+    }
+    for source in sources:
+        if cancel is not None and cancel.is_set():
+            yield {"event": "cancelled", "person": person, "confirmed": False}
+            return
+        if source["person"] != person:
+            continue
+        yield {"event": "source", "source": source, "confirmed": False}
+    words = []
+    if sources:
+        words.append(
+            "Unconfirmed guess based on local report metadata for " + person + "."
+        )
+        for source in sources:
+            words.append(
+                "Source " + str(source["job"]) + " (" + str(source["task"]) + ")."
+            )
+    else:
+        words.append(
+            "Unconfirmed guess: no completed local report metadata for " + person + "."
+        )
+    words.append("This is not a diagnosis and not a confirmed fact.")
+    text = []
+    for word in words:
+        if cancel is not None and cancel.is_set():
+            yield {"event": "cancelled", "person": person, "confirmed": False}
+            return
+        text.append(word)
+        yield {"event": "token", "text": word, "confirmed": False}
+    yield {
+        "event": "done",
+        "person": person,
+        "answer": " ".join(text),
+        "sources": sources,
+        "adapter": "local-test-adapter",
+        "cache": document.get("cache"),
+        "revision": document.get("revision"),
+        "confirmed": False,
+        "kind": "model_guess",
+        "actions": [],
+    }
+
+
+def stream(root, person, question, backend=None, store=None, cancel=None):
+    return list(
+        stream_events(
+            root, person, question, backend=backend, store=store, cancel=cancel
+        )
+    )

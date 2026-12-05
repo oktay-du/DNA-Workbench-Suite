@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -180,3 +181,35 @@ class ReportMetaAccessTests(unittest.TestCase):
         self.assertEqual(first["cache"], "miss")
         self.assertEqual(cited["cache"], "hit")
         self.assertEqual(cited["sources"][0]["person"], "Alex")
+
+    def test_stream_keeps_profiles_apart_and_marks_guesses(self):
+        alex = report_meta_access.stream(
+            self.root,
+            "Alex",
+            "What do the reports say?",
+            backend="python",
+            store=self.store,
+        )
+        robin = report_meta_access.stream(
+            self.root,
+            "Robin",
+            "What do the reports say?",
+            backend="python",
+            store=self.store,
+        )
+        alex_done = alex[-1]
+        robin_done = robin[-1]
+        self.assertEqual(alex_done["event"], "done")
+        self.assertFalse(alex_done["confirmed"])
+        self.assertEqual(alex_done["kind"], "model_guess")
+        self.assertEqual(alex_done["actions"], [])
+        self.assertEqual([item["job"] for item in alex_done["sources"]], ["job_a"])
+        self.assertEqual([item["job"] for item in robin_done["sources"]], ["job_r"])
+        self.assertTrue(any(event["event"] == "token" for event in alex))
+        self.assertNotIn("job_r", alex_done["answer"])
+        cancel = threading.Event()
+        cancel.set()
+        cancelled = report_meta_access.stream(
+            self.root, "Alex", "Stop", backend="python", store=self.store, cancel=cancel
+        )
+        self.assertEqual(cancelled[-1]["event"], "cancelled")
