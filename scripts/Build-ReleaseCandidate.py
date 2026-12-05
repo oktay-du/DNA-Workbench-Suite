@@ -36,6 +36,9 @@ def collect_artifacts(folder: Path):
         relative = str(path.relative_to(folder)).replace("\\", "/")
         if relative == "rc" or relative.startswith("rc/"):
             continue
+        # Ignore smoke scratch trees if a host left them under the stage folder.
+        if relative == "_smoke_source" or relative.startswith("_smoke_source/"):
+            continue
         if path.name.endswith(".sha256") or path.name in {
             "SBOM.json",
             "RELEASE-NOTES.md",
