@@ -12,6 +12,7 @@ DNA_Software/Launcher/WebView2/
 *.exe
 *.dll
 *.ico
+!apps/desktop/src-tauri/icons/icon.ico
 *.zip
 *.vcf*
 *.bcf*
