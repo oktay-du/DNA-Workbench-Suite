@@ -14,10 +14,10 @@
   },
   "overrides": {
     "@eslint/config-array": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "eslint": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     }
   },
   "scripts": {

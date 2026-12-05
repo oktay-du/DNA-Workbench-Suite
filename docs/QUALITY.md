@@ -32,11 +32,11 @@ python scripts/Benchmark-Workflows.py --output quality-reports/benchmarks.json
 
 Use Node 26, Python 3.12 and Bun 1.4.5. Without Bun, use `npm run check:node --prefix tools/quality` for the quality runner. Install the dependencies in `requirements-dev.txt` for the complete synthetic regression suite. On Windows, build with `DNA_Software/Launcher/build.ps1`, then run `scripts/Test-NativeContracts.ps1` using Windows PowerShell. The native compiler remains compatible with C# 5 / .NET Framework 4.8; analyzers are enabled in the SDK project. On Linux, `sh DNA_Software/Launcher/build_linux.sh` writes `DNAWorkbench-Linux-x64.zip`.
 
-Web reports are written to `quality-reports/`. Formatting and fixes are reviewed changes, not automatic modifications to DNA-processing algorithms. The ESLint/config-array minimatch overrides select patched 11.0.8 for GHSA-g3hv-75wg-m249; npm audit and positive-control checks cover the locked tool graph.
+Web reports are written to `quality-reports/`. Formatting and fixes are reviewed changes, not automatic modifications to DNA-processing algorithms. The ESLint/config-array minimatch overrides select patched 11.0.10 for GHSA-g3hv-75wg-m249; npm audit and positive-control checks cover the locked tool graph.
 
 ## Bun installation and lock contracts
 
-The npm lock remains the source for dependency updates and npm audit. The migrated `bun.lock` records the same package versions and SHA-512 integrity values, including optional platform variants. Five Bun tests reject version/integrity changes, missing/extra packages, root-dependency drift and changed security overrides. Installed inventory checks require every non-optional locked version, reject unlocked versions and resolve both ESLint minimatch overrides to 11.0.8. Optional binaries for other platforms need not be installed.
+The npm lock remains the source for dependency updates and npm audit. The migrated `bun.lock` records the same package versions and SHA-512 integrity values, including optional platform variants. Five Bun tests reject version/integrity changes, missing/extra packages, root-dependency drift and changed security overrides. Installed inventory checks require every non-optional locked version, reject unlocked versions and resolve both ESLint minimatch overrides to 11.0.10. Optional binaries for other platforms need not be installed.
 
 An optional Bun installation uses the same node_modules directory:
 

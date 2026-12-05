@@ -91,7 +91,7 @@ export function checkInstalled(expected, base = root) {
       !path.relative(base, resolved).startsWith(".."),
       "Override resolved outside this install"
     );
-    assert.equal(read(resolved).version, "11.0.8", `${parent} security override not applied`);
+    assert.equal(read(resolved).version, "11.0.10", `${parent} security override not applied`);
   }
   return installed.size;
 }
