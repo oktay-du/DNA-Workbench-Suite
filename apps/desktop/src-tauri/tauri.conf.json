@@ -4,9 +4,9 @@
   "version": "0.2.0",
   "identifier": "local.dna.workbench.preview",
   "build": {
-    "beforeDevCommand": "bun run --cwd ../../web dev",
+    "beforeDevCommand": "bun run --cwd ../web dev",
     "devUrl": "http://127.0.0.1:5173",
-    "beforeBuildCommand": "bun run --cwd ../../web build",
+    "beforeBuildCommand": "bun run --cwd ../web build",
     "frontendDist": "../../web/dist"
   },
   "app": {
