@@ -63,9 +63,21 @@ fn parse_loopback_http(raw: &str) -> Result<String, String> {
     if host != "127.0.0.1" {
         return Err("control endpoint must be loopback HTTP".into());
     }
-    let port = parsed
-        .port()
-        .ok_or_else(|| "control endpoint must include an explicit port".to_string())?;
+    // url::Url::port() hides scheme defaults (e.g. :80). Require an explicit
+    // ":port" in the raw authority, matching Python urlsplit().port behavior.
+    let port = match parsed.port() {
+        Some(port) => port,
+        None => {
+            let default_port = parsed
+                .port_or_known_default()
+                .ok_or_else(|| "control endpoint must include an explicit port".to_string())?;
+            let marker = format!(":{default_port}");
+            if !raw.contains(&marker) {
+                return Err("control endpoint must include an explicit port".into());
+            }
+            default_port
+        }
+    };
     if parsed.path() != "/" && parsed.path() != "" {
         return Err("control endpoint path must be empty".into());
     }
@@ -170,12 +182,15 @@ fn suite_execute(command: String, arguments: Value) -> Result<Value, String> {
         .set("Content-Type", "application/json")
         .set("X-DNA-Token", &control.token)
         .send_json(body)
-        .map_err(|error| match error {
-            ureq::Error::Status(code, _) if (300..400).contains(&code) => {
-                "Local control never follows redirects".to_string()
-            }
-            other => other.to_string(),
-        })?;
+        .map_err(|error| error.to_string())?;
+    let status = response.status();
+    // With redirects(0), ureq 2 returns 3xx as a normal Response, not Error::Status.
+    if (300..400).contains(&status) {
+        return Err("Local control never follows redirects".into());
+    }
+    if status != 200 {
+        return Err(format!("Local control returned HTTP {status}"));
+    }
     let payload: Value = response.into_json().map_err(|error| error.to_string())?;
     if payload.get("error").is_some() {
         return Err(payload
@@ -230,6 +245,15 @@ mod tests {
         assert!(parse_loopback_http("http://127.0.0.1:9/admin").is_err());
         assert!(parse_loopback_http("http://127.0.0.1:9/?x=1").is_err());
         assert!(parse_loopback_http("http://localhost:9").is_err());
+        assert!(parse_loopback_http("http://127.0.0.1").is_err());
+    }
+
+    #[test]
+    fn load_control_accepts_explicit_default_http_port() {
+        assert_eq!(
+            parse_loopback_http("http://127.0.0.1:80").expect("port 80"),
+            "http://127.0.0.1:80"
+        );
     }
 
     #[test]

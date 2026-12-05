@@ -33,11 +33,19 @@ def collect_artifacts(folder: Path):
     for path in sorted(folder.rglob("*")):
         if not path.is_file():
             continue
-        if path.name.endswith(".sha256") or path.name in {"SBOM.json", "RELEASE-NOTES.md"}:
+        relative = str(path.relative_to(folder)).replace("\\", "/")
+        if relative == "rc" or relative.startswith("rc/"):
+            continue
+        if path.name.endswith(".sha256") or path.name in {
+            "SBOM.json",
+            "RELEASE-NOTES.md",
+            "candidate-manifest.json",
+            "SHA256SUMS",
+        }:
             continue
         rows.append(
             {
-                "path": str(path.relative_to(folder)).replace("\\", "/"),
+                "path": relative,
                 "bytes": path.stat().st_size,
                 "sha256": sha256(path),
             }
