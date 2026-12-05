@@ -516,8 +516,11 @@ def presentation_entries():
             and not source.resolve().is_relative_to(ROOT.resolve())
         ):
             raise ValueError("Presentation path outside public roots")
-        if hashlib.sha256(source.read_bytes()).hexdigest() != row["sha256"]:
+        payload = source.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != row["sha256"]:
             raise ValueError("Presentation checksum mismatch: " + name)
+        if row.get("bytes") is not None and int(row["bytes"]) != len(payload):
+            raise ValueError("Presentation size mismatch: " + name)
         yield source, name
 
 

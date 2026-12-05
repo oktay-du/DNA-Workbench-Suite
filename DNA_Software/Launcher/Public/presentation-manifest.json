@@ -545,7 +545,7 @@
     {
       "path": "docs/software-data-catalog.json",
       "sha256": "6cf316b09c26909d7abb50480df191f969772da55315788a2659bd490f9d50a5",
-      "bytes": 123833
+      "bytes": 123831
     },
     {
       "path": "site/i18n/am.json",
