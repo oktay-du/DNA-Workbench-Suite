@@ -15,7 +15,55 @@ import time
 import report_meta_access
 import report_metadata
 
-_TOKEN = re.compile(r"[A-Za-z0-9_]{2,}")
+_TOKEN = re.compile(r"[\w]{2,}", re.UNICODE)
+_STOP = {
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "this",
+    "that",
+    "which",
+    "what",
+    "when",
+    "where",
+    "who",
+    "how",
+    "are",
+    "is",
+    "was",
+    "were",
+    "have",
+    "has",
+    "had",
+    "does",
+    "did",
+    "can",
+    "could",
+    "should",
+    "would",
+    "about",
+    "into",
+    "over",
+    "under",
+    "reports",
+    "report",
+    "exist",
+    "exists",
+    "profile",
+    "local",
+    "welche",
+    "welchen",
+    "diese",
+    "dieser",
+    "gibt",
+    "laut",
+    "eine",
+    "einen",
+    "oder",
+    "nicht",
+}
 
 
 def _profile_dir(root, person):
@@ -57,10 +105,19 @@ def _connect(path):
 
 
 def _fts_query(raw):
-    tokens = _TOKEN.findall(str(raw or "").casefold())
+    tokens = []
+    for token in _TOKEN.findall(str(raw or "").casefold()):
+        cleaned = token.replace('"', "")
+        if len(cleaned) < 2 or cleaned in _STOP:
+            continue
+        if cleaned not in tokens:
+            tokens.append(cleaned)
+        if len(tokens) >= 12:
+            break
     if not tokens:
         return ""
-    return " AND ".join('"' + token.replace('"', "") + '"' for token in tokens[:12])
+    # OR keeps ordinary question text usable; ranked by bm25.
+    return " OR ".join('"' + token + '"' for token in tokens)
 
 
 def _document_rows(document):

@@ -157,9 +157,7 @@ def main(argv=None):
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
     version = args.version or lock["app_version"]
     commit = (
-        subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT)
-        .decode()
-        .strip()
+        subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip()
     )
     out = ROOT / "DNAWorkbench_Release" / version / "rc"
     out.mkdir(parents=True, exist_ok=True)
@@ -167,7 +165,8 @@ def main(argv=None):
     files = collect_artifacts(artifact_root)
     checksums = out / "SHA256SUMS"
     checksums.write_text(
-        "\n".join(f"{row['sha256']}  {row['path']}" for row in files) + ("\n" if files else ""),
+        "\n".join(f"{row['sha256']}  {row['path']}" for row in files)
+        + ("\n" if files else ""),
         encoding="utf-8",
     )
     manifest = {

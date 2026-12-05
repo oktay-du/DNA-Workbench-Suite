@@ -492,7 +492,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         import visual_tools
 
-        if self.path == "/v2" or self.path.startswith("/v2/"):
+        route = self.path.split("?", 1)[0]
+        if route == "/v2" or route.startswith("/v2/"):
             import suite_v2
 
             if suite_v2.serve(self):

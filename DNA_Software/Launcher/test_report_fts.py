@@ -126,6 +126,23 @@ class ReportFtsTests(unittest.TestCase):
         self.assertEqual(result["person"], "Alex")
         self.assertTrue(result["hits"])
 
+    def test_question_text_or_query_and_unicode_tokens(self):
+        write_report(self.root, "Alex", "job_u", "qualität_check", "übersicht.txt")
+        self.store.drop_profile("Alex")
+        hits = report_fts.search(
+            self.root,
+            "Alex",
+            "Which reports exist for qualität übersicht?",
+            backend="python",
+            store=self.store,
+        )
+        self.assertTrue(hits["hits"])
+        self.assertTrue(all(hit["person"] == "Alex" for hit in hits["hits"]))
+        query = report_fts._fts_query("Which reports exist for vcf_qc alex-summary?")
+        self.assertIn(" OR ", query)
+        self.assertIn('"vcf_qc"', query)
+        self.assertNotIn("which", query)
+
 
 if __name__ == "__main__":
     unittest.main()

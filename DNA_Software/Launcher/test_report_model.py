@@ -129,9 +129,45 @@ class ReportModelTests(unittest.TestCase):
             completer=lambda system, user: "fast answer. This is not a diagnosis.",
         )
         self.assertIn("elapsed_ms", metrics)
-        self.assertIsNotNone(metrics["peak_rss_mib"])
+        if metrics["host"]["system"].casefold().startswith("win"):
+            self.assertTrue(
+                metrics["peak_rss_mib"] is None or metrics["peak_rss_mib"] > 0
+            )
+        else:
+            self.assertIsNotNone(metrics["peak_rss_mib"])
         self.assertTrue(metrics["host"]["system"])
         self.assertIn("done", metrics["events"])
+
+    def test_model_failure_uses_adapter_fallback_not_missing_install(self):
+        def boom(system, user):
+            raise RuntimeError("llama crashed")
+
+        events = report_model.stream(
+            self.root,
+            "Alex",
+            "Summarize",
+            backend="python",
+            store=self.store,
+            completer=boom,
+        )
+        kinds = [event["event"] for event in events]
+        self.assertEqual(kinds[0], "start")
+        self.assertIn("error", kinds)
+        self.assertIn("adapter_fallback", kinds)
+        self.assertNotIn("missing_model", kinds)
+        self.assertIn("done", kinds)
+
+    def test_strip_think_drops_unclosed_trace(self):
+        truncated = report_model._strip_think(
+            "<think>partial reasoning without close\nand more tokens"
+        )
+        self.assertEqual(truncated, "")
+        kept = report_model._strip_think(
+            "Lead-in. <think>hidden</think>\nVisible answer"
+        )
+        self.assertEqual(kept, "Lead-in. \nVisible answer")
+        self.assertNotIn("<think>", kept)
+        self.assertIn("Visible answer", kept)
 
 
 if __name__ == "__main__":

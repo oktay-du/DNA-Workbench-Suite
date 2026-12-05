@@ -50,6 +50,13 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   const searchBtn = el("button", { type: "button", className: "secondary", text: "Search reports" });
   const askBtn = el("button", { type: "button", text: "Ask with sources" });
   const streamBtn = el("button", { type: "button", className: "secondary", text: "Stream guess" });
+  const searchBox = el("input", {
+    id: "search-query",
+    type: "search",
+    "aria-label": "Report search",
+    placeholder: "Keywords: job, task, artifact…",
+  }) as HTMLInputElement;
+  searchBox.value = "vcf_qc summary";
   const question = el("textarea", {
     id: "question",
     "aria-label": "Question",
@@ -57,6 +64,8 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   }) as HTMLTextAreaElement;
   question.value = "Which completed local reports exist for this profile?";
   sidebar.append(
+    el("label", { for: "search-query", text: "Report search" }),
+    searchBox,
     el("label", { for: "question", text: "Question" }),
     question,
     el("div", { className: "actions" }, [loadMeta, searchBtn, askBtn, streamBtn]),
@@ -164,7 +173,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   searchBtn.addEventListener("click", () =>
     withGuard(async () => {
-      const result = await client.search(selectedPerson(), question.value);
+      const result = await client.search(selectedPerson(), searchBox.value);
       renderSources(result.sources || []);
       answer.textContent = (result.hits || [])
         .map((hit) => `${hit.job} (${hit.task}) · ${hit.snippet || ""}`)

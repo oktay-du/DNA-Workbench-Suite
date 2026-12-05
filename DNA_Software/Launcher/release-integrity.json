@@ -135,7 +135,7 @@
     },
     {
       "path": "DNA_Software/Launcher/family.py",
-      "sha256": "3d1d57ad0dd1094fa13c5bfbf379cf60b8e7e43a8325f4040b1493c7104f1c6c"
+      "sha256": "37cbab23d5204e94b4b5dc818ffd0638c0f7098da641d5a0f534354afdb13674"
     },
     {
       "path": "DNA_Software/Launcher/family.html",
@@ -595,19 +595,19 @@
     },
     {
       "path": "DNA_Software/Launcher/report_fts.py",
-      "sha256": "9b6595a4e02cbe3db2b5d4be76f34e79462a5db48323958d47a06e7dfb02caac"
+      "sha256": "65e1eaac2bd85a0c6cccf8f3d3ca0d5c30ac881900addc267ced3d0cd7f6a787"
     },
     {
       "path": "DNA_Software/Launcher/test_report_fts.py",
-      "sha256": "0257ba104440a4612b031c990ddb74fb6af3d555bbdc0684a30089ba7a71fa14"
+      "sha256": "93d41a8d71ccffab045cc53c5095a7c515f2dad9805a348458c20f850f1b18e9"
     },
     {
       "path": "DNA_Software/Launcher/report_model.py",
-      "sha256": "62903e509886a32dc08865f425547895dc654761e417f307e411383ac3aff0b6"
+      "sha256": "2e2bb36d181d83691b3d082132dcc0c140f8eac14499237b8e209deb23933f06"
     },
     {
       "path": "DNA_Software/Launcher/test_report_model.py",
-      "sha256": "1e0c40c6236bbd2cbd5924b34872a60ee2d6de3577913a7873753a76c5448981"
+      "sha256": "c848c49e9744d16df93fce4314c560d0811fa0e9b797ddc7e5fdeb5f8983435d"
     },
     {
       "path": "DNA_Software/Launcher/analysis_reports.py",
@@ -819,7 +819,7 @@
     },
     {
       "path": "DNA_Software/Launcher/release_catalog.py",
-      "sha256": "f0f78a49b1d8e2e8ebfc8014b9b598810f2fe183fcbc2d7c33d68c203bc8ead7"
+      "sha256": "b7a965ad41e8acfee7b4ee0f501829e66504a60a1406c75350e1cbd153668807"
     },
     {
       "path": "DNA_Software/Launcher/sample_data.py",
@@ -855,7 +855,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "fece1ae98ae8b29aff4f62725e287cecee6624fbd9fbe2a5607f3df9e7e6933d"
+      "sha256": "d1493032e70bcd2f042619f3d5d375c72896171b99d0e48f8becf665cf03febd"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",

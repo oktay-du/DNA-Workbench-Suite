@@ -62,14 +62,44 @@ def _chunk_text(text):
         yield piece
 
 
-def _fallback_events(root, person, question, backend=None, store=None, cancel=None):
-    yield {
-        "event": "missing_model",
-        "person": person,
-        "adapter": "local-test-adapter",
-        "confirmed": False,
-        "detail": "Local model is not installed; using the deterministic test adapter.",
-    }
+def _strip_think(content):
+    text = str(content or "")
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    # Truncated thinking dumps often lack </think>; drop the incomplete span.
+    if "<think>" in text:
+        text = text.split("<think>", 1)[0]
+    return text.replace("</think>", "").strip()
+
+
+def _fallback_events(
+    root,
+    person,
+    question,
+    backend=None,
+    store=None,
+    cancel=None,
+    reason="missing_model",
+    detail=None,
+):
+    if reason == "missing_model":
+        yield {
+            "event": "missing_model",
+            "person": person,
+            "adapter": "local-test-adapter",
+            "confirmed": False,
+            "detail": detail
+            or "Local model is not installed; using the deterministic test adapter.",
+        }
+    else:
+        yield {
+            "event": "adapter_fallback",
+            "person": person,
+            "adapter": "local-test-adapter",
+            "reason": reason,
+            "confirmed": False,
+            "detail": detail
+            or "Local model failed; using the deterministic test adapter.",
+        }
     yield from report_meta_access.stream_events(
         root, person, question, backend=backend, store=store, cancel=cancel
     )
@@ -120,8 +150,7 @@ def default_completer(system, user):
     with network_io.open_loopback(req, timeout=120) as response:
         result = json.load(response)
     content = result["choices"][0]["message"]["content"]
-    content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
-    return content[:4000]
+    return _strip_think(content)[:4000]
 
 
 def stream_events(
@@ -197,7 +226,14 @@ def stream_events(
         if require_model:
             return
         yield from _fallback_events(
-            root, person, question, backend=backend, store=store, cancel=cancel
+            root,
+            person,
+            question,
+            backend=backend,
+            store=store,
+            cancel=cancel,
+            reason="model_failed",
+            detail=str(error),
         )
         return
     elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -245,7 +281,7 @@ def _peak_rss_mib():
         import ctypes
         from ctypes import wintypes
 
-        class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+        class PROCESS_MEMORY_COUNTERS_EX(ctypes.Structure):
             _fields_ = [
                 ("cb", wintypes.DWORD),
                 ("PageFaultCount", wintypes.DWORD),
@@ -257,14 +293,16 @@ def _peak_rss_mib():
                 ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
                 ("PagefileUsage", ctypes.c_size_t),
                 ("PeakPagefileUsage", ctypes.c_size_t),
+                ("PrivateUsage", ctypes.c_size_t),
             ]
 
-        counters = PROCESS_MEMORY_COUNTERS()
+        counters = PROCESS_MEMORY_COUNTERS_EX()
         counters.cb = ctypes.sizeof(counters)
         handle = ctypes.windll.kernel32.GetCurrentProcess()
-        if not ctypes.windll.psapi.GetProcessMemoryInfo(
-            handle, ctypes.byref(counters), counters.cb
-        ):
+        psapi = getattr(ctypes.windll, "psapi", None)
+        if psapi is None:
+            return None
+        if not psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
             return None
         return round(counters.PeakWorkingSetSize / (1024.0 * 1024.0), 2)
     try:
