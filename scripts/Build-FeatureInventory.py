@@ -277,18 +277,25 @@ def workflow_rows() -> list[dict]:
 
 def tool_rows() -> list[dict]:
     rows = []
-    requirements = getattr(on_demand, "REQUIREMENTS", {}) or {}
+    # REQUIREMENTS is keyed by catalog task id, not installable tool id.
+    # TOOLS stores (source, artifact, recipe) for each tool.
     for tool in sorted(on_demand.TOOLS):
+        source, artifact, recipe = on_demand.TOOLS[tool]
         rows.append(
             {
                 "user_task": f"Install or launch tool {tool}",
                 "legacy_entry": f"tool:{tool}",
                 "new_entry": f"pending:adapter:{tool}",
                 "command": f"on_demand:{tool}",
-                "schema": {"tool": tool, "requirements": requirements.get(tool)},
+                "schema": {
+                    "tool": tool,
+                    "source": source,
+                    "artifact": artifact,
+                    "recipe": recipe,
+                },
                 "output": "installed binary / container / package path",
                 "data_ownership": "workspace Downloads / Sources / managed images",
-                "platform_requirements": requirements.get(tool) or "see on_demand",
+                "platform_requirements": {"recipe": recipe, "artifact": artifact},
                 "test": "tool_runtime / on_demand / smoke fixtures where present",
                 "status": "inventory",
             }

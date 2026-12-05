@@ -113,11 +113,14 @@ install_quality_node_modules() {
 link_bun() {
   local target="$1"
   [[ -x "${target}" ]] || fail "Bun binary missing at ${target}"
+  # ~/.local/bin is first on PATH, so the pin must live there. Also link
+  # /usr/local/bin when sudo exists for shells that do not prepend ~/.local/bin.
+  mkdir -p "${HOME}/.local/bin"
+  ln -sfn "${target}" "${HOME}/.local/bin/bun"
   if command -v sudo >/dev/null 2>&1; then
     sudo ln -sfn "${target}" /usr/local/bin/bun
-  else
-    ln -sfn "${target}" "${HOME}/.local/bin/bun"
   fi
+  hash -r
 }
 
 install_bun() {
