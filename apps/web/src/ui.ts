@@ -129,22 +129,32 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   root.append(shell);
 
   let people: Person[] = [];
+  let actionBusy = false;
+  let stopBusy = false;
 
   function selectedPerson(): string {
     return personSelect.value;
   }
 
-  function setBusy(busy: boolean): void {
+  function syncControls(): void {
+    const busy = actionBusy || stopBusy;
     loadMeta.disabled = busy;
     searchBtn.disabled = busy;
     askBtn.disabled = busy;
     streamBtn.disabled = busy;
     sampleCreateBtn.disabled = busy;
     aiStatusBtn.disabled = busy;
-    // Keep Stop enabled so ai.stop can interrupt a blocking stream request.
     pickFolderBtn.disabled = busy;
     pickFilesBtn.disabled = busy;
     personSelect.disabled = busy;
+    // Stop stays available during a guarded action so it can interrupt a stream,
+    // but not while another stop request is already in flight.
+    aiStopBtn.disabled = stopBusy;
+  }
+
+  function setBusy(busy: boolean): void {
+    actionBusy = busy;
+    syncControls();
   }
 
   async function refreshPeople(preferredId?: string): Promise<void> {
@@ -333,9 +343,11 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   );
 
   aiStopBtn.addEventListener("click", () => {
+    if (stopBusy) return;
     void (async () => {
       showError("");
-      aiStopBtn.disabled = true;
+      stopBusy = true;
+      syncControls();
       try {
         const stopped = await client.aiStop();
         answer.textContent =
@@ -347,7 +359,8 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       } catch (err) {
         showError(err instanceof Error ? err.message : String(err));
       } finally {
-        aiStopBtn.disabled = false;
+        stopBusy = false;
+        syncControls();
       }
     })();
   });
