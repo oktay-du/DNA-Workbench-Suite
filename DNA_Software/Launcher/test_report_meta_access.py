@@ -169,12 +169,28 @@ class ReportMetaAccessTests(unittest.TestCase):
 
     def test_unusual_symlink_targets_still_stamp(self):
         base = self.root / "Projects" / "Launcher" / "Alex"
-        newline_link = base / "job_nl"
-        newline_link.symlink_to("one\ntwo")
-        stamped = report_meta_access.revision(self.root, "Alex")
-        raw_link = base / "job_raw"
-        os.symlink(b"\xff", raw_link)
-        again = report_meta_access.revision(self.root, "Alex")
+        (base / "job_nl").symlink_to("placeholder-nl")
+        (base / "job_raw").symlink_to("placeholder-raw")
+        real = os.readlink
+
+        def newline_target(path, *args, **kwargs):
+            if Path(path).name == "job_nl":
+                return "one\ntwo"
+            return real(path, *args, **kwargs)
+
+        def raw_target(path, *args, **kwargs):
+            if Path(path).name == "job_nl":
+                return "one\ntwo"
+            if Path(path).name == "job_raw":
+                return "\udcff"
+            return real(path, *args, **kwargs)
+
+        with patch.object(
+            report_meta_access.os, "readlink", side_effect=newline_target
+        ):
+            stamped = report_meta_access.revision(self.root, "Alex")
+        with patch.object(report_meta_access.os, "readlink", side_effect=raw_target):
+            again = report_meta_access.revision(self.root, "Alex")
         self.assertNotEqual(again, stamped)
         self.assertTrue(again)
 
