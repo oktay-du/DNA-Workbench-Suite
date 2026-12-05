@@ -50,6 +50,18 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   const searchBtn = el("button", { type: "button", className: "secondary", text: "Search reports" });
   const askBtn = el("button", { type: "button", text: "Ask with sources" });
   const streamBtn = el("button", { type: "button", className: "secondary", text: "Stream guess" });
+  const pickFolderBtn = el("button", {
+    type: "button",
+    className: "secondary",
+    text: "Choose folder",
+  });
+  const pickFilesBtn = el("button", {
+    type: "button",
+    className: "secondary",
+    text: "Choose files",
+  });
+  const pickedPaths = el("p", { className: "muted", id: "picked-paths" });
+  pickedPaths.textContent = "Native dialogs require the Tauri desktop preview.";
   const searchBox = el("input", {
     id: "search-query",
     type: "search",
@@ -69,11 +81,13 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     el("label", { for: "question", text: "Question" }),
     question,
     el("div", { className: "actions" }, [loadMeta, searchBtn, askBtn, streamBtn]),
+    el("div", { className: "actions" }, [pickFolderBtn, pickFilesBtn]),
+    pickedPaths,
     el(
       "p",
       { className: "disclaimer" },
       [
-        "Answers stay local, cite completed jobs only, and are not a diagnosis.",
+        "Answers stay local, cite completed jobs only, and are not a diagnosis. Chosen paths stay on this device and are not uploaded.",
       ],
     ),
   );
@@ -109,7 +123,17 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     searchBtn.disabled = busy;
     askBtn.disabled = busy;
     streamBtn.disabled = busy;
+    pickFolderBtn.disabled = busy;
+    pickFilesBtn.disabled = busy;
     personSelect.disabled = busy;
+  }
+
+  async function nativeDialog() {
+    try {
+      return await import("@tauri-apps/plugin-dialog");
+    } catch {
+      return null;
+    }
   }
 
   function showError(message: string): void {
@@ -197,6 +221,44 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
         }),
         el("div", { text: `revision=${result.revision || "—"}` }),
       );
+    }),
+  );
+
+  pickFolderBtn.addEventListener("click", () =>
+    withGuard(async () => {
+      const dialog = await nativeDialog();
+      if (!dialog) {
+        showError("Folder picker is only available in the Tauri desktop preview.");
+        return;
+      }
+      const selected = await dialog.open({
+        directory: true,
+        multiple: false,
+        title: "Select local data folder",
+      });
+      pickedPaths.textContent = selected
+        ? `Folder: ${String(selected)}`
+        : "Folder selection cancelled.";
+    }),
+  );
+
+  pickFilesBtn.addEventListener("click", () =>
+    withGuard(async () => {
+      const dialog = await nativeDialog();
+      if (!dialog) {
+        showError("File picker is only available in the Tauri desktop preview.");
+        return;
+      }
+      const selected = await dialog.open({
+        multiple: true,
+        title: "Select local files",
+      });
+      if (!selected) {
+        pickedPaths.textContent = "File selection cancelled.";
+        return;
+      }
+      const list = Array.isArray(selected) ? selected : [selected];
+      pickedPaths.textContent = `Files (${list.length}): ${list.join(", ")}`;
     }),
   );
 

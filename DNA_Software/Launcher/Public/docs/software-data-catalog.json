@@ -1,5 +1,5 @@
 {
-  "app_version": "2.0.0-rc.1",
+  "app_version": "2.0.0-rc.2",
   "author": "OD",
   "snapshot_date": "2026-11-04",
   "runtime_python": "3.12.3",
@@ -1946,8 +1946,8 @@
       "license": "Apache-2.0",
       "bytes": 639446688,
       "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
-      "cached": false,
-      "target_present": false,
+      "cached": true,
+      "target_present": true,
       "runtime_verified": false,
       "size_basis": "publisher manifest",
       "relative_path": "DNA_Software/Windows/LocalAI/models/Qwen3-0.6B-Q8_0.gguf"

@@ -128,12 +128,15 @@ Upgrade baseline: `{base}`
 ## Validation
 
 - Synthetic Python/Rust/Bun tests on the candidate branch
-- Windows package smoke must be confirmed from the CI artifact on a clean host
-- Local llama.cpp inference was not measured on Cloud hosts without model weights
+- Windows package smoke confirms staging layout only (not a clean-desktop GUI tour)
+- Local llama.cpp `ai.report_stream` measured on Linux cloud host with synthetic reports
+  (Qwen3-0.6B Q8_0; sources, profile isolation, cancel); Windows desktop re-measure still open
+- Side-by-side package checks remain documented separately from an in-place 1.0.13 upgrade
 
 ## Release blockers
 
 - Authenticode / notarization signing key is not available in this environment
+- Clean Windows desktop host required for GUI dialog tour and 1.0.13 → RC upgrade retention
 - Maintainer approval required before merge to main or GitHub Release publication
 """
 
