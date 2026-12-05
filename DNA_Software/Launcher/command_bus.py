@@ -1532,9 +1532,7 @@ def invoke(handler, args):
             return report_meta_access.ask(suite_api.ROOT, person, args["question"])
         if action == "stream":
             return {
-                "events": report_model.stream(
-                    suite_api.ROOT, person, args["question"]
-                )
+                "events": report_model.stream(suite_api.ROOT, person, args["question"])
             }
         if action == "search":
             return report_fts.search(suite_api.ROOT, person, args["query"])
