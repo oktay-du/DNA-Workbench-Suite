@@ -79,3 +79,9 @@ DNA_Software/ManualAssets/
 
 /.playwright-cli/
 /output/playwright/
+
+# Suite 2.0 preview builds
+apps/**/node_modules/
+apps/**/dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

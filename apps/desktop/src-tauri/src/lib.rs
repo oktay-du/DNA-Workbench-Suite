@@ -1,0 +1,191 @@
+use serde::Serialize;
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use tauri::Manager;
+
+#[derive(Debug, Serialize)]
+struct ControlInfo {
+    url: String,
+    token: String,
+    instance: String,
+    root: String,
+}
+
+#[derive(Debug, Serialize)]
+struct HostStatus {
+    control: Option<ControlInfo>,
+    error: Option<String>,
+    legacy_default: bool,
+}
+
+fn candidate_control_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Ok(explicit) = std::env::var("DNA_CONTROL") {
+        paths.push(PathBuf::from(explicit));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        paths.push(cwd.join("DNA_Software/UserData/Launcher/control.json"));
+        paths.push(cwd.join("../DNA_Software/UserData/Launcher/control.json"));
+        paths.push(cwd.join("../../DNA_Software/UserData/Launcher/control.json"));
+        paths.push(cwd.join("../../../DNA_Software/UserData/Launcher/control.json"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            paths.push(dir.join("DNA_Software/UserData/Launcher/control.json"));
+            paths.push(dir.join("../DNA_Software/UserData/Launcher/control.json"));
+            paths.push(dir.join("../../DNA_Software/UserData/Launcher/control.json"));
+        }
+    }
+    paths
+}
+
+fn load_control(path: &Path) -> Result<ControlInfo, String> {
+    let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let value: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+    let url = value
+        .get("url")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "control.json missing url".to_string())?
+        .to_string();
+    if !(url.starts_with("http://127.0.0.1:") || url.starts_with("http://localhost:")) {
+        return Err("control endpoint must be loopback HTTP".into());
+    }
+    let token = value
+        .get("token")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "control.json missing token".to_string())?
+        .to_string();
+    let instance = value
+        .get("instance")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    Ok(ControlInfo {
+        url,
+        token,
+        instance,
+        root: path
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|p| p.display().to_string())
+            .unwrap_or_default(),
+    })
+}
+
+fn find_control() -> Result<(PathBuf, ControlInfo), String> {
+    let mut last = "control.json not found; start dna_cli.py serve or DNA_Launcher.exe".to_string();
+    for path in candidate_control_paths() {
+        if !path.is_file() {
+            continue;
+        }
+        match load_control(&path) {
+            Ok(info) => return Ok((path, info)),
+            Err(error) => last = format!("{} ({})", error, path.display()),
+        }
+    }
+    Err(last)
+}
+
+#[tauri::command]
+fn host_status() -> HostStatus {
+    match find_control() {
+        Ok((_path, control)) => HostStatus {
+            control: Some(control),
+            error: None,
+            legacy_default: true,
+        },
+        Err(error) => HostStatus {
+            control: None,
+            error: Some(error),
+            legacy_default: true,
+        },
+    }
+}
+
+#[tauri::command]
+fn suite_execute(command: String, arguments: Value) -> Result<Value, String> {
+    let (_path, control) = find_control()?;
+    let endpoint = format!(
+        "{}/agent/execute",
+        control.url.trim_end_matches('/')
+    );
+    let body = serde_json::json!({
+        "command": command,
+        "arguments": arguments,
+        "request_id": uuid_v4_lite(),
+    });
+    let response = ureq::post(&endpoint)
+        .set("Content-Type", "application/json")
+        .set("X-DNA-Token", &control.token)
+        .send_json(body)
+        .map_err(|error| error.to_string())?;
+    let payload: Value = response.into_json().map_err(|error| error.to_string())?;
+    if payload.get("error").is_some() {
+        return Err(payload
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or("Command failed")
+            .to_string());
+    }
+    Ok(payload.get("result").cloned().unwrap_or(Value::Null))
+}
+
+fn uuid_v4_lite() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("desktop-{nanos:x}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    #[test]
+    fn load_control_requires_loopback() {
+        let mut file = NamedTempFile::new().expect("temp");
+        writeln!(
+            file,
+            r#"{{"url":"http://example.com:9","token":"abc","instance":"x"}}"#
+        )
+        .unwrap();
+        let error = load_control(file.path()).unwrap_err();
+        assert!(error.contains("loopback"));
+    }
+
+    #[test]
+    fn load_control_reads_loopback_token() {
+        let mut file = NamedTempFile::new().expect("temp");
+        writeln!(
+            file,
+            r#"{{"url":"http://127.0.0.1:43123","token":"secret","instance":"demo"}}"#
+        )
+        .unwrap();
+        let info = load_control(file.path()).expect("control");
+        assert_eq!(info.token, "secret");
+        assert_eq!(info.url, "http://127.0.0.1:43123");
+        assert_eq!(info.instance, "demo");
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .invoke_handler(tauri::generate_handler![host_status, suite_execute])
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window;
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running DNA Workbench desktop preview");
+}

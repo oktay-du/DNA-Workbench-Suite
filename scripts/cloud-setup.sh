@@ -17,7 +17,7 @@ BUN_VERSION="${DNA_CLOUD_BUN_VERSION:-1.4.5}"
 # oven-sh/bun release bun-v1.4.5 — bun-linux-x64.zip / bun-linux-aarch64.zip
 BUN_SHA256_X64="${DNA_CLOUD_BUN_SHA256_X64:-94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb}"
 BUN_SHA256_ARM64="${DNA_CLOUD_BUN_SHA256_ARM64:-18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84}"
-RUST_TOOLCHAIN="${DNA_CLOUD_RUST_TOOLCHAIN:-1.83.0}"
+RUST_TOOLCHAIN="${DNA_CLOUD_RUST_TOOLCHAIN:-1.92.0}"
 
 log() { printf '[cloud-setup] %s\n' "$*"; }
 fail() { printf '[cloud-setup] ERROR: %s\n' "$*" >&2; exit 1; }
