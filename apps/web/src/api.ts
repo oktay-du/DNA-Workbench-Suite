@@ -1,0 +1,256 @@
+/** Loopback / desktop-bridge client for the existing suite command bus. */
+
+export type ExecuteResult<T = unknown> = {
+  result: T;
+  error?: string;
+  code?: string;
+};
+
+export type ReportSource = {
+  person: string;
+  job: string;
+  task: string;
+  completed?: string | null;
+};
+
+export type ReportMetadata = {
+  person: string;
+  reports: Array<{
+    job: string;
+    task: string;
+    completed?: string | null;
+  }>;
+  revision?: string;
+  cache?: string;
+  backend?: string;
+};
+
+export type AskResult = {
+  person: string;
+  question: string;
+  answer: string;
+  sources: ReportSource[];
+  revision?: string;
+  cache?: string;
+  backend?: string;
+  confirmed: boolean;
+  adapter?: string;
+};
+
+export type StreamEvent = {
+  event: string;
+  person?: string;
+  text?: string;
+  answer?: string;
+  source?: ReportSource;
+  sources?: ReportSource[];
+  confirmed?: boolean;
+  adapter?: string;
+  cache?: string;
+  revision?: string;
+  kind?: string;
+  detail?: string;
+  first_token_ms?: number | null;
+};
+
+export type ExecuteTransport = (
+  command: string,
+  args: Record<string, unknown>,
+) => Promise<unknown>;
+
+type ReportTransport = (
+  args: { person: string; question: string; use_memory: boolean },
+  onEvent: (event: StreamEvent) => void,
+) => Promise<void>;
+
+export type SuiteClientOptions = {
+  /** Required for same-origin HTTP; unused when a desktop transport is set. */
+  token?: string;
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+  /** Prefer this for Tauri so the webview never cross-origin fetches loopback. */
+  transport?: ExecuteTransport;
+  reportTransport?: ReportTransport;
+};
+
+export class SuiteClient {
+  readonly token: string;
+  readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly transport?: ExecuteTransport;
+  private readonly reportTransport?: ReportTransport;
+
+  constructor(options: SuiteClientOptions) {
+    this.transport = options.transport;
+    this.reportTransport = options.reportTransport;
+    this.token = options.token || "";
+    this.baseUrl = (options.baseUrl || "").replace(/\/$/, "");
+    this.fetchImpl = options.fetchImpl || fetch.bind(globalThis);
+    if (!this.transport && !this.token) {
+      throw new Error("Local session token is required.");
+    }
+  }
+
+  get usesDesktopBridge(): boolean {
+    return this.transport !== undefined;
+  }
+
+  async execute<T = unknown>(
+    command: string,
+    args: Record<string, unknown> = {},
+  ): Promise<T> {
+    if (this.transport) {
+      return (await this.transport(command, args)) as T;
+    }
+    const response = await this.fetchImpl(`${this.baseUrl}/agent/execute`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-DNA-Token": this.token,
+      },
+      body: JSON.stringify({
+        command,
+        arguments: args,
+        request_id: crypto.randomUUID(),
+      }),
+    });
+    const payload = (await response.json()) as ExecuteResult<T>;
+    if (!response.ok || payload.error) {
+      throw new Error(payload.error || response.statusText || "Command failed");
+    }
+    return payload.result;
+  }
+
+  workspaceSnapshot(): Promise<{
+    people: Array<{ id: string; label?: string; name?: string }>;
+  }> {
+    return this.execute("workspace.snapshot", {});
+  }
+
+  reportMetadata(person: string): Promise<ReportMetadata> {
+    return this.execute("reports.metadata", { person });
+  }
+
+  ask(person: string, question: string): Promise<AskResult> {
+    return this.execute("reports.ask", { person, question });
+  }
+
+  reportStream(person: string, question: string, useMemory = false): Promise<{ events: StreamEvent[] }> {
+    return this.execute("ai.report_stream", { person, question, ...(useMemory ? { use_memory: true } : {}) });
+  }
+
+  async streamReport(person: string, question: string, onEvent: (event: StreamEvent) => void, useMemory = false): Promise<void> {
+    if (this.reportTransport) {
+      return this.reportTransport({ person, question, use_memory: useMemory }, onEvent);
+    }
+    if (this.transport) {
+      const { events } = await this.reportStream(person, question, useMemory);
+      events.forEach(onEvent);
+      return;
+    }
+    const response = await this.fetchImpl(`${this.baseUrl}/agent/report-stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-DNA-Token": this.token },
+      body: JSON.stringify({ person, question, use_memory: useMemory }),
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const payload = (await response.json()) as ExecuteResult;
+      if (payload.code === "UNKNOWN_ENDPOINT") {
+        if (useMemory) throw new Error("Saved AI context requires an updated local workspace service.");
+        const { events } = await this.reportStream(person, question);
+        events.forEach(onEvent);
+        return;
+      }
+      throw new Error(payload.error || "Unable to open the local report stream.");
+    }
+    if (!response.body) throw new Error("Local report stream body missing.");
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = "";
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        const lines = (pending + chunk.value).split("\n");
+        pending = lines.pop() ?? "";
+        if (pending.length > 1024 * 1024 || lines.some((line) => line.length > 1024 * 1024)) {
+          throw new Error("Oversized local report event.");
+        }
+        for (const line of lines) {
+          if (line) onEvent(JSON.parse(line) as StreamEvent);
+        }
+      }
+      if (pending) throw new Error("Incomplete local report event.");
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+  }
+
+  search(person: string, query: string): Promise<{
+    hits: Array<{ person: string; job: string; task: string; snippet?: string }>;
+    sources: ReportSource[];
+    revision?: string;
+  }> {
+    return this.execute("reports.search", { person, query });
+  }
+
+  sampleCreate(): Promise<unknown> {
+    return this.execute("sample.create", {});
+  }
+
+  aiStatus(): Promise<Record<string, unknown>> {
+    return this.execute("ai.status", {});
+  }
+
+  aiStop(): Promise<unknown> {
+    return this.execute("ai.stop", {});
+  }
+}
+
+export function readInjectedToken(): string {
+  const fromWindow = (globalThis as { DNA_SUITE_TOKEN?: string }).DNA_SUITE_TOKEN;
+  if (typeof fromWindow === "string" && fromWindow) {
+    return fromWindow;
+  }
+  const meta = globalThis.document?.querySelector?.(
+    'meta[name="dna-suite-token"]',
+  ) as HTMLMetaElement | null;
+  return meta?.content || "";
+}
+
+type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+export function tauriInvoke(): TauriInvoke | null {
+  const invoke = (globalThis as {
+    __TAURI__?: { core?: { invoke?: TauriInvoke } };
+  }).__TAURI__?.core?.invoke;
+  return typeof invoke === "function" ? invoke : null;
+}
+
+export function tauriExecuteTransport(invoke: TauriInvoke): ExecuteTransport {
+  return async (command, args) =>
+    invoke("suite_execute", {
+      command,
+      arguments: args,
+    });
+}
+
+export function tauriReportTransport(invoke: TauriInvoke): ReportTransport | undefined {
+  type EventChannel = new (onEvent: (event: StreamEvent) => void) => unknown;
+  const Channel = (globalThis as {
+    __TAURI__?: { core?: { Channel?: EventChannel } };
+  }).__TAURI__?.core?.Channel;
+  if (!Channel) return undefined;
+  return async (args, onEvent) => {
+    try {
+      await invoke("suite_report_stream", { arguments: args, events: new Channel(onEvent) });
+    } catch (error) {
+      if (error !== "REPORT_STREAM_UNSUPPORTED") throw error;
+      if (args.use_memory) throw new Error("Saved AI context requires an updated local workspace service.");
+      const { person, question } = args;
+      const result = await tauriExecuteTransport(invoke)("ai.report_stream", { person, question }) as { events: StreamEvent[] };
+      result.events.forEach(onEvent);
+    }
+  };
+}

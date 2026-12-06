@@ -1,0 +1,108 @@
+import { el } from "./dom";
+import { actionButton, labeledInput, profilePanel, type PanelContext } from "./profile-panels";
+
+type Evidence = {
+  provider: string; model: string; version: string; data_date?: string; source_note?: string;
+  comparability?: Record<string, unknown>; quality?: Record<string, unknown>; source_root_sha256?: string;
+  regions?: Array<{ name: string; percent: number }>;
+  traits?: Record<string, { probabilities: Record<string, number>; evidence?: string }>;
+};
+type Reading = { results: Array<{ id: string; person: string; data: Evidence }> };
+const MAX_IMPORT = 2 * 1024 * 1024;
+
+export function ancestryPanel(context: PanelContext) {
+  const { panel, fields } = profilePanel("Ancestry & traits");
+  const records = el("select", { "aria-label": "Reports & documents" });
+  const sections = el("div");
+  const file = el("input", { type: "file", accept: ".json,application/json" });
+  const confirm = el("input", { type: "checkbox" });
+  const review = el("p", { role: "status", className: "muted" });
+  const importPanel = el("details", {}, [el("summary", { label: "Import" })]);
+  let reports: Reading["results"] = [];
+  let candidate: Evidence | undefined;
+  let owner = "";
+
+  const refresh = actionButton("Refresh view", () => void context.guard(load));
+  const submit = actionButton("Import", () => void context.guard(async () => {
+    if (!candidate || !confirm.checked || owner !== context.person()) return;
+    const evidence = candidate;
+    clearImport();
+    await context.client.execute("visual.import", { ...evidence, person: owner });
+    await load();
+  }));
+  const inspectFile = actionButton("Review changes", () => void context.guard(async () => {
+    const input = file.files?.[0];
+    if (!input) return;
+    clearImport();
+    if (input.size > MAX_IMPORT) throw new Error(context.t("File too large."));
+    const parsed = JSON.parse(await input.text()) as Evidence;
+    if (!parsed || typeof parsed !== "object" ||
+        ![parsed.provider, parsed.model, parsed.version].every((value) => typeof value === "string" && value.trim())) {
+      throw new Error(context.t("Specify source, model and version / data status; expressly mark unknown information as unknown."));
+    }
+    const { provider, model, version, data_date, source_note, regions, traits, comparability, quality, source_root_sha256 } = parsed;
+    candidate = { provider, model, version, data_date, source_note, regions, traits, comparability, quality, source_root_sha256 };
+    owner = context.person();
+    review.textContent = [provider, model, version, source_note].filter(Boolean).join(" · ");
+    syncImport();
+  }));
+  importPanel.append(labeledInput("Select the file ...", file), inspectFile, review,
+    labeledInput("I confirm these exact entries and changes.", confirm), submit);
+  fields.append(refresh, records, sections, importPanel);
+
+  function syncImport(): void {
+    confirm.disabled = !candidate;
+    submit.disabled = !candidate || !confirm.checked;
+  }
+  function clearImport(): void {
+    candidate = undefined;
+    confirm.checked = false;
+    review.textContent = "";
+    syncImport();
+  }
+  function render(): void {
+    const data = reports.find((report) => report.id === records.value)?.data;
+    sections.replaceChildren();
+    if (!data) return;
+    const percent = new Intl.NumberFormat(document.documentElement.lang || "en", {
+      style: "percent", maximumFractionDigits: 2,
+    });
+    const regions = el("ul", { className: "report-list" }, (data.regions ?? []).map((region) => el("li", {}, [
+      el("bdi", { text: region.name }), el("span", { text: percent.format(region.percent / 100) }),
+    ])));
+    sections.append(el("p", { className: "muted", text: data.source_note ?? "" }), regions);
+    for (const [name, trait] of Object.entries(data.traits ?? {})) {
+      sections.append(el("h3", { label: name }), el("ul", { className: "report-list" },
+        Object.entries(trait.probabilities ?? {}).map(([label, probability]) => el("li", {}, [
+          el("span", { label }), el("span", { text: percent.format(probability) }),
+        ]))), el("p", { className: "muted", text: trait.evidence ?? "" }));
+    }
+    context.localize(sections);
+  }
+  async function load(): Promise<void> {
+    const person = context.person();
+    const result = await context.client.execute<Reading>("visual.read", { person });
+    reports = result.results.filter((report) => report.person === person);
+    records.replaceChildren(...reports.map(({ id, data }) => el("option", {
+      value: id, text: [data.provider, data.model, data.version, data.data_date].filter(Boolean).join(" · "),
+    })));
+    if (!reports.length) records.append(el("option", { label: "No completed result yet.", value: "" }));
+    context.localize(records);
+    render();
+  }
+  file.addEventListener("change", clearImport);
+  records.addEventListener("change", render);
+  confirm.addEventListener("change", syncImport);
+  syncImport();
+  return {
+    panel, fields, load, refreshLabels: render,
+    reset() {
+      reports = [];
+      owner = "";
+      records.replaceChildren();
+      file.value = "";
+      clearImport();
+      render();
+    },
+  };
+}

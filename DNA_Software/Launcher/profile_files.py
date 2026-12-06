@@ -342,14 +342,20 @@ def signature(data):
 
 
 def busy(person, ignore=""):
-    paths = list((root() / "Projects/Launcher" / person).glob("*/status.json")) + list(
-        (root() / "DNA_Projects/ProfileTransfers").glob("*/status.json")
-    )
+    from profile_transfer import read_status
+
+    transfer_root = root() / "DNA_Projects/ProfileTransfers"
+    paths = list((root() / "Projects/Launcher" / person).glob("*/status.json"))
+    paths.extend(transfer_root.glob("*/status.json"))
     for p in paths:
         if p.parent.name == ignore:
             continue
         try:
-            s = json.loads(p.read_text(encoding="utf-8"))
+            s = (
+                read_status(p.parent)
+                if p.parent.parent == transfer_root
+                else json.loads(p.read_text(encoding="utf-8"))
+            )
             if s.get("person") == person and s.get("status") in ACTIVE:
                 raise ValueError(
                     "Wait for running/queued profile jobs before changing files: "

@@ -14,7 +14,7 @@ RUN curl -fsSL https://github.com/nextflow-io/nextflow/releases/download/v26.11.
     && cp /build/cache/nextflow/*/*-dist /build/nextflow
 FROM runtime
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends ca-certificates curl bash procps libstdc++6 zlib1g \
+    && apt-get install -y --no-install-recommends ca-certificates curl bash procps python3 libstdc++6 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=client /docker /usr/local/bin/docker
 COPY --from=repair /build/nextflow /usr/local/bin/nextflow

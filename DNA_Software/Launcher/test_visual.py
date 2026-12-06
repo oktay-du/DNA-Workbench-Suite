@@ -50,6 +50,19 @@ class VisualTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             visual_store.save(self.r)
 
+    def test_profile_scoped_visual_command_does_not_return_other_reports(self):
+        import command_bus
+
+        with family.connect() as db:
+            db.execute(
+                "INSERT INTO people VALUES(?,?,1)", ("OTHER", "Other synthetic profile")
+            )
+        visual_store.save(self.r)
+        visual_store.save(self.r | {"person": "OTHER", "provider": "OTHER SOURCE"})
+        result = command_bus.invoke("visual:read", {"person": "DEMO"})
+        self.assertEqual([row["person"] for row in result["results"]], ["DEMO"])
+        self.assertNotIn("heritage", result)
+
     def test_unknown_traits_not_invented(self):
         self.assertNotIn("nose", visual_store.validate(self.r)["traits"])
 

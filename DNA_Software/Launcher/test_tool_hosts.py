@@ -50,9 +50,8 @@ class ToolHostTests(unittest.TestCase):
     def test_linux_host_keeps_a_native_path(self):
         if os.name == "nt":
             self.skipTest("Windows maps drive letters into WSL")
-        path = engine.linux(Path(__file__).resolve())
-        self.assertFalse(path.startswith("/mnt/"))
-        self.assertTrue(path.endswith("test_tool_hosts.py"))
+        source = Path(__file__).resolve()
+        self.assertEqual(engine.linux(source), source.as_posix())
 
     def test_mac_desktop_path_finds_apple_silicon_homebrew(self):
         with (
@@ -345,13 +344,21 @@ class ToolHostTests(unittest.TestCase):
             self.assertIn("Linux file", result["status"])
 
     def test_native_alternative_never_installs_a_pinned_linux_x64_binary(self):
+        # Host-package mode must never fall back to the pinned x64 Linux blob.
+        # On native Linux, mosdepth is also in NATIVE_SEQUENCE_TOOLS and raises the
+        # package-manager message before the shared host-build path.
         with (
             mock.patch.object(on_demand, "uses_host_tool_packages", return_value=True),
             mock.patch.object(on_demand, "host_command", return_value=None),
+            mock.patch.object(on_demand, "host_tool_available", return_value=False),
             mock.patch.object(on_demand, "install_on_linux_host", return_value=None),
+            mock.patch.object(on_demand, "native_brew", return_value=None),
             mock.patch.object(on_demand, "install_linux_local") as pinned_install,
         ):
-            with self.assertRaisesRegex(ValueError, "compatible host build"):
+            with self.assertRaisesRegex(
+                ValueError,
+                r"compatible host build|Linux package manager|Homebrew",
+            ):
                 on_demand.install("mosdepth")
             pinned_install.assert_not_called()
 
@@ -395,6 +402,9 @@ class ToolHostTests(unittest.TestCase):
                     "trees/phylotree-fu-rcrs/1.3/tree.yaml", config.read_text()
                 )
 
+    @unittest.skipUnless(
+        os.name == "nt", "WSL ARM64 plink install path is Windows-only"
+    )
     def test_wsl_arm64_plink_install_uses_native_package_and_checks_options(self):
         with tempfile.TemporaryDirectory() as tmp:
             with (

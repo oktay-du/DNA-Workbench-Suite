@@ -16,6 +16,8 @@ else
  install -m755 "$ssd/DNA_Software/Downloads/mosdepth" /opt/dna/bin/mosdepth
 fi
 export PIP_CACHE_DIR=/opt/dna/cache/pip
-/opt/dna/envs/analysis/bin/python -m pip install --require-hashes -r "$ssd/DNA_Software/Launcher/Locks/foundation-linux.txt"
+/opt/dna/envs/analysis/bin/python -m pip install --require-hashes \
+ -r "$ssd/DNA_Software/Launcher/Locks/foundation-linux.txt" \
+ -r "$ssd/DNA_Software/Launcher/Locks/opencravat-tabix.txt"
 /opt/dna/envs/analysis/bin/python -m pip freeze > /opt/dna/cache/installed-python-lock.txt
 chown -R dna:dna /opt/dna

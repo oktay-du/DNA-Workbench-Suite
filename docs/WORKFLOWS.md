@@ -145,7 +145,7 @@ Install **Ensembl VEP 116 human GRCh38 cache** from Guided optional imports or i
 Install OpenCRAVAT or its annotation modules through the tool library with Kiri running. To build the OpenCRAVAT 3.2.4 image manually:
 
 ```sh
-docker --context kiri build -t dna-workbench/opencravat:1 -f DNA_Software/Start/kiri-opencravat.Dockerfile DNA_Software/Launcher/Locks
+docker --context kiri build -t dna-workbench/opencravat:security-20261205 -f DNA_Software/Start/kiri-opencravat.Dockerfile DNA_Software/Launcher/Locks
 ```
 
 Place the trusted OpenCRAVAT modules directory under `References/OpenCRAVAT/modules`, with the hg38 mapper and its data, the VCF converter, the text and Excel reporters, ClinVar, gnomAD4, and the standard postaggregators `tagsampler`, `casecontrol`, `varmeta` and `vcfinfo`. gnomAD4 needs the chromosome files and their Tabix or CSI indices for chromosomes 1–22 and X. The job mounts that module tree and the selected VCF read-only and runs without network access.
@@ -168,13 +168,19 @@ docker --context kiri build -t dna-workbench/rfmix:1 -f DNA_Software/Start/kiri-
 
 Sarek and PGS Catalog Calculator use host Nextflow on macOS and Linux. Install Nextflow and the pinned pipeline through the tool library, and have Java 17–26 and a running local Docker-compatible engine available. Sarek also needs SAMtools, and PGS Catalog Calculator needs PLINK 2. Jobs use a per-job Nextflow work directory. On Apple Silicon the app requests the upstream Sarek x64 emulation profile and the PGS ARM64 profile. Sarek needs an engine with x64 emulation enabled.
 
-Windows uses the suite's WSL route when it is ready. On Windows x64, Kiri can run the pipeline when that route is unavailable. Prepare the pinned Nextflow image and the suite's sequence-tools image for Sarek or PLINK 2 image for PGS. Then install the pipeline from the tool library to stage its verified source and the Nextflow distribution:
+Windows uses the suite's WSL route when it is ready. On Windows x64, Kiri can run the pipeline when that route is unavailable. Install Nextflow and the pipeline from the tool library to stage the security-repaired runner and verified pipeline source. Kiri also needs the suite's sequence-tools image for Sarek or PLINK 2 image for PGS. The following commands build the same runner and input-preparation images locally:
 
 ```sh
-docker --context kiri pull docker.io/nextflow/nextflow@sha256:0fb911ca7a96ca9632f8b4387affbc8f402b0fd06d4d2e41993563173c724d0e
+docker --context kiri build -t dna-workbench/nextflow:security-20261205 -f DNA_Software/Start/kiri-nextflow.Dockerfile DNA_Software/Start
+docker --context kiri build -t dna-workbench/sequence-tools:security-20261203 -f DNA_Software/Start/kiri-sequence-tools.Dockerfile DNA_Software/Start
+docker --context kiri build -t dna-workbench/plink:security-20261203 -f DNA_Software/Start/kiri-plink.Dockerfile DNA_Software/Start
 ```
 
 Nextflow uses Kiri's local engine socket to start pipeline task containers. It may download plugins and pull the images needed for individual tasks. In an environment with an approved local TLS inspection CA, place its PEM certificate at `DNA_Software/UserData/Launcher/Nextflow/local-ca.pem` to let the Nextflow runner verify HTTPS requests. Registry pulls run through the engine and use its separate trust configuration. Each task still requires an image compatible with the selected engine and CPU. The Windows Kiri runner image is x64.
+
+The pinned Sarek workflow writes CRAM 3.1 after duplicate marking. In a compatibility test, Strelka 2.9.10 failed to decode that file. The same alignments in CRAM 3.0 and BAM produced identical Strelka variant records. The pinned module does not expose a CRAM version setting, so the suite uses Sarek's BAM option for Strelka. BAM outputs can require more disk space.
+
+An empty result can indicate that no input records meet the tool's requirements or filters. When checking an integration, use a positive control with known expected results alongside a no-hit case. Where reference build, coverage, or reference-panel overlap matter, use a representative public benchmark or upstream test fixture to confirm the result.
 
 For the local PGS workflow with a scoring file and without an ancestry reference, the tested pipeline used the following task images. When Kiri cannot access the registry, import these images from Docker archives made on the same computer with a trusted registry client. Preserve the upstream tags when importing:
 

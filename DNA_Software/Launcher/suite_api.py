@@ -607,9 +607,14 @@ def dispatch(action, r):
             raise ValueError("Too many files.")
         return {"files": [workflow_sources.metadata(str(p)) for p in paths]}
     if action == "result-preview":
-        base = (job_path(r["person"], r["job"]) / "Results").resolve()
-        path = (base / str(r.get("file", ""))).resolve()
-        if not path.is_relative_to(base) or not path.is_file():
+        job = job_path(r["person"], r["job"])
+        base = security_paths.contained(job, "Results")
+        path = security_paths.contained(base, r.get("file", ""))
+        if (
+            not base.is_relative_to(job)
+            or not path.is_relative_to(base)
+            or not path.is_file()
+        ):
             raise ValueError("Invalid result file.")
         if path.suffix.lower() not in (
             ".txt",
@@ -624,6 +629,17 @@ def dispatch(action, r):
             raise ValueError("Open file about Show result.")
         story = False
         report = path.name == "multiqc_report.html"
+        parts = path.relative_to(base).parts
+        pgs_report = (
+            len(parts) == 4
+            and parts[0] == "pgs"
+            and parts[2:] == ("score", "report.html")
+        )
+        pharmcat_report = (
+            len(parts) == 2
+            and parts[0] == "pharmcat"
+            and parts[1].endswith(".report.html")
+        )
         if path.name == "Heritage_Story.html":
             try:
                 story = (
@@ -634,7 +650,13 @@ def dispatch(action, r):
                 )
             except (OSError, ValueError, KeyError):
                 pass
-        limit = 8 * 1024 * 1024 if report else 64 * 1024 * 1024 if story else 524288
+        limit = (
+            8 * 1024 * 1024
+            if report or pgs_report or pharmcat_report
+            else 64 * 1024 * 1024
+            if story
+            else 524288
+        )
         with path.open("rb") as stream:
             text = stream.read(limit).decode("utf-8", errors="replace")
         return {
@@ -691,8 +713,13 @@ def dispatch(action, r):
         ]:
             file = path / name
             if file.is_file():
-                data = file.read_bytes()[-80000:].decode("utf-8", errors="replace")
-                out[key] = json.loads(data) if name.endswith(".json") else data
+                if key == "status" and r["job"].startswith("transfer_"):
+                    import profile_transfer
+
+                    out[key] = profile_transfer.read_status(path)
+                else:
+                    data = file.read_bytes()[-80000:].decode("utf-8", errors="replace")
+                    out[key] = json.loads(data) if name.endswith(".json") else data
         out["folder"] = str(path / "Results")
         import workflow_sources
 

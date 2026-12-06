@@ -405,10 +405,12 @@ def pca_plot(eigenvec, labels, out):
 
 def score_sheet(prefix, person, out):
     sampleset = re.sub(r"[^a-zA-Z0-9]", "", person) or "Sample"
+    # The pinned parser resolves relative prefixes against the samplesheet.
+    path_prefix = Path(prefix).relative_to(out).as_posix()
     with Path(out, "samplesheet.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["sampleset", "path_prefix", "chrom", "format"])
-        w.writerow([sampleset, prefix, "", "pfile"])
+        w.writerow([sampleset, path_prefix, "", "pfile"])
 
 
 def main():

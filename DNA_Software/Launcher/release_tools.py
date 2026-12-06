@@ -118,9 +118,8 @@ def build_desktop_zip(archive, mac_viewer=None):
                     }
                 ),
             )
-        selected = list(public_package.entries()) + list(
-            public_package.presentation_entries()
-        )
+        payload = list(public_package.entries(native=True))
+        selected = payload + list(public_package.presentation_entries())
         for name in (
             "README.md",
             "LICENSE",
@@ -137,7 +136,7 @@ def build_desktop_zip(archive, mac_viewer=None):
                 zip_entry(
                     bundle,
                     target,
-                    public_package.integrity_manifest(public_package.entries()),
+                    public_package.integrity_manifest(payload),
                 )
             else:
                 bundle.write(source, target)

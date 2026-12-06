@@ -1,11 +1,35 @@
 """Check embedded service readiness and owner-pipe shutdown, without DNA reads."""
 
-from pathlib import Path
+from contextlib import contextmanager
 import json, shutil, subprocess, sys, tempfile, time, urllib.request
+from pathlib import Path
 from urllib.error import HTTPError
 import public_package
 
-with tempfile.TemporaryDirectory() as folder:
+
+@contextmanager
+def isolated_workspace():
+    folder = tempfile.mkdtemp()
+    try:
+        yield folder
+    finally:
+        # The background Windows hardware probe can still hold its temporary
+        # PowerShell policy file just after the Python service has exited.
+        deadline = time.monotonic() + 8
+        while True:
+            try:
+                shutil.rmtree(folder)
+                break
+            except PermissionError as error:
+                if (
+                    getattr(error, "winerror", None) != 32
+                    or time.monotonic() >= deadline
+                ):
+                    raise
+                time.sleep(0.1)
+
+
+with isolated_workspace() as folder:
     info = Path(folder) / "service.json"
     root = Path(folder) / "isolated suite"
     for source, target in public_package.entries():

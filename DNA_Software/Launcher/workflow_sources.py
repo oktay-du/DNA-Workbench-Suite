@@ -2,6 +2,7 @@ from contextlib import closing
 
 """Conservative, tool-specific source suggestions and reproducible result freshness."""
 from pathlib import Path
+from itertools import chain
 import fast_gzip as gzip
 import portable_json as json
 import source_store
@@ -291,10 +292,21 @@ def result_files(root, pid, job):
     base = security_paths.job(root, pid, job) / "Results"
     rows = []
     if base.is_dir():
-        for p in base.rglob("*"):
+        reports = chain(
+            (
+                base / "multiqc_report.html",
+                base / "sarek/multiqc/multiqc_report.html",
+                base / "qualitaetsbericht/multiqc_report.html",
+            ),
+            base.glob("pgs/*/score/report.html"),
+            base.glob("pharmcat/*.report.html"),
+        )
+        seen = set()
+        for p in chain(reports, base.rglob("*")):
             if len(rows) >= 100:
                 break
-            if p.is_file() and p.resolve().is_relative_to(base):
+            if p not in seen and p.is_file() and p.resolve().is_relative_to(base):
+                seen.add(p)
                 rows.append(
                     {"name": p.relative_to(base).as_posix(), "bytes": p.stat().st_size}
                 )

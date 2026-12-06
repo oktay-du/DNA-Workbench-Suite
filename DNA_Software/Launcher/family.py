@@ -492,6 +492,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         import visual_tools
 
+        route = self.path.split("?", 1)[0]
+        if route == "/v2" or route.startswith("/v2/"):
+            import suite_v2
+
+            if suite_v2.serve(self):
+                return
         if visual_tools.serve(self):
             return
         locale_asset = localization.ui_assets().get(self.path)
@@ -633,6 +639,32 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def send_report_stream(self, events):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            for event in events:
+                self.wfile.write(json.dumps(event, ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+        except OSError:
+            # The client may close the connection while a model is generating.
+            pass
+        except Exception:
+            try:
+                self.wfile.write(
+                    b'{"event":"error","detail":"Local report stream failed."}\n'
+                )
+                self.wfile.flush()
+            except OSError:
+                pass
+        finally:
+            events.close()
+
     def do_POST(self):
         try:
             if not self.valid_host():
@@ -650,7 +682,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 else 200000
             )
-            if self.path.startswith("/agent/"):
+            if self.path == "/agent/report-stream":
+                limit = 8192
+            elif self.path.startswith("/agent/"):
                 limit = 8 * 1024 * 1024
             if not 0 <= size <= limit:
                 raise ValueError("Request too large or invalid length.")
@@ -658,6 +692,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-DNA-Token") != self.server.token:
                 raise ValueError("Invalid local session.")
             r = json.loads(body)
+            if self.path == "/agent/report-stream":
+                import command_bus
+
+                self.send_report_stream(command_bus.report_events(r))
+                return
             if self.path.startswith("/agent/"):
                 import agent_control
 
@@ -798,11 +837,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
         if encoding:
             self.send_header("Content-Encoding", encoding)
             self.send_header("Vary", "Accept-Encoding")
         self.end_headers()
-        self.wfile.write(data)
+        self.close_connection = True
+        for offset in range(0, len(data), 16384):
+            self.wfile.write(data[offset : offset + 16384])
 
 
 def calculate(r):

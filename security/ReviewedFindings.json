@@ -5550,6 +5550,30 @@
       "tests": [
         "Smoke-Windows-X64.py"
       ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/report_metadata.py",
+      "rule": "B404",
+      "code_sha256": "42e8e6fa79fb1ba996f314bb0746429686f03fe22e9460278ccb7e02ffccfc87",
+      "file_sha256": "10e2d747086571e7ac0b873804f41ecee76141a7550bc80e77a484f36e8f99f1",
+      "reason": "Importing subprocess does not execute a command. The only call starts the fixed dna-report-meta binary with an argument vector and no shell.",
+      "tests": [
+        "test_report_metadata"
+      ],
+      "review_date": "2026-12-05"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/report_metadata.py",
+      "rule": "B603",
+      "code_sha256": "72c4d973e4cc0019ff461451fd20a431e0b873873a05294e249507c3dad7992d",
+      "file_sha256": "10e2d747086571e7ac0b873804f41ecee76141a7550bc80e77a484f36e8f99f1",
+      "reason": "An explicit argument vector starts the workspace dna-report-meta binary. shell is not used. The profile id is a validated managed identifier and the workspace root is a path argument, not a shell string.",
+      "tests": [
+        "test_report_metadata"
+      ],
+      "review_date": "2026-12-05"
     }
   ]
 }

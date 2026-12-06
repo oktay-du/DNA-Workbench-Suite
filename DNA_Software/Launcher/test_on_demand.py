@@ -141,6 +141,10 @@ class DemandTests(unittest.TestCase):
             for task in tasks:
                 self.assertFalse(demand.status(task["id"])["needs_linux"])
 
+    @unittest.skipUnless(
+        os.name == "nt",
+        "Stopped-WSL probe semantics apply on Windows; native Linux checks host tools",
+    )
     def test_stopped_linux_not_started_or_probed_by_status(self):
         task = next(t["id"] for t in demand.CAT["tasks"] if t.get("action") == "vcf_qc")
         with (

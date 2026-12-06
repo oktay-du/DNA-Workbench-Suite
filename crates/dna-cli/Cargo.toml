@@ -1,0 +1,19 @@
+[package]
+name = "dna-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "dna-report-meta"
+path = "src/main.rs"
+
+[[bin]]
+name = "dna-workbench"
+path = "src/workbench.rs"
+
+[dependencies]
+dna-core = { path = "../dna-core" }
+serde_json = "1.0.134"
+ureq = { version = "2.12.1", default-features = false, features = ["json"] }

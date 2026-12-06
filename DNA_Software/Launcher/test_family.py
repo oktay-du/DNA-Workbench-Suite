@@ -137,6 +137,44 @@ class FamilyTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_large_locale_response_has_complete_body_and_closes_connection(self):
+        import gzip
+        import json
+        import threading
+        import urllib.request
+
+        server = family.ThreadingHTTPServer(("127.0.0.1", 0), family.Handler)
+        server.token = "synthetic-test-token"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        payload = {"result": {"messages": {str(i): f"Köken {i}" for i in range(30000)}}}
+        try:
+            for encoding in ("identity", "gzip"):
+                with self.subTest(encoding=encoding):
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{server.server_port}/agent/execute",
+                        data=b'{"command":"settings.presentation","arguments":{}}',
+                        headers={
+                            "X-DNA-Token": server.token,
+                            "Accept-Encoding": encoding,
+                        },
+                    )
+                    with patch("agent_control.route", return_value=payload):
+                        with urllib.request.urlopen(req, timeout=5) as response:
+                            self.assertEqual(response.headers["Connection"], "close")
+                            body = response.read()
+                            self.assertEqual(
+                                len(body), int(response.headers["Content-Length"])
+                            )
+                            if encoding == "gzip":
+                                self.assertEqual(
+                                    response.headers["Content-Encoding"], "gzip"
+                                )
+                                body = gzip.decompress(body)
+                            self.assertEqual(json.loads(body), payload)
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_quality_report_is_served_inside_the_workspace(self):
         import threading, urllib.request, urllib.error
 

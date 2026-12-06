@@ -84,10 +84,79 @@ def kiri_bind(path, target, readonly=False, *, desktop=False):
     return value.getvalue().removesuffix("\r\n")
 
 
+def prepare_container_output(directory):
+    """Let the launcher read Windows files created by the container's share service."""
+    if os.name != "nt":
+        return
+
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    volume = ctypes.create_unicode_buffer(32768)
+    flags = wintypes.DWORD()
+    if not kernel.GetVolumePathNameW(str(directory), volume, len(volume)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not kernel.GetVolumeInformationW(
+        volume, None, 0, None, None, ctypes.byref(flags), None, 0
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+    file_persistent_acls = 0x00000008
+    if not flags.value & file_persistent_acls:
+        return
+
+    options = {
+        "check": True,
+        "timeout": 10,
+        "creationflags": subprocess.CREATE_NO_WINDOW,
+    }
+    identity = subprocess.run(
+        [windows_executable("whoami.exe"), "/user", "/fo", "csv", "/nh"],
+        capture_output=True,
+        **options,
+    )
+    account = next(csv.reader([identity.stdout.decode("ascii", "replace").strip()]), [])
+    sid = account[-1] if len(account) == 2 else ""
+    if not re.fullmatch(r"S-1-\d+(?:-\d+)+", sid):
+        raise RuntimeError("Cannot identify the Windows account for container results.")
+    # The file-sharing service can own the new files. An inherited owner-rights
+    # entry alone would then refer to that service rather than the launcher user.
+    subprocess.run(
+        [
+            windows_executable("icacls.exe"),
+            str(directory),
+            "/grant",
+            f"*{sid}:(OI)(CI)(M)",
+        ],
+        capture_output=True,
+        **options,
+    )
+
+
 def atomic(path, obj):
     import durable_store
 
     durable_store.write(path, obj)
+
+
+def verify_opencravat_report(path):
+    import sqlite3
+    from contextlib import closing
+
+    try:
+        with closing(
+            sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+        ) as db:
+            annotators = {
+                name for (name,) in db.execute("SELECT name FROM variant_annotator")
+            }
+    except sqlite3.Error as error:
+        raise RuntimeError("OpenCRAVAT did not produce a readable report.") from error
+    missing = {"clinvar", "gnomad4"} - annotators
+    if missing:
+        raise RuntimeError(
+            "OpenCRAVAT annotation was incomplete: " + ", ".join(sorted(missing))
+        )
 
 
 def linux(path):
@@ -667,7 +736,11 @@ class Job:
                     ]
                 )
             params_file = self.folder / "sarek-params.json"
-            atomic(params_file, {"genome": None, "igenomes_ignore": True})
+            params = {"genome": None, "igenomes_ignore": True}
+            if v["caller"] == "strelka":
+                # The pinned Sarek module writes CRAM 3.1, which Strelka 2.9.10 failed to decode.
+                params["save_output_as_bam"] = True
+            atomic(params_file, params)
             pipeline(
                 "sarek",
                 "--input",
@@ -1180,11 +1253,11 @@ class Job:
 
     def run_kiri_pipeline(self, setup):
         import uuid
-        import on_demand
+        import runtime_security
 
         route, prep, source, launcher = setup
-        if sha(launcher) != on_demand.NEXTFLOW_DIST["expected_sha256"]:
-            raise ValueError("The local Nextflow launcher failed its SHA-256 check.")
+        if launcher != runtime_security.cached("nextflow", verify=True):
+            raise ValueError("The approved local Nextflow launcher is unavailable.")
         action = self.task["action"]
         helper = Path(__file__).with_name("linux_helpers.py")
         config = ROOT / "DNA_Software/Start/dna-nextflow.config"
@@ -2020,6 +2093,7 @@ class Job:
             raise ValueError("This task has no Kiri execution route.")
         container = "dna-workbench-" + uuid.uuid4().hex
         with tempfile.TemporaryDirectory(dir=self.folder) as staging:
+            prepare_container_output(staging)
             if action == "opencravat_run":
                 (Path(staging) / "annotation").mkdir()
             if action in {"gatk_validate", "vep", "rfmix"}:
@@ -2093,6 +2167,8 @@ class Job:
                 for p in outputs
             ):
                 raise RuntimeError("Kiri did not produce all expected result files.")
+            if action == "opencravat_run":
+                verify_opencravat_report(Path(staging) / "annotation/varianten.sqlite")
             for directory in directories:
                 report = Path(staging) / directory
                 if (
@@ -2896,6 +2972,8 @@ class Job:
                     env=env,
                     start_new_session=True,
                 )
+            if self.task["action"] == "opencravat_run" and not kiri:
+                verify_opencravat_report(self.out / "annotation/varianten.sqlite")
         else:
             self.windows()
         for entry in sources if self.task["action"] != "import" else []:

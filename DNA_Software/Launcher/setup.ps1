@@ -12,7 +12,12 @@ $corePython=if($armDesktop){$armPackages.'python-windows'}else{$manifest.items|W
 $ubuntuPackage=if($nativeArchitecture -eq 'arm64'){$armPackages.'ubuntu-wsl'}else{$manifest.items|Where-Object id -eq 'ubuntu-wsl'}
 $logDir=Join-Path $Root 'DNA_Software/Logs/Setup';New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $stateFile=Join-Path $logDir 'status.json'
-function State([string]$stage,[string]$detail){@{stage=$stage;detail=$detail;mode=$Mode;updated=(Get-Date).ToString('o');root=$Root}|ConvertTo-Json|Set-Content -LiteralPath $stateFile -Encoding UTF8;Write-Host ($stage+': '+$detail)}
+function State([string]$stage,[string]$detail){
+ $temporary=$stateFile+'.tmp'
+ @{stage=$stage;detail=$detail;mode=$Mode;updated=(Get-Date).ToString('o');root=$Root}|ConvertTo-Json|Set-Content -LiteralPath $temporary -Encoding UTF8
+ if([IO.File]::Exists($stateFile)){[IO.File]::Replace($temporary,$stateFile,[NullString]::Value)}else{[IO.File]::Move($temporary,$stateFile)}
+ Write-Host ($stage+': '+$detail)
+}
 function Target([string]$relative){if([IO.Path]::IsPathRooted($relative)-or$relative.Split([char[]]'/\').Contains('..')){throw "Inadmissible destination path."};$p=[IO.Path]::GetFullPath((Join-Path $Root $relative));if(-not$p.StartsWith($Root.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)){throw "Target outside of the app folder."};return $p}
 function Get-DnaArchiveHash([string]$Path,[string]$Algorithm){
  $stream=[IO.File]::OpenRead($Path);$hash=[Security.Cryptography.HashAlgorithm]::Create($Algorithm)
@@ -34,14 +39,50 @@ function Fetch($item){
  if($item.group -eq 'references' -or $item.relative_path.StartsWith('References/')){Assert-DnaReferenceStorage}
  $target=Target $item.relative_path;New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)|Out-Null
  if(-not $item.expected_sha256 -and -not $item.expected_md5){throw ("No specified test value for:"+$item.name+"Check the source in the dependency menu.")}
- if(Test-Path -LiteralPath $target){$algorithm=if($item.expected_sha256){'SHA256'}else{'MD5'};$expected=if($item.expected_sha256){$item.expected_sha256}else{$item.expected_md5};if((Get-DnaArchiveHash $target $algorithm) -ieq $expected){return $target};throw ("Existing file differs; no override:"+$target)}
- State 'Download' $item.name;$part=$target+'.part'
- & curl.exe --fail --location --retry 3 --connect-timeout 30 --continue-at - --output $part $item.url
- if($LASTEXITCODE-ne 0){throw ('Download fehlgeschlagen: '+$item.name)}
- if($item.expected_bytes -and (Get-Item -LiteralPath $part).Length-ne [long]$item.expected_bytes){throw "Download size is not true."}
  $algorithm=if($item.expected_sha256){'SHA256'}else{'MD5'};$expected=if($item.expected_sha256){$item.expected_sha256}else{$item.expected_md5}
- if((Get-DnaArchiveHash $part $algorithm) -ine $expected){throw ("Checksum is not correct:"+$item.name)}
+ if(Test-Path -LiteralPath $target){
+  if((Get-DnaArchiveHash $target $algorithm) -ieq $expected){return $target}
+  throw ("Existing file differs; no override:"+$target)
+ }
+ State 'Download' $item.name
+ $part=$target+'.part'
+ $wasPartial=Test-Path -LiteralPath $part -PathType Leaf
+ $partLength=if($wasPartial){(Get-Item -LiteralPath $part).Length}else{0}
+ if($wasPartial -and $item.expected_bytes -and $partLength -ge [long]$item.expected_bytes){
+  if($partLength -eq [long]$item.expected_bytes -and (Get-DnaArchiveHash $part $algorithm) -ieq $expected){
+   Move-Item -LiteralPath $part -Destination $target
+   return $target
+  }
+  Remove-Item -LiteralPath $part
+  $wasPartial=$false
+ }
+ $curlArgs=@('--fail','--location','--proto','=https','--proto-redir','=https','--retry','3','--connect-timeout','30','--speed-limit','1','--speed-time','90','--output',$part)
+ if($wasPartial){$curlArgs+=@('--continue-at','-')}
+ & curl.exe @curlArgs $item.url
+ $downloadExit=$LASTEXITCODE
+ $valid=$downloadExit -eq 0 -and (Test-Path -LiteralPath $part -PathType Leaf) -and
+  (-not $item.expected_bytes -or (Get-Item -LiteralPath $part).Length -eq [long]$item.expected_bytes) -and
+  (Get-DnaArchiveHash $part $algorithm) -ieq $expected
+ if($wasPartial -and ($downloadExit -eq 33 -or ($downloadExit -eq 0 -and -not $valid))){
+  Remove-Item -LiteralPath $part -ErrorAction SilentlyContinue
+  return Fetch $item
+ }
+ if($downloadExit-ne 0){throw ('Download failed: '+$item.name)}
+ if(-not $valid){
+  if(Test-Path -LiteralPath $part -PathType Leaf){Remove-Item -LiteralPath $part}
+  throw ("Download size or checksum mismatch: "+$item.name)
+ }
  Move-Item -LiteralPath $part -Destination $target;return $target
+}
+function Test-CoreRuntime([string]$Id,[string]$Directory){
+ if(-not(Test-Path -LiteralPath $Directory -PathType Container)){return $false}
+ if($Id -eq 'python-windows'){
+  $python=Join-Path $Directory 'python.exe'
+  if(-not(Test-Path -LiteralPath $python -PathType Leaf)){return $false}
+  try { $null=& $python -I -c 'import sqlite3, ssl, zipfile' 2>$null; return $LASTEXITCODE -eq 0 }
+  catch { return $false }
+ }
+ return [bool](Get-ChildItem -LiteralPath $Directory -Filter msedgewebview2.exe -File -Recurse | Select-Object -First 1)
 }
 function InstallCore{
  $items=@($corePython)
@@ -49,11 +90,30 @@ function InstallCore{
  foreach($item in $items){
   $id=$item.id
   $dest=Target $item.target
-  $probe=if($id-eq'python-windows'){Join-Path $dest 'python.exe'}else{if(Test-Path $dest){Get-ChildItem -LiteralPath $dest -Filter msedgewebview2.exe -Recurse|Select-Object -First 1 -ExpandProperty FullName}}
-  if($probe -and(Test-Path -LiteralPath $probe)){State 'Vorhanden' $id;continue}
-  $archive=Fetch $item;New-Item -ItemType Directory -Force -Path $dest|Out-Null
-  if($id-eq'python-windows'){& tar.exe -xzf $archive --strip-components=1 -C $dest}else{& expand.exe '-F:*' $archive $dest|Out-Null}
-  if($LASTEXITCODE-ne 0){throw ('Entpacken fehlgeschlagen: '+$id)}
+  if(Test-CoreRuntime $id $dest){State 'Already installed' $id;continue}
+  $archive=Fetch $item
+  $stage=$dest+'.installing-'+[guid]::NewGuid().ToString('N')
+  $previous=$dest+'.previous-'+[guid]::NewGuid().ToString('N')
+  New-Item -ItemType Directory -Force -Path $stage | Out-Null
+  try {
+   State 'Extract' $id
+   if($id-eq'python-windows'){& tar.exe -xzf $archive --strip-components=1 -C $stage}else{& expand.exe '-F:*' $archive $stage|Out-Null}
+   if($LASTEXITCODE-ne 0 -or -not(Test-CoreRuntime $id $stage)){throw ('Runtime extraction or verification failed: '+$id)}
+   if(Test-Path -LiteralPath $dest){Move-Item -LiteralPath $dest -Destination $previous}
+   try {Move-Item -LiteralPath $stage -Destination $dest}
+   catch {
+    if(Test-Path -LiteralPath $previous){Move-Item -LiteralPath $previous -Destination $dest}
+    throw
+   }
+   if(Test-Path -LiteralPath $previous){State 'Backup' $previous}
+  }finally{
+   if(Test-Path -LiteralPath $stage){
+    $actual=(Resolve-Path -LiteralPath $stage).Path
+    if($actual -eq $stage -and (Split-Path -Parent $actual) -eq (Split-Path -Parent $dest)){
+     Remove-Item -LiteralPath $actual -Recurse -Force
+    }
+   }
+  }
  }
 }
 function EnsureLinux{
@@ -93,6 +153,8 @@ function EnsureLinux{
  & wsl.exe -d $taskDistro -u root -- python3 ($mount+'/DNA_Software/Start/relocate-linux.py') $mount
  if($LASTEXITCODE-ne 0){throw "Portable Linux shortcut could not be set up."}
 }
+$setupLock=try{[IO.File]::Open((Join-Path $logDir 'setup.lock'),'OpenOrCreate','Write','None')}
+catch [IO.IOException]{throw 'Setup is already running for this app folder.'}
 try{
  State "Test test" ('App-Verzeichnis '+$Root)
  if($Mode-eq'Plan'){@{root=$Root;mode='Plan';actions=@("Core: portable Python and WebView2",'Linux: WSL-Host bei Bedarf, Ubuntu-VHDX unter App-Verzeichnis','Tools: Linux-Basiswerkzeuge',"References / Sources: versioned public downloads");host_changes="WSL system components and registry are host-side. Linux setup only puts swapFile in .wslconfig on the app folder; backup and obtaining other settings. No stopping ongoing outside WSL work.";artifacts=$manifest.items.Count}|ConvertTo-Json -Depth 5;exit 0}
@@ -106,3 +168,4 @@ try{
  if($Mode-in @('References','Sources')){$group=if($Mode-eq'References'){'references'}else{'sources'};foreach($item in $manifest.items|Where-Object group -eq $group){if($item.license_notice){State 'Ausgelassen' ($item.name+': '+$item.license_notice);continue};$null=Fetch $item}}
  State 'Complete' "Setup completed; optional tools remain selectable separately."
 }catch{State 'Failed' $_.Exception.Message;Write-Error $_;exit 1}
+finally{$setupLock.Dispose()}

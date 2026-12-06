@@ -1,0 +1,14 @@
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "fixedRuntime",
+        "path": "WebView2Fixed",
+        "silent": null
+      },
+      "nsis": {
+        "installerHooks": "windows-fixed-webview.nsh"
+      }
+    }
+  }
+}

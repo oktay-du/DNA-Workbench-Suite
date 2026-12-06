@@ -1,13 +1,14 @@
 """Explicit source allowlist: never recurse through personal project/data folders."""
 
 from pathlib import Path
-import hashlib, json, shutil, zipfile
+import hashlib, json, os, platform, shutil, zipfile
 import localization
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
 LAUNCHER = [
     "runtime_security.py",
+    "profile_memory.py",
     "test_runtime_security.py",
     "test_upstream_inventory.py",
     "test_jobs_performance.py",
@@ -158,6 +159,11 @@ LAUNCHER += [
     "test_profile_files.py",
 ]
 LAUNCHER += ["comparison_cache.py", "test_comparison_cache.py"]
+LAUNCHER += ["report_metadata.py", "test_report_metadata.py"]
+LAUNCHER += ["report_meta_access.py", "test_report_meta_access.py"]
+LAUNCHER += ["suite_v2.py", "test_suite_v2.py"]
+LAUNCHER += ["report_fts.py", "test_report_fts.py"]
+LAUNCHER += ["report_model.py", "test_report_model.py"]
 LAUNCHER += [
     "analysis_reports.py",
     "document_processing.py",
@@ -284,6 +290,7 @@ LAUNCHER += [
         "peddy-linux.txt",
         "whatshap-linux.txt",
         "truvari-linux.txt",
+        "opencravat-tabix.txt",
         "pycirclize-windows.txt",
         "dnafeaturesviewer-windows.txt",
         "pygenomeviz-windows.txt",
@@ -363,7 +370,18 @@ LAUNCHER += [
 ]
 
 
-def entries():
+def preview_entries():
+    directory = ROOT / "apps/web/dist/assets"
+    names = ("main.js", "main.css", "dist-js.js")
+    if not all((directory / name).is_file() for name in names[:2]):
+        return
+    for name in names:
+        source = directory / name
+        if source.is_file() and source.resolve().is_relative_to(directory.resolve()):
+            yield source, "apps/web/dist/assets/" + name
+
+
+def entries(*, native=False):
     yield ROOT / "requirements-desktop.txt", "requirements-desktop.txt"
     if (HERE / "DNA.cmd").is_file():
         yield HERE / "DNA.cmd", "DNA.cmd"
@@ -371,6 +389,26 @@ def entries():
         source = HERE / name
         if source.exists():
             yield source, "DNA_Software/Launcher/" + name
+    for name in (
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/dna-core/Cargo.toml",
+        "crates/dna-core/src/lib.rs",
+        "crates/dna-core/src/report_meta.rs",
+        "crates/dna-cli/Cargo.toml",
+        "crates/dna-cli/src/main.rs",
+        "crates/dna-cli/src/workbench.rs",
+    ):
+        source = ROOT / name
+        if source.is_file():
+            yield source, name
+    yield from preview_entries()
+    if native:
+        suffix = ".exe" if os.name == "nt" else ""
+        for name in ("dna-workbench", "dna-report-meta"):
+            binary = ROOT / "target/release" / (name + suffix)
+            if binary.is_file() and not binary.is_symlink():
+                yield binary, "bin/" + binary.name
     for route, source in localization.ui_assets().items():
         if not source.is_file():
             raise FileNotFoundError(f"Missing interface language asset: {route}")
@@ -438,9 +476,11 @@ def integrity_manifest(selected):
 def payload(arch="x64"):
     out = HERE / ("core-payload.zip" if arch == "x64" else "core-payload-arm64.zip")
     webview_sdk = HERE / ("WebView2" if arch == "x64" else "WebView2-arm64")
-    (HERE / "release-integrity.json").write_bytes(integrity_manifest(entries()))
+    host = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}
+    selected = list(entries(native=host.get(platform.machine().lower()) == arch))
+    (HERE / "release-integrity.json").write_bytes(integrity_manifest(selected))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for source, target in entries():
+        for source, target in selected:
             z.write(source, target)
         for name in [
             "Microsoft.Web.WebView2.Core.dll",
@@ -499,8 +539,11 @@ def presentation_entries():
             and not source.resolve().is_relative_to(ROOT.resolve())
         ):
             raise ValueError("Presentation path outside public roots")
-        if hashlib.sha256(source.read_bytes()).hexdigest() != row["sha256"]:
+        payload = source.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != row["sha256"]:
             raise ValueError("Presentation checksum mismatch: " + name)
+        if row.get("bytes") is not None and int(row["bytes"]) != len(payload):
+            raise ValueError("Presentation size mismatch: " + name)
         yield source, name
 
 
@@ -511,7 +554,10 @@ def package():
     for source, target in entries():
         p = dest / target
         p.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, p)
+        if target == "DNA_Software/Launcher/release-integrity.json":
+            p.write_bytes(integrity_manifest(entries()))
+        else:
+            shutil.copy2(source, p)
         if p.suffix == ".sh":
             p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
         if p.suffix == ".ps1":

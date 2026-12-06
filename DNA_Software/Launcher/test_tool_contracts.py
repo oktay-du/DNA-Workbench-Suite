@@ -237,16 +237,34 @@ class Contracts(unittest.TestCase):
             {"genome": None, "igenomes_ignore": True},
         )
         self.assertIn("nextflow-work", script)
+        job.v["caller"] = "strelka"
+        job.shell()
+        self.assertTrue(
+            json.loads((self.root / "sarek-params.json").read_text())[
+                "save_output_as_bam"
+            ]
+        )
 
     def test_pgs_samplesheet_uses_alphanumeric_sampleset(self):
         import csv
         from linux_helpers import score_sheet
 
-        score_sheet("/job/genotypes", "P001_Ich", self.root)
+        score_sheet(self.root / "genotypes", "P001_Ich", self.root)
         with (self.root / "samplesheet.csv").open(newline="") as sheet:
             sample = next(csv.DictReader(sheet))
         self.assertEqual(sample["sampleset"], "P001Ich")
-        self.assertEqual(sample["path_prefix"], "/job/genotypes")
+        self.assertEqual(sample["path_prefix"], "genotypes")
+
+    def test_kiri_pipeline_refuses_unauthenticated_nextflow_launcher(self):
+        import engine
+        from unittest.mock import patch
+
+        job = engine.Job.__new__(engine.Job)
+        launcher = self.root / "nextflow-dist"
+        with patch("runtime_security.cached", return_value=None) as cached:
+            with self.assertRaisesRegex(ValueError, "approved local Nextflow launcher"):
+                job.run_kiri_pipeline((None, None, self.root, launcher))
+        cached.assert_called_once_with("nextflow", verify=True)
 
     def test_kiri_conversion_limits_mounts_and_publishes_expected_files(self):
         import csv
@@ -295,11 +313,17 @@ class Contracts(unittest.TestCase):
             staging = next(
                 p for p in self.root.iterdir() if p.is_dir() and p != results
             )
+            prepare_output.assert_called_once_with(str(staging))
             (staging / "converted.bcf").write_bytes(b"BCF")
             (staging / "conversion_stats.txt").write_bytes(b"stats")
 
         with (
             patch.object(job, "log"),
+            patch.object(
+                engine,
+                "prepare_container_output",
+                wraps=engine.prepare_container_output,
+            ) as prepare_output,
             patch.object(job, "run_process", side_effect=run, create=True),
         ):
             job.run_with_kiri((prefix, {}, "linux/arm64", image_id))
@@ -984,6 +1008,9 @@ class Contracts(unittest.TestCase):
         self.assertEqual((job.out / "vep_annotation.vcf").read_bytes(), self.vcf())
 
     def test_kiri_opencravat_checks_module_data_and_keeps_reports(self):
+        import sqlite3
+        from contextlib import closing
+
         import engine
         from unittest.mock import patch
 
@@ -1032,8 +1059,16 @@ class Contracts(unittest.TestCase):
                 for p in self.root.iterdir()
                 if p.is_dir() and p.name not in {"Results", "References"}
             )
-            for name in ("varianten.sqlite", "varianten.xlsx"):
-                (stage / "annotation" / name).write_text("synthetic")
+            with closing(sqlite3.connect(stage / "annotation/varianten.sqlite")) as db:
+                db.execute("CREATE TABLE variant_annotator (name TEXT)")
+                db.executemany(
+                    "INSERT INTO variant_annotator VALUES (?)",
+                    [(name,) for name in annotators],
+                )
+                db.commit()
+            (stage / "annotation/varianten.xlsx").write_text("synthetic")
+
+        annotators = ["clinvar"]
 
         with (
             patch.object(engine, "ROOT", self.root),
@@ -1044,6 +1079,10 @@ class Contracts(unittest.TestCase):
                 job.run_with_kiri(route)
             process.assert_not_called()
             (gnomad / "chrX.vcf.gz.csi").touch()
+            with self.assertRaisesRegex(RuntimeError, "incomplete: gnomad4"):
+                job.run_with_kiri(route)
+            self.assertFalse((job.out / "annotation").exists())
+            annotators.append("gnomad4")
             job.run_with_kiri(route)
         self.assertEqual(
             {p.name for p in (job.out / "annotation").iterdir()},

@@ -163,11 +163,18 @@ def save(r):
     return {"id": id, "sha256": sha}
 
 
-def listing():
+def listing(person=None):
     with family.connect() as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS visual_results(id TEXT PRIMARY KEY,person TEXT,payload TEXT,sha256 TEXT,created TEXT)"
         )
+        if person is None:
+            rows = db.execute("SELECT * FROM visual_results ORDER BY created DESC")
+        else:
+            rows = db.execute(
+                "SELECT * FROM visual_results WHERE person=? ORDER BY created DESC",
+                (person,),
+            )
         return [
             dict(
                 id=r["id"],
@@ -176,5 +183,5 @@ def listing():
                 created=r["created"],
                 data=json.loads(r["payload"]),
             )
-            for r in db.execute("SELECT * FROM visual_results ORDER BY created DESC")
+            for r in rows
         ]

@@ -118,6 +118,39 @@ class SuiteTests(unittest.TestCase):
         self.assertTrue(result["text"].startswith("<h1>MultiQC</h1>"))
         self.assertEqual(len(result["text"]), len(page))
 
+    def test_pipeline_reports_are_listed_and_previewed_in_the_selected_job(self):
+        report = "pgs/SYNTHETIC/score/report.html"
+        multiqc = "sarek/multiqc/multiqc_report.html"
+        for job_id, name in (
+            ("pgs_demo", report),
+            ("sarek_demo", multiqc),
+            ("bam_demo", "qualitaetsbericht/multiqc_report.html"),
+            ("pharmcat_demo", "pharmcat/pharmakogenetik.report.html"),
+        ):
+            folder = suite_api.job_path("P001_Test", job_id) / "Results"
+            folder.mkdir(parents=True)
+            for i in range(101):
+                (folder / f"output-{i}.txt").touch()
+            file = folder / name
+            file.parent.mkdir(parents=True)
+            text = f"<h1>{job_id}</h1>" + ("A" * 600000)
+            file.write_text(text, encoding="utf-8")
+            payload = {"person": "P001_Test", "job": job_id}
+            listed = suite_api.dispatch("job", payload)["artifacts"]
+            self.assertEqual(len(listed), 100)
+            self.assertEqual(listed[0]["name"], name)
+            preview = suite_api.dispatch("result-preview", dict(payload, file=name))
+            self.assertFalse(preview["truncated"])
+            self.assertEqual(preview["text"], text)
+            for invalid in (str(file), f"./{name}", f"../Results/{name}"):
+                with self.assertRaises(ValueError):
+                    suite_api.dispatch("result-preview", dict(payload, file=invalid))
+        with self.assertRaises(ValueError):
+            suite_api.dispatch(
+                "result-preview",
+                {"person": "P001_Test", "job": "pgs_demo", "file": multiqc},
+            )
+
     def test_result_preview_cannot_escape_output(self):
         p = suite_api.job_path("P001_Test", "demo")
         (p / "Results").mkdir(parents=True)

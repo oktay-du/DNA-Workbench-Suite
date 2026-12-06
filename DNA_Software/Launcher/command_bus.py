@@ -6,6 +6,7 @@ validation stays in the suite backends. Imported results are data, not commands.
 
 import copy, datetime, hashlib, json, math, threading, uuid
 import localization
+import security_paths
 import suite_api
 
 ROUTES = [
@@ -595,6 +596,12 @@ def _build_definitions():
         False,
     )
     add(
+        "settings.presentation",
+        "Read the workspace theme and existing interface languages.",
+        obj(),
+        "presentation",
+    )
+    add(
         "profile.create",
         "Create a local person profile.",
         obj({"label": S}, ["label"]),
@@ -794,6 +801,30 @@ def _build_definitions():
         "List saved reports, extraction status, topics and self-reported facts.",
         obj({"person": S}, ["person"]),
         "documents:overview",
+    )
+    add(
+        "reports.metadata",
+        "Read completed local-analysis report metadata for one profile. Uses the Rust reader when it matches the Python fallback.",
+        obj({"person": S}, ["person"]),
+        "reports:metadata",
+    )
+    add(
+        "reports.ask",
+        "Answer from cached local report metadata and cite the profile's completed jobs. Does not call a model or make a diagnosis.",
+        obj(fields("person question"), ["person", "question"]),
+        "reports:ask",
+    )
+    add(
+        "ai.report_stream",
+        "Stream an unconfirmed local guess grounded in one profile's cached report metadata. Uses the local model when installed; otherwise falls back to the deterministic test adapter. The adapter cannot run commands.",
+        obj(fields("person question") | {"use_memory": B}, ["person", "question"]),
+        "reports:stream",
+    )
+    add(
+        "reports.search",
+        "Profile-scoped full-text search over indexed local report metadata. Never returns hits from another profile.",
+        obj(fields("person query"), ["person", "query"]),
+        "reports:search",
     )
     add(
         "profile.documents.import",
@@ -1027,6 +1058,7 @@ def _build_definitions():
         False,
         ["gui"],
     )
+    add("ui.routes", "List the supported classic workspace menus.", obj(), "ui-routes")
     add(
         "ui.open_workflow",
         "Open a workflow form and optionally fill explicit inputs. Does not start an analysis.",
@@ -1164,7 +1196,7 @@ def _build_definitions():
     add(
         "visual.read",
         "Read existing ancestry and trait reports; no new ancestry inference.",
-        obj(),
+        obj({"person": S}),
         "visual:read",
     )
     add(
@@ -1306,6 +1338,32 @@ def _build_definitions():
     )
     add("ai.stop", "Unload the owned local model runtime.", obj(), "ai:stop", False)
     add(
+        "ai.memory.list",
+        "List explicitly saved local entries for one profile.",
+        obj(fields("person"), ["person"]),
+        "memory:list",
+    )
+    add(
+        "ai.memory.save",
+        "Save or edit a note or an unconfirmed exchange for one profile.",
+        obj(
+            fields("person entry job")
+            | {"kind": enum(["note", "exchange"]), "text": dict(S, maxLength=4000)},
+            ["person", "kind", "text"],
+        ),
+        "memory:save",
+        False,
+        ["writes_profile_metadata"],
+    )
+    add(
+        "ai.memory.delete",
+        "Delete one explicitly named saved entry from its owning profile.",
+        obj(fields("person entry"), ["person", "entry"]),
+        "memory:delete",
+        False,
+        ["writes_profile_metadata"],
+    )
+    add(
         "ai.install",
         "Install the pinned optional local model and runtime.",
         obj(),
@@ -1360,6 +1418,22 @@ def defaults(args, schema):
     return value
 
 
+def report_events(arguments):
+    """Validate a live report stream against the existing command contract."""
+    import report_model
+
+    command = next(c for c in definitions() if c["id"] == "ai.report_stream")
+    arguments = defaults(arguments, command["inputSchema"])
+    validate(arguments, command["inputSchema"])
+    person = suite_api.checked_person(arguments["person"])
+    question = arguments["question"].strip()
+    if not question:
+        raise CommandError("INVALID_ARGUMENTS", "Enter a question.")
+    return report_model.stream_events(
+        suite_api.ROOT, person, question, use_memory=arguments.get("use_memory", False)
+    )
+
+
 def execute(id, args, request_id=None, source="local"):
     command = next((c for c in definitions() if c["id"] == id), None)
     if not command:
@@ -1372,12 +1446,21 @@ def execute(id, args, request_id=None, source="local"):
     signature = hashlib.sha256(
         json.dumps([id, args], sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
+    private_response = id in {
+        "ai.memory.list",
+        "result.preview",
+        "result.read_text",
+    } or (id == "ai.report_stream" and args.get("use_memory"))
     with GUARD:
         previous = REQUESTS.get(rid)
         if previous:
             if previous["signature"] != signature:
                 raise CommandError(
                     "REQUEST_ID_REUSED", "Request ID already belongs to other arguments"
+                )
+            if previous.get("private_response"):
+                raise CommandError(
+                    "REQUEST_ID_REUSED", "Use a fresh request ID for this private read"
                 )
             if "response" not in previous:
                 raise CommandError(
@@ -1394,7 +1477,10 @@ def execute(id, args, request_id=None, source="local"):
         audit(rid, id, source, "error")
         raise
     with GUARD:
-        REQUESTS[rid]["response"] = copy.deepcopy(response)
+        if private_response:
+            REQUESTS[rid]["private_response"] = True
+        else:
+            REQUESTS[rid]["response"] = copy.deepcopy(response)
         while len(REQUESTS) > 1000:
             REQUESTS.pop(next(iter(REQUESTS)))
     audit(rid, id, source, "ok")
@@ -1420,6 +1506,15 @@ def audit(rid, command, source, status):
 
 def invoke(handler, args):
     group, _, action = handler.partition(":")
+    if group == "presentation":
+        settings = suite_api.settings()
+        return {
+            "settings": settings,
+            "languages": list(localization.languages().values()),
+            "messages": localization.dictionary(settings.get("language", "en")),
+        }
+    if group == "ui-routes":
+        return {"routes": ROUTES}
     if group == "research" and action == "projects":
         return json.loads(
             (suite_api.APP / "research-projects.json").read_text(encoding="utf-8")
@@ -1498,6 +1593,26 @@ def invoke(handler, args):
             )
         if action == "export":
             return profile_files.export_paths(args["person"], args["ids"])
+    if group == "reports" and action in {"metadata", "ask", "stream", "search"}:
+        import report_meta_access
+        import report_fts
+        import report_model
+
+        person = suite_api.checked_person(args["person"])
+        if action == "ask":
+            return report_meta_access.ask(suite_api.ROOT, person, args["question"])
+        if action == "stream":
+            return {
+                "events": report_model.stream(
+                    suite_api.ROOT,
+                    person,
+                    args["question"],
+                    use_memory=args.get("use_memory", False),
+                )
+            }
+        if action == "search":
+            return report_fts.search(suite_api.ROOT, person, args["query"])
+        return report_meta_access.cached_read(suite_api.ROOT, person)
     if group in ("documents", "transfer"):
         import profile_documents, profile_transfer
 
@@ -1630,11 +1745,15 @@ def invoke(handler, args):
             suite_api.checked_person(args["person"])
         return agent_control.enqueue(dict(args, type="research", feature=action))
     if group == "result-text":
-        root = (suite_api.job_path(args["person"], args["job"]) / "Results").resolve()
-        path = (root / args["file"]).resolve()
+        job = suite_api.job_path(args["person"], args["job"])
+        try:
+            path = security_paths.contained(job / "Results", args["file"])
+        except ValueError as error:
+            raise CommandError(
+                "INVALID_RESULT", "Result path is not allowed"
+            ) from error
         if (
-            not path.is_relative_to(root)
-            or path.suffix.lower() not in (".json", ".txt", ".csv", ".tsv", ".md")
+            path.suffix.lower() not in (".json", ".txt", ".csv", ".tsv", ".md")
             or not path.is_file()
         ):
             raise CommandError("INVALID_RESULT", "Result path is not allowed")
@@ -1693,6 +1812,9 @@ def invoke(handler, args):
 
         if action == "import":
             return visual_store.save(args)
+        if args.get("person"):
+            person = suite_api.checked_person(args["person"])
+            return {"results": visual_store.listing(person)}
         with family.connect() as db:
             people = [
                 dict(x) for x in db.execute("SELECT * FROM people ORDER BY label")
@@ -1754,6 +1876,27 @@ def invoke(handler, args):
                 "rights": args.get("license_reviewed") is True,
             }
         )
+    if group == "memory":
+        import profile_memory
+
+        person = suite_api.checked_person(args["person"])
+        if action == "list":
+            return {"entries": profile_memory.entries(person)}
+        if action == "delete":
+            return profile_memory.delete(person, args["entry"])
+        job = args.get("job", "")
+        if job and not args.get("entry"):
+            import report_meta_access
+
+            document = report_meta_access.cached_read(suite_api.ROOT, person)
+            if not any(item["job"] == job for item in document["reports"]):
+                raise CommandError(
+                    "INVALID_ARGUMENTS", "Select a completed report from this profile."
+                )
+        record = profile_memory.save(
+            person, args["text"], args["kind"], args.get("entry", ""), job
+        )
+        return {"id": record["id"]}
     if group == "ai":
         import local_ai
 

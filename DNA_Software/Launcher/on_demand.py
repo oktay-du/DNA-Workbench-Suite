@@ -879,7 +879,7 @@ def status(task, filename="", *, allow_kiri=True):
         code = (
             "import importlib.util,json,shutil,pathlib; ids="
             + repr(required)
-            + "; modules={'snps':'snps','pysam':'pysam','plotly':'plotly','open-cravat':'cravat','yhaplo':'yhaplo','multiqc':'multiqc'}; print(json.dumps({k:pathlib.Path('/opt/dna/R/library/admixtools/DESCRIPTION').is_file() if k=='admixtools' else (pathlib.Path('/opt/dna/opencravat/modules/annotators/clinvar/data/clinvar.sqlite').is_file() and all((pathlib.Path('/opt/dna/opencravat/modules/annotators/gnomad4/data')/('chr'+c+'.vcf.gz')).is_file() for c in [str(i) for i in range(1,23)]+['X'])) if k=='opencravat-models' else pathlib.Path('/opt/dna/envs/'+k+'/bin/'+k).is_file() if k in ('peddy','whatshap','truvari') else bool(importlib.util.find_spec(modules[k])) if k in modules else bool(shutil.which('tesseract') and shutil.which('pdftoppm')) if k=='document-ocr' else bool(shutil.which('bash' if k=='linux-shell' else k)) for k in ids}))"
+            + "; modules={'snps':'snps','pysam':'pysam','plotly':'plotly','open-cravat':'cravat','yhaplo':'yhaplo','multiqc':'multiqc'}; print(json.dumps({k:pathlib.Path('/opt/dna/R/library/admixtools/DESCRIPTION').is_file() if k=='admixtools' else (pathlib.Path('/opt/dna/opencravat/modules/annotators/clinvar/data/clinvar.sqlite').is_file() and all((pathlib.Path('/opt/dna/opencravat/modules/annotators/gnomad4/data')/('chr'+c+'.vcf.gz')).is_file() for c in [str(i) for i in range(1,23)]+['X'])) if k=='opencravat-models' else pathlib.Path('/opt/dna/envs/'+k+'/bin/'+k).is_file() if k in ('peddy','whatshap','truvari') else (bool(importlib.util.find_spec(modules[k])) and (k!='open-cravat' or bool(importlib.util.find_spec('tabix')))) if k in modules else bool(shutil.which('tesseract') and shutil.which('pdftoppm')) if k=='document-ocr' else bool(shutil.which('bash' if k=='linux-shell' else k)) for k in ids}))"
         )
         cmd = [
             windows_executable("wsl.exe"),
@@ -1845,6 +1845,15 @@ def _install(tool, license_reviewed=False):
         ]
         wrapper(tool, "exec " + Q(env + "/bin/" + tool) + ' "$@"')
         lines.append(Q(env + "/bin/python") + " -m pip check")
+    elif tool == "open-cravat":
+        apt("build-essential zlib1g-dev")
+        python = "/opt/dna/envs/analysis/bin/python -m pip install "
+        lines += [
+            python + Q(PIP[tool]),
+            python
+            + "--require-hashes -r "
+            + Q(linux_path(APP / "Locks/opencravat-tabix.txt")),
+        ]
     elif tool in PIP:
         lines.append("/opt/dna/envs/analysis/bin/python -m pip install " + Q(PIP[tool]))
     elif tool in ["samtools", "bcftools"]:

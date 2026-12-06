@@ -1,4 +1,4 @@
-import security_sql, security_paths
+import durable_store, security_sql, security_paths
 
 """Checksummed profile folders, explicit conflict review and source-preserving restore."""
 from pathlib import Path, PurePosixPath
@@ -37,11 +37,7 @@ def sha(path):
 
 
 def atomic(path, value):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(path)
+    durable_store.write(path, value)
 
 
 def valid_rel(name):
@@ -1005,10 +1001,31 @@ def jobs():
     rows = []
     for p in base().glob("transfer_*/status.json"):
         try:
-            rows.append(json.loads(p.read_text(encoding="utf-8")))
+            rows.append(read_status(p.parent))
         except (ValueError, OSError):
             pass
     return rows
+
+
+def read_status(folder):
+    status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+    if status.get("status") in ("Running", "Queued", "Preparing"):
+        try:
+            result = security_paths.contained(folder, "Results/result.json")
+            finished = result.stat().st_mtime if result.is_file() else None
+        except (OSError, ValueError):
+            finished = None
+        if finished is not None:
+            # The worker publishes this file only after the operation succeeds.
+            # Older builds could lose the final status write to a Windows reader.
+            status.update(
+                status="Complete",
+                activity="Complete",
+                finished=datetime.datetime.fromtimestamp(
+                    finished, tz=datetime.timezone.utc
+                ).isoformat(),
+            )
+    return status
 
 
 def worker(request):

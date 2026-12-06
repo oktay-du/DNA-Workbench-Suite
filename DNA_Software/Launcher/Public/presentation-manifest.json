@@ -134,8 +134,8 @@
     },
     {
       "path": "docs/SECURITY_CHECKS.md",
-      "sha256": "e061cf6c87527a2f8db82ec06f7707c9acf37bc8548f16615eda11513b1b2bbd",
-      "bytes": 3268
+      "sha256": "0a2333889cd2b8a66f83881d9b8c3e3f7fe1f889fc855e83575779c160ad8a56",
+      "bytes": 3882
     },
     {
       "path": "docs/SOURCE_GROUPS.md",
@@ -159,13 +159,13 @@
     },
     {
       "path": "docs/VERSIONS.md",
-      "sha256": "dfd5e0240f85c554d31281719bc30fda7f75f7e0d88b36541bca0edae1f9cf11",
-      "bytes": 40424
+      "sha256": "d22f6bf83de6518c9930be822d6224951f4a20da61411f1390bf8ff9306df95c",
+      "bytes": 28371
     },
     {
       "path": "docs/WORKFLOWS.md",
-      "sha256": "3a385fed649b3e1b410f555b715bdd56609c1d83947b3b32f52e642e92a05d57",
-      "bytes": 17473
+      "sha256": "c2fd5856ee6f5c4b68ddfb7f2f75537d499a21b25c2cca404f2d8b6e638d9a55",
+      "bytes": 18587
     },
     {
       "path": "docs/examples/combined-research.pdf",
@@ -544,8 +544,8 @@
     },
     {
       "path": "docs/software-data-catalog.json",
-      "sha256": "3a1ced37412896fef7944c1b2a3726639d85b8a62af2a0aeb1e1199b34925354",
-      "bytes": 156074
+      "sha256": "963f66a732c04346c8dc108b17bac5f7c7d5db7744a5f327a91c463f6d1db589",
+      "bytes": 123831
     },
     {
       "path": "site/i18n/am.json",

@@ -1,4 +1,5 @@
 import importlib
+import os
 import unittest, tempfile, contextlib, sqlite3, json
 from pathlib import Path
 from unittest.mock import patch
@@ -12,6 +13,47 @@ class ProfileTransferTests(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_transfer_state_retries_a_temporarily_locked_windows_destination(self):
+        status = self.base / "status.json"
+        profile_transfer.atomic(status, {"status": "Running"})
+        replace = os.replace
+
+        def transient(source, destination):
+            if mocked.call_count == 1:
+                raise PermissionError("Temporary sharing violation")
+            return replace(source, destination)
+
+        with patch("durable_store.os.replace", side_effect=transient) as mocked:
+            profile_transfer.atomic(status, {"status": "Complete"})
+        self.assertEqual(mocked.call_count, 2)
+        self.assertEqual(profile_transfer.read_status(self.base)["status"], "Complete")
+
+    def test_job_read_recovers_completed_transfer_after_old_status_write_failure(self):
+        import profile_files
+
+        with (
+            self.workspace("recovered") as root,
+            patch.object(profile_files, "root", return_value=root),
+        ):
+            job = "transfer_20261205_synthetic"
+            folder = profile_transfer.base() / job
+            profile_transfer.atomic(
+                folder / "status.json", {"person": "Synthetic", "status": "Running"}
+            )
+            self.assertEqual(profile_transfer.read_status(folder)["status"], "Running")
+            with self.assertRaisesRegex(ValueError, "running/queued"):
+                profile_files.busy("Synthetic")
+            profile_transfer.atomic(
+                folder / "Results/result.json", {"status": "applied"}
+            )
+            result = suite_api.dispatch("job", {"person": "Synthetic", "job": job})
+            self.assertEqual(result["status"]["status"], "Complete")
+            self.assertEqual(profile_transfer.jobs()[0]["status"], "Complete")
+            profile_files.busy("Synthetic")
+            self.assertEqual(
+                json.loads((folder / "status.json").read_text())["status"], "Running"
+            )
 
     @contextlib.contextmanager
     def workspace(self, name):

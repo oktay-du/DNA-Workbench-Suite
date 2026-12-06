@@ -195,6 +195,8 @@ def snapshot():
 
 
 def markdown():
+    import tool_hosts
+
     s = snapshot()
     lines = [
         "# Software, reference data and model versions",
@@ -204,6 +206,12 @@ def markdown():
         "Catalog snapshot: " + s["snapshot_date"] + " · app " + s["app_version"],
         "",
         "Large files are optional and downloaded separately. Retrieval labels are not source publication dates. Unknown sizes/checksums are intentionally left unknown.",
+        "",
+        "## Where the programs run",
+        "",
+        "Reference files are the same on both hosts. A program uses the same project on both hosts when that project publishes both builds. The host then uses its own file. When a project publishes only one operating system, the other host gets the named alternative. Wine is not used. `DNA_Software/Launcher/tool_hosts.py` is the source of this table.",
+        "",
+        tool_hosts.markdown_table().strip(),
         "",
         "| Component | Pin / data snapshot | Category | Download size | License / source |",
         "|---|---|---|---|---|",

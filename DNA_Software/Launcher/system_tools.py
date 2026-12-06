@@ -16,6 +16,8 @@ HOST_TOOLS = {
     "cmd.exe": "System32/cmd.exe",
     "notepad.exe": "System32/notepad.exe",
     "expand.exe": "System32/expand.exe",
+    "whoami.exe": "System32/whoami.exe",
+    "icacls.exe": "System32/icacls.exe",
 }
 
 
@@ -67,10 +69,10 @@ KIRI_YHAPLO_IMAGE = "dna-workbench/yhaplo:security-20261203"
 KIRI_PHARMCAT_IMAGE = "dna-workbench/pharmcat:security-1.0.11"
 KIRI_GATK_IMAGE = "dna-workbench/gatk:security-1.0.13"
 KIRI_VARIANTS_IMAGE = "dna-workbench/variants:security-20261203"
-KIRI_OPENCRAVAT_IMAGE = "dna-workbench/opencravat:security-20261203"
+KIRI_OPENCRAVAT_IMAGE = "dna-workbench/opencravat:security-20261205"
 KIRI_RFMIX_IMAGE = "dna-workbench/rfmix:security-20261203"
 KIRI_NEXTFLOW_SOCKET = "/var/lib/kiri-daemon/.kiri/run/docker.sock"
-KIRI_NEXTFLOW_IMAGE = "dna-workbench/nextflow:security-1.0.11"
+KIRI_NEXTFLOW_IMAGE = "dna-workbench/nextflow:security-20261205"
 KIRI_DEEPVARIANT_IMAGE = "dna-workbench/deepvariant:security-1.0.11"
 DEEPVARIANT_GPU_PROBE = (
     "import tensorflow as tf; "
