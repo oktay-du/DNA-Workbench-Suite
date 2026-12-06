@@ -1298,6 +1298,31 @@ def _build_definitions():
         "dependency:status",
     )
     add(
+        "app.update.status",
+        "Read the installed Windows launcher version and update progress.",
+        obj(),
+        "app-update:status",
+    )
+    add(
+        "app.update.check",
+        "Check the configured release channel for a verified launcher update.",
+        obj({"include_preview": B}),
+        "app-update:check",
+        False,
+        ["public_release_lookup"],
+    )
+    add(
+        "app.update.install",
+        "Install the explicitly confirmed launcher version previously found on the selected channel.",
+        obj(
+            {"include_preview": B, "target": dict(S, maxLength=64), "confirmed": B},
+            ["target", "confirmed"],
+        ),
+        "app-update:install",
+        False,
+        ["download", "replaces_launcher"],
+    )
+    add(
         "dependency.install",
         "Install one declared optional tool using its existing pinned recipe; returns a background job.",
         obj({"tool": enum(on_demand.TOOLS), "license_reviewed": B}, ["tool"]),
@@ -1689,6 +1714,16 @@ def invoke(handler, args):
             }
         if action == "verify":
             return release_tools.verify()
+    if group == "app-update":
+        import dependency_manager
+
+        if action == "status":
+            return dependency_manager.update_status()
+        if action == "check":
+            return dependency_manager.review_update(args.get("include_preview", False))
+        return dependency_manager.install_reviewed_update(
+            args.get("include_preview", False), args["target"], args["confirmed"]
+        )
     if group == "sourcebatch":
         import source_batch
 

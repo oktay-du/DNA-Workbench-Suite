@@ -14,6 +14,7 @@ import { profileDetails } from "./profile-details";
 import { profileFiles } from "./profile-files";
 import type { PanelContext, ProfilePerson } from "./profile-panels";
 import { previewMessages } from "./preview-locales";
+import { updatePanel } from "./update-panel";
 import { workflowPanel, type Workflow } from "./workflows";
 
 type Person = ProfilePerson;
@@ -202,6 +203,8 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   const ancestry = ancestryPanel(panelContext);
   const intake = intakePanel(panelContext, () => providers);
   const backup = profileBackup(panelContext);
+  const updates = updatePanel(panelContext);
+  sidebar.append(updates.panel);
   const specialPanels = [intake, files, details, family, ancestry, backup];
   const openedWithAction = new WeakSet<HTMLDetailsElement>();
   for (const section of specialPanels) {
@@ -269,6 +272,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     jobFields.disabled = busy || !selectedPerson();
     for (const section of specialPanels) section.fields.disabled = busy || !selectedPerson();
     workflows.disable(busy || !selectedPerson());
+    updates.disable(busy);
     // Stop stays available during a guarded action so it can interrupt a stream,
     // but not while another stop request is already in flight.
     aiStopBtn.disabled = stopBusy;
@@ -391,6 +395,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     workflows.refreshLabels();
     files.refreshLabels();
     intake.refreshLabels();
+    updates.refreshLabels();
     ancestry.refreshLabels();
     family.refreshLabels();
     for (const choice of jobChoices.options) {

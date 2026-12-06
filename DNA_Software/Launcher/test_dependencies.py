@@ -122,6 +122,50 @@ class DependencyTests(unittest.TestCase):
         request.assert_not_called()
         self.assertIn("Check for a newer Windows application release", result["error"])
 
+    def test_reviewed_update_requires_consent_and_matching_channel(self):
+        review = {"latest": "v2.0.0-rc.4", "digest": "sha256:" + "a" * 64}
+        with (
+            patch.object(
+                dm, "update_status", return_value={"installed": "test", "blocked": ""}
+            ),
+            patch.object(dm, "assert_workspace_idle"),
+            patch.object(dm, "UPDATE_REVIEW", {True: review}),
+            patch.object(dm.threading, "Thread") as worker,
+        ):
+            with self.assertRaisesRegex(ValueError, "Confirm"):
+                dm.install_reviewed_update(True, "v2.0.0-rc.4", False)
+            with self.assertRaisesRegex(ValueError, "Check for updates"):
+                dm.install_reviewed_update(False, "v2.0.0-rc.4", True)
+            with self.assertRaisesRegex(ValueError, "Check for updates"):
+                dm.install_reviewed_update(True, "v2.0.0-rc.3", True)
+        worker.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher upgrade")
+    def test_reviewed_update_rechecks_digest_before_download(self):
+        launcher = self.base / "DNA_Launcher.exe"
+        launcher.write_bytes(b"synthetic launcher")
+        result = {
+            "items": {
+                "app": {
+                    "status": "Newer version available",
+                    "latest": "v2.0.0-rc.4",
+                    "assets": [{"digest": "sha256:" + "b" * 64}],
+                }
+            }
+        }
+        with (
+            patch.object(dm, "launcher_machine", return_value=0x8664),
+            patch.object(dm, "check_updates", return_value=result),
+            patch.object(dm, "stage") as stage,
+        ):
+            with self.assertRaisesRegex(ValueError, "available update changed"):
+                dm.upgrade_app(
+                    True,
+                    reviewed={"latest": "v2.0.0-rc.4", "digest": "sha256:" + "a" * 64},
+                )
+        stage.assert_not_called()
+        self.assertEqual(launcher.read_bytes(), b"synthetic launcher")
+
     def test_preview_discovery_and_launcher_staging(self):
         dm.LOCK.update(app_version="1.0.13", release_repository="example/suite")
         data = b"synthetic launcher"

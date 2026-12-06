@@ -6,7 +6,7 @@ import hardware
 """Public metadata and immutable update staging. No personal DNA is transmitted."""
 from portable_paths import distro_name
 from pathlib import Path
-import datetime, hashlib, os, re, subprocess, sys, urllib.parse, urllib.request
+import datetime, hashlib, os, re, subprocess, sys, threading, urllib.parse, urllib.request
 import fast_gzip as gzip
 import portable_json as json
 
@@ -16,6 +16,9 @@ STATE = ROOT / "DNA_software/user data/launcher/dependencies"
 STATE.mkdir(parents=True, exist_ok=True)
 LOCK = json.loads((APP / "install-lock.json").read_text(encoding="utf-8"))
 NOW = lambda: datetime.datetime.now().astimezone().isoformat()
+UPDATE_GUARD = threading.Lock()
+UPDATE_JOB = {}
+UPDATE_REVIEW = {}
 
 
 def write(path, obj):
@@ -301,8 +304,9 @@ def _verified_reference(path, expected, version, url, publisher_hash_verified):
     }
 
 
-def stage(ids):
-    checked = load(STATE / "updates.json", {}).get("items", {})
+def stage(ids, *, checked=None):
+    if checked is None:
+        checked = load(STATE / "updates.json", {}).get("items", {})
     results = []
     done_clinvar = set()
     for item in [i for i in all_items() if i["id"] in ids]:
@@ -505,7 +509,7 @@ def bootstrap_launcher(launcher):
     )
 
 
-def upgrade_app(include_preview=False):
+def upgrade_app(include_preview=False, *, reviewed=None):
     if os.name != "nt":
         raise ValueError("The launcher upgrade requires Windows x64")
     import msvcrt
@@ -521,9 +525,15 @@ def upgrade_app(include_preview=False):
         except OSError as error:
             raise RuntimeError("A launcher upgrade is already running") from error
         update = check_updates(["app"], include_preview)["items"]["app"]
+        if reviewed is not None and (
+            update["status"] != "Newer version available"
+            or update["latest"] != reviewed["latest"]
+            or update["assets"][0]["digest"] != reviewed["digest"]
+        ):
+            raise ValueError("The available update changed. Check for updates again.")
         if update["status"] != "Newer version available":
             return update
-        result = stage(["app"])["items"][0]
+        result = stage(["app"], checked={"app": update})["items"][0]
         if not result.get("publisher_hash_verified"):
             raise RuntimeError(
                 result.get("error", "Launcher update could not be verified")
@@ -535,6 +545,8 @@ def upgrade_app(include_preview=False):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if digest != result["sha256"] or launcher_machine(staged) != 0x8664:
             raise ValueError("Staged launcher failed its SHA-256 or x64 check")
+        if reviewed is not None:
+            assert_workspace_idle()
         backup = staged.with_name("DNA_Launcher.previous.exe")
         os.link(launcher, backup)
         try:
@@ -560,6 +572,95 @@ def upgrade_app(include_preview=False):
         )
         write(staged.parent / "manifest.json", result)
         return result
+
+
+def update_status():
+    import agent_control
+
+    installed = load(APP / "install-lock.json", LOCK)["app_version"]
+    blocked = ""
+    if os.name != "nt":
+        blocked = "Application updates here require Windows x64."
+    elif agent_control.GUI:
+        blocked = "Close the classic launcher and connect this preview to the headless workspace to install updates."
+    else:
+        try:
+            launcher = security_paths.contained(ROOT, "DNA_Launcher.exe")
+            if launcher_machine(launcher) != 0x8664:
+                blocked = "Application updates here require Windows x64."
+        except (OSError, ValueError):
+            blocked = "No Windows x64 launcher was found in this workspace."
+    with UPDATE_GUARD:
+        return {"installed": installed, "blocked": blocked, "job": dict(UPDATE_JOB)}
+
+
+def assert_workspace_idle():
+    import batch_intake, plugin_hub, suite_api, workflows
+
+    batch_intake.assert_idle()
+    workflows.assert_idle()
+    with suite_api.LOCK:
+        if any(process.poll() is None for process in suite_api.PROCESSES.values()):
+            raise RuntimeError("Wait for running jobs before installing an update.")
+    with plugin_hub.GUARD:
+        if plugin_hub.ACTIVE:
+            raise RuntimeError("Wait for running jobs before installing an update.")
+
+
+def review_update(include_preview):
+    status = update_status()
+    if status["blocked"] or status["installed"] != LOCK["app_version"]:
+        raise ValueError(status["blocked"] or "Restart the workspace to continue.")
+    with UPDATE_GUARD:
+        if UPDATE_JOB.get("phase") == "running":
+            raise ValueError("An application update is already running.")
+        UPDATE_REVIEW.clear()
+    online = check_updates(["app"], include_preview)["items"]["app"]
+    available = online["status"] == "Newer version available"
+    if available:
+        with UPDATE_GUARD:
+            UPDATE_REVIEW[include_preview] = {
+                "latest": online["latest"],
+                "digest": online["assets"][0]["digest"],
+            }
+    return {
+        "installed": status["installed"],
+        "latest": online["latest"],
+        "available": available,
+        "status": online["status"],
+    }
+
+
+def install_reviewed_update(include_preview, target, confirmed):
+    if not confirmed:
+        raise ValueError("Confirm the selected update before installing.")
+    status = update_status()
+    if status["blocked"] or status["installed"] != LOCK["app_version"]:
+        raise ValueError(status["blocked"] or "Restart the workspace to continue.")
+    assert_workspace_idle()
+    with UPDATE_GUARD:
+        review = UPDATE_REVIEW.get(include_preview)
+        if (
+            UPDATE_JOB.get("phase") == "running"
+            or not review
+            or review["latest"] != target
+        ):
+            raise ValueError("Check for updates again before installing.")
+        UPDATE_REVIEW.clear()
+        UPDATE_JOB.update(phase="running", target=target, error="")
+
+    def run():
+        try:
+            upgrade_app(include_preview, reviewed=review)
+        except Exception as error:
+            with UPDATE_GUARD:
+                UPDATE_JOB.update(phase="failed", error=str(error))
+        else:
+            with UPDATE_GUARD:
+                UPDATE_JOB.update(phase="installed")
+
+    threading.Thread(target=run, name="launcher-update").start()
+    return update_status()
 
 
 def stage_clinvar(item):
