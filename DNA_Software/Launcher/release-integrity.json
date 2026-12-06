@@ -1,5 +1,5 @@
 {
-  "version": "2.0.2",
+  "version": "2.0.3",
   "files": [
     {
       "path": "requirements-desktop.txt",
@@ -179,7 +179,7 @@
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
-      "sha256": "861f6b164e64c967a3fe2521693a6bbb35b673f6e79b00de75bf2893f188395f"
+      "sha256": "eb0f1524bd87c8fabbdf6c80b10b5580ee94bca675bdc833a1e0543ad228e656"
     },
     {
       "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -859,7 +859,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "82e93cde5c2ef235ebb48370ef516426b9f50b5423aed499055337f923457fc5"
+      "sha256": "bc3877346fc0e2459d88dc9584c4d6890d7ed721be711dfdc7561e336aaaf205"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",

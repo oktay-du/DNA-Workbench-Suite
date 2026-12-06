@@ -207,12 +207,6 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   sidebar.append(updates.panel);
   const specialPanels = [intake, files, details, family, ancestry, backup];
   const openedWithAction = new WeakSet<HTMLDetailsElement>();
-  for (const section of specialPanels) {
-    section.panel.addEventListener("toggle", () => {
-      if (openedWithAction.delete(section.panel)) return;
-      if (section.panel.open && selectedPerson() && !actionBusy && !stopBusy) void withGuard(section.load);
-    });
-  }
   main.append(workflows.panel, ...specialPanels.map((section) => section.panel),
     metaBox, reportList, answerTitle, answer, sources, jobsPanel, error);
 
@@ -229,6 +223,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   let inspectionJob = "";
   let selectionLimitExceeded = false;
   let classicRoutes: string[] = [];
+  const pendingPanels = new Map<HTMLDetailsElement, () => Promise<void>>();
   function t(label: string): string {
     return presentation?.messages[label] ?? label;
   }
@@ -248,12 +243,17 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     return personSelect.value;
   }
 
+  function syncReportControls(): void {
+    const canUseProfile = !actionBusy && !stopBusy && Boolean(selectedPerson());
+    loadMeta.disabled = !canUseProfile;
+    searchBtn.disabled = !canUseProfile || !searchBox.value.trim();
+    askBtn.disabled = !canUseProfile || !question.value.trim();
+    streamBtn.disabled = askBtn.disabled;
+  }
+
   function syncControls(): void {
     const busy = actionBusy || stopBusy;
-    loadMeta.disabled = busy;
-    searchBtn.disabled = busy;
-    askBtn.disabled = busy;
-    streamBtn.disabled = busy;
+    syncReportControls();
     sampleCreateBtn.disabled = busy;
     aiStatusBtn.disabled = busy;
     const canPick = !busy && Boolean(selectedPerson());
@@ -281,7 +281,32 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   function setBusy(busy: boolean): void {
     actionBusy = busy;
     syncControls();
+    if (!busy) queueMicrotask(loadPendingPanel);
   }
+
+  searchBox.addEventListener("input", syncReportControls);
+  question.addEventListener("input", syncReportControls);
+
+  function loadPendingPanel(): void {
+    if (actionBusy || stopBusy) return;
+    const next = pendingPanels.entries().next();
+    if (next.done) return;
+    const [panel, load] = next.value;
+    pendingPanels.delete(panel);
+    if (panel.open) void withGuard(load);
+    else queueMicrotask(loadPendingPanel);
+  }
+
+  function loadOnOpen(panel: HTMLDetailsElement, load: () => Promise<void>, ready = () => Boolean(selectedPerson())): void {
+    panel.addEventListener("toggle", () => {
+      if (openedWithAction.delete(panel)) return;
+      if (panel.open && ready()) pendingPanels.set(panel, load);
+      else pendingPanels.delete(panel);
+      loadPendingPanel();
+    });
+  }
+
+  for (const section of specialPanels) loadOnOpen(section.panel, section.load);
 
   async function refreshPeople(preferredId?: string): Promise<void> {
     const listed = await client.execute<{ people: Person[]; providers?: string[]; catalog?: { tasks: Workflow[] } }>("workspace.snapshot");
@@ -342,6 +367,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     const reports = document.reports || [];
     if (!reports.length) {
       reportList.append(el("li", { className: "muted", label: "No completed result yet." }));
+      applyLabels(reportList);
       return;
     }
     for (const report of reports) {
@@ -435,10 +461,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   languageSelect.addEventListener("change", updatePresentation);
   themeSelect.addEventListener("change", updatePresentation);
 
-  classicPanel.addEventListener("toggle", () => {
-    if (!classicPanel.open || classicRoutes.length || actionBusy || stopBusy) return;
-    void withGuard(loadClassicRoutes);
-  });
+  loadOnOpen(classicPanel, loadClassicRoutes, () => !classicRoutes.length);
   async function loadClassicRoutes(): Promise<void> {
     const result = await client.execute<{ routes: string[] }>("ui.routes");
     classicRoutes = result.routes;
@@ -508,14 +531,16 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   }
 
   async function showJob(job: string): Promise<void> {
-    jobsPanel.open = true;
+    if (!jobsPanel.open) {
+      openedWithAction.add(jobsPanel);
+      jobsPanel.open = true;
+    }
+    pendingPanels.delete(jobsPanel);
     await loadJobs(job);
     jobsPanel.scrollIntoView({ block: "nearest" });
   }
 
-  jobsPanel.addEventListener("toggle", () => {
-    if (jobsPanel.open && selectedPerson() && !actionBusy && !stopBusy) void withGuard(loadJobs);
-  });
+  loadOnOpen(jobsPanel, loadJobs);
   jobChoices.addEventListener("change", () => syncJobSelection());
   resultChoices.addEventListener("change", () => {
     reportOutput.replaceChildren();
@@ -538,13 +563,14 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       syncJobSelection(false);
     }
     jobOutput.textContent = [JSON.stringify(result.status, null, 2), result.log, result.errors].filter(Boolean).join("\n\n");
-    const artifacts = (result.artifacts ?? []).filter(({ name }) => isHtmlReport(name) || /\.(txt|json|csv|tsv|md)$/i.test(name));
+    const artifacts = new Set((result.artifacts ?? []).map(({ name }) => name)
+      .filter((name) => isHtmlReport(name) || /\.(txt|json|csv|tsv|md)$/i.test(name)));
     if (jobChoices.value.startsWith("transfer_") && result.status?.status === "Complete") {
-      artifacts.push({ name: "result.json" });
+      artifacts.add("result.json");
     }
-    resultChoices.replaceChildren(...artifacts.map((artifact) => el("option", { value: artifact.name, text: artifact.name })));
-    if (artifacts.some((artifact) => artifact.name === file)) resultChoices.value = file;
-    resultTools.hidden = artifacts.length === 0;
+    resultChoices.replaceChildren(...Array.from(artifacts, (name) => el("option", { value: name, text: name })));
+    if (artifacts.has(file)) resultChoices.value = file;
+    resultTools.hidden = artifacts.size === 0;
     resultRead.disabled = resultTools.hidden;
     if (resultTools.hidden) {
       jobOutput.textContent = [jobOutput.textContent, t("No results yet.")].filter(Boolean).join("\n\n");
@@ -601,9 +627,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     selectMemory(id);
   }
 
-  memoryPanel.addEventListener("toggle", () => {
-    if (memoryPanel.open && selectedPerson() && !actionBusy && !stopBusy) void withGuard(() => loadMemory());
-  });
+  loadOnOpen(memoryPanel, loadMemory);
   memoryList.addEventListener("change", () => selectMemory(memoryList.value));
   newNote.addEventListener("click", () => selectMemory());
   saveNote.addEventListener("click", () => withGuard(async () => {
@@ -626,13 +650,12 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     if (!entry || !window.confirm(t("Delete selected entry?"))) return;
     void withGuard(async () => {
       await client.execute("ai.memory.delete", { person: selectedPerson(), entry });
-      lastExchange = "";
-      answer.textContent = "";
-      sources.replaceChildren();
       await loadMemory();
     });
   });
   function clearProfileContext(): void {
+    searchBox.value = "";
+    question.value = "";
     lastExchange = "";
     useMemory.checked = false;
     saved = [];
@@ -653,16 +676,32 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     reportList.replaceChildren();
     metaBox.replaceChildren();
   }
-  async function loadOpenSpecialPanels(): Promise<void> {
-    for (const section of specialPanels) if (section.panel.open) await section.load();
+  async function loadProfileContext(): Promise<void> {
+    const person = selectedPerson();
+    if (!person) return;
+    const operations: Array<Promise<void>> = [
+      client.reportMetadata(person).then(renderReports),
+    ];
+    if (memoryPanel.open) {
+      pendingPanels.delete(memoryPanel);
+      operations.push(loadMemory());
+    }
+    if (jobsPanel.open) {
+      pendingPanels.delete(jobsPanel);
+      operations.push(loadJobs());
+    }
+    for (const section of specialPanels) {
+      if (!section.panel.open) continue;
+      pendingPanels.delete(section.panel);
+      operations.push(section.load());
+    }
+    const results = await Promise.allSettled(operations);
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed?.status === "rejected") throw failed.reason;
   }
   personSelect.addEventListener("change", () => withGuard(async () => {
     clearProfileContext();
-    if (!selectedPerson()) return;
-    renderReports(await client.reportMetadata(selectedPerson()));
-    if (memoryPanel.open) await loadMemory();
-    if (jobsPanel.open) await loadJobs();
-    await loadOpenSpecialPanels();
+    await loadProfileContext();
   }));
 
   createForm.addEventListener("submit", (event) => {
@@ -675,10 +714,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       clearProfileContext();
       profileName.value = "";
       createProfile.open = false;
-      renderReports(await client.reportMetadata(selectedPerson()));
-      if (memoryPanel.open) await loadMemory();
-      if (jobsPanel.open) await loadJobs();
-      await loadOpenSpecialPanels();
+      await loadProfileContext();
     });
   });
 
@@ -694,13 +730,14 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   searchBtn.addEventListener("click", () =>
     withGuard(async () => {
       const result = await client.search(selectedPerson(), searchBox.value);
+      const hits = result.hits ?? [];
       renderSources(result.sources || []);
-      answer.textContent = (result.hits || [])
+      answer.textContent = hits
         .map((hit) => `${hit.job} (${hit.task}) · ${hit.snippet || ""}`)
-        .join("\n");
+        .join("\n") || t("No results yet.");
       metaBox.replaceChildren(
         el("div", {
-          text: `search hits=${(result.hits || []).length} revision=${result.revision || "—"}`,
+          text: `search hits=${hits.length} revision=${result.revision || "—"}`,
         }),
       );
     }),
@@ -770,18 +807,21 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   sampleCreateBtn.addEventListener("click", () =>
     withGuard(async () => {
+      const previous = selectedPerson();
       await client.sampleCreate();
-      await refreshPeople();
-      clearProfileContext();
-      if (!selectedPerson()) {
+      await refreshPeople(previous);
+      const person = selectedPerson();
+      if (!person) {
+        if (previous) clearProfileContext();
         showError("Create a profile first.");
         return;
       }
-      const document = await client.reportMetadata(selectedPerson());
-      renderReports(document);
-      if (memoryPanel.open) await loadMemory();
-      if (jobsPanel.open) await loadJobs();
-      await loadOpenSpecialPanels();
+      if (person !== previous) {
+        clearProfileContext();
+        await loadProfileContext();
+      } else {
+        renderReports(await client.reportMetadata(person));
+      }
       answer.textContent = t("Four demo profiles, small files");
       sources.replaceChildren();
       metaBox.replaceChildren(el("div", { text: "sample.create completed (synthetic only)" }));
@@ -817,6 +857,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       } finally {
         stopBusy = false;
         syncControls();
+        queueMicrotask(loadPendingPanel);
       }
     })();
   });
