@@ -169,11 +169,11 @@
   },
   {
     "path": "DNA_Software/Launcher/dependency_manager.py",
-    "sha256": "0f104bf46fef6baa30a10ea16538418fbc3eb2dc8940fa2e325846a5ed23c21e"
+    "sha256": "57e1cb1df8ff19a7159e8340205bfdfb559b5d2ac6826e6074bef66ccc073aec"
   },
   {
     "path": "DNA_Software/Launcher/install-lock.json",
-    "sha256": "f1f98662e3c8e0fdd1185aff25858ee2c2b21317fce329e56f5be1e75ffb037a"
+    "sha256": "861f6b164e64c967a3fe2521693a6bbb35b673f6e79b00de75bf2893f188395f"
   },
   {
     "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -221,7 +221,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_dependencies.py",
-    "sha256": "4f910aec97039f7418ab139f398160b74b7bd7d27f79ba0c30b1325cad8f3f8b"
+    "sha256": "a1d58096184bd7eee710fb0470294db55ac651513c6b5a68e88dbc3fc5fc4001"
   },
   {
     "path": "DNA_Software/Launcher/matching.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "0e66d3285f8e7c2e3993d496667478ca46707bac5a962a75e4003a62ba458165"
+    "sha256": "0e31fc5f6fab548699351f07d8c46f00d552d8ae7da6d33406da9be56c43f028"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -833,7 +833,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "fece1ae98ae8b29aff4f62725e287cecee6624fbd9fbe2a5607f3df9e7e6933d"
+    "sha256": "82e93cde5c2ef235ebb48370ef516426b9f50b5423aed499055337f923457fc5"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -1865,7 +1865,7 @@
   },
   {
     "path": "docs/VERSIONS.md",
-    "sha256": "dfd5e0240f85c554d31281719bc30fda7f75f7e0d88b36541bca0edae1f9cf11"
+    "sha256": "f2d90e1032bd67309682b825999c98d43f4c9de04f28bf8a4ea8cecd8eb7ed78"
   },
   {
     "path": "docs/WORKFLOWS.md",
@@ -2173,7 +2173,7 @@
   },
   {
     "path": "docs/software-data-catalog.json",
-    "sha256": "3a1ced37412896fef7944c1b2a3726639d85b8a62af2a0aeb1e1199b34925354"
+    "sha256": "a911dd4e594b6f830d4c0a4374e186fafff610c76af0452e0159aedd213d3a9c"
   },
   {
     "path": "site/i18n/am.json",

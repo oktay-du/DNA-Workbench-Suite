@@ -1,5 +1,5 @@
 {
-  "version": "2.0.1",
+  "version": "2.0.2",
   "files": [
     {
       "path": "requirements-desktop.txt",
@@ -175,11 +175,11 @@
     },
     {
       "path": "DNA_Software/Launcher/dependency_manager.py",
-      "sha256": "bbbafa0164f0db8c018134c66a2d3d8e037daf19e73ba9df1784693edf8a6172"
+      "sha256": "57e1cb1df8ff19a7159e8340205bfdfb559b5d2ac6826e6074bef66ccc073aec"
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
-      "sha256": "e170b241f8c80c92a087c99ee898c94dc503c969b81f8837b43f8d99eba2f1a8"
+      "sha256": "861f6b164e64c967a3fe2521693a6bbb35b673f6e79b00de75bf2893f188395f"
     },
     {
       "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -227,7 +227,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_dependencies.py",
-      "sha256": "f6ad0d61e403b6df8eba080d8911e673e7e26fe48184df8367d6923c029cb23a"
+      "sha256": "a1d58096184bd7eee710fb0470294db55ac651513c6b5a68e88dbc3fc5fc4001"
     },
     {
       "path": "DNA_Software/Launcher/matching.py",
@@ -859,7 +859,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "90c1b9154d836c4ba58640f27323c8ca2a3542f83e16beb00bea601ec00dd76a"
+      "sha256": "82e93cde5c2ef235ebb48370ef516426b9f50b5423aed499055337f923457fc5"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",

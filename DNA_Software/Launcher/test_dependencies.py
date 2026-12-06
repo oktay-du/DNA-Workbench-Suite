@@ -354,6 +354,7 @@ class DependencyTests(unittest.TestCase):
                 raise RuntimeError("Synthetic bootstrap failure")
 
         with (
+            patch.object(dm, "APP", self.base),
             patch.object(
                 dm,
                 "check_updates",
@@ -369,10 +370,137 @@ class DependencyTests(unittest.TestCase):
             patch.object(dm, "stage", return_value={"items": [result]}),
             patch.object(dm, "bootstrap_launcher", side_effect=boot),
         ):
+            dm.write(self.base / "install-lock.json", {"app_version": "2.0.0-rc.2"})
             with self.assertRaisesRegex(RuntimeError, "Synthetic bootstrap failure"):
                 dm.upgrade_app(include_preview=True)
         self.assertEqual(boots, [new, original])
         self.assertEqual(launcher.read_bytes(), original)
+
+    def test_app_activation_and_recovery_outcomes(self):
+        scenarios = {
+            "invalid installed version": ("not a version", "", None),
+            "already installed": ("2.0.2", "", None),
+            "hard links unavailable": ("2.0.1", "", "Application upgraded"),
+            "backup unavailable": (
+                "2.0.1",
+                "Could not replace",
+                "Application upgrade could not start",
+            ),
+            "backup corrupted": (
+                "2.0.1",
+                "recovery launcher failed",
+                "Application upgrade could not start",
+            ),
+            "swap blocked": (
+                "2.0.1",
+                "Could not replace",
+                "Application upgrade could not start",
+            ),
+            "wrong installed version": (
+                "2.0.1",
+                "previous version was restored",
+                "Application update rolled back",
+            ),
+            "backup changed during install": (
+                "2.0.1",
+                "Recovery could not be verified",
+                "Application recovery required",
+            ),
+            "wrong restored version": (
+                "2.0.1",
+                "could not be restored",
+                "Application recovery required",
+            ),
+            "manifest write failed": ("2.0.1", "", "Application upgraded"),
+        }
+        for name, (installed, message, status) in scenarios.items():
+            with (
+                self.subTest(name=name),
+                tempfile.TemporaryDirectory(dir=self.base) as directory,
+            ):
+                root = Path(directory)
+                launcher = root / "launcher.exe"
+                staged = root / "candidate.exe"
+                backup = root / "DNA_Launcher.previous.exe"
+                manifest = root / "manifest.json"
+                lock = root / "install-lock.json"
+                launcher.write_bytes(b"old")
+                staged.write_bytes(b"new")
+                dm.write(lock, {"app_version": installed})
+                real_link, real_replace = os.link, Path.replace
+
+                def link(source, target):
+                    if name == "hard links unavailable":
+                        raise OSError("No support for hard links")
+                    if name == "backup unavailable":
+                        raise FileExistsError(str(target))
+                    if name in {"backup corrupted", "backup changed during install"}:
+                        target.write_bytes(
+                            b"bad"
+                            if name == "backup corrupted"
+                            else source.read_bytes()
+                        )
+                        return
+                    real_link(source, target)
+
+                def replace(source, target):
+                    if name == "swap blocked" and source == staged:
+                        raise PermissionError("Launcher held open")
+                    if name == "manifest write failed" and target == manifest:
+                        raise PermissionError("Manifest held open")
+                    return real_replace(source, target)
+
+                def boot(path):
+                    if path.read_bytes() == b"new":
+                        if name == "backup changed during install":
+                            backup.write_bytes(b"damaged")
+                        bad_version = name in {
+                            "wrong installed version",
+                            "backup changed during install",
+                            "wrong restored version",
+                        }
+                        dm.write(
+                            lock, {"app_version": "2.0.3" if bad_version else "2.0.2"}
+                        )
+                    elif name != "wrong restored version":
+                        dm.write(lock, {"app_version": "2.0.1"})
+
+                result = {}
+                with (
+                    patch.object(dm, "APP", root),
+                    patch.object(dm.os, "link", side_effect=link),
+                    patch.object(Path, "replace", replace),
+                    patch.object(dm, "bootstrap_launcher", side_effect=boot),
+                ):
+                    args = (launcher, staged, {"latest": "v2.0.2"}, result)
+                    if status is None:
+                        with self.assertRaises(ValueError):
+                            dm.activate_launcher(*args)
+                    elif message:
+                        with self.assertRaisesRegex(RuntimeError, message):
+                            dm.activate_launcher(*args)
+                    else:
+                        dm.activate_launcher(*args)
+
+                self.assertEqual(result.get("status"), status)
+                expected = (
+                    b"new"
+                    if status == "Application upgraded"
+                    or name == "backup changed during install"
+                    else b"old"
+                )
+                self.assertEqual(launcher.read_bytes(), expected)
+                if name == "manifest write failed":
+                    self.assertIn("Manifest held open", result["manifest_warning"])
+                elif status is not None:
+                    self.assertEqual(dm.load(manifest, {})["status"], status)
+                if name in {
+                    "wrong installed version",
+                    "wrong restored version",
+                    "swap blocked",
+                    "hard links unavailable",
+                }:
+                    self.assertEqual(backup.read_bytes(), b"old")
 
     def test_clinvar_md5_is_not_claimed_as_publisher_authentication(self):
         import gzip

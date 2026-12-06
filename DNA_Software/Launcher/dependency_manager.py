@@ -6,7 +6,8 @@ import hardware
 """Public metadata and immutable update staging. No personal DNA is transmitted."""
 from portable_paths import distro_name
 from pathlib import Path
-import datetime, hashlib, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request, uuid
+import datetime, hashlib, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, uuid
+from contextlib import suppress
 import fast_gzip as gzip
 import portable_json as json
 
@@ -511,6 +512,110 @@ def bootstrap_launcher(launcher):
     )
 
 
+def launcher_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def preserve_launcher(source, destination):
+    try:
+        os.link(source, destination)
+    except FileExistsError:
+        raise
+    except OSError:
+        with source.open("rb") as incoming, destination.open("xb") as outgoing:
+            try:
+                shutil.copyfileobj(incoming, outgoing)
+                outgoing.flush()
+                os.fsync(outgoing.fileno())
+            except OSError:
+                with suppress(OSError):
+                    outgoing.close()
+                with suppress(OSError):
+                    destination.unlink(missing_ok=True)
+                raise
+
+
+def installed_app_version():
+    lock = load(APP / "install-lock.json", {})
+    installed = lock.get("app_version") if isinstance(lock, dict) else None
+    if not isinstance(installed, str):
+        raise ValueError("The installed application version could not be verified.")
+    return app_version(installed)
+
+
+def record_upgrade(manifest, result):
+    try:
+        write(manifest, result)
+    except OSError as error:
+        result["manifest_warning"] = str(error)
+
+
+def activate_launcher(launcher, staged, update, result):
+    original_version = installed_app_version()
+    if app_version(update["latest"]) <= original_version:
+        raise ValueError(
+            "The selected release is no longer newer than the installed version."
+        )
+
+    original_digest = launcher_digest(launcher)
+    backup = staged.with_name("DNA_Launcher.previous.exe")
+    manifest = staged.parent / "manifest.json"
+    result["backup"] = str(backup)
+    try:
+        preserve_launcher(launcher, backup)
+        if launcher_digest(backup) != original_digest:
+            raise ValueError("The recovery launcher failed its SHA-256 check.")
+        staged.replace(launcher)
+    except (OSError, ValueError) as error:
+        result.update(status="Application upgrade could not start", error=str(error))
+        record_upgrade(manifest, result)
+        raise RuntimeError(
+            f"Could not replace the current launcher: {error}"
+        ) from error
+
+    try:
+        bootstrap_launcher(launcher)
+        if installed_app_version() != app_version(update["latest"]):
+            raise ValueError(
+                "The installed version does not match the selected release"
+            )
+    except Exception as error:
+        try:
+            if launcher_digest(backup) != original_digest:
+                raise ValueError("The recovery launcher failed its SHA-256 check.")
+            restore = staged.with_name("DNA_Launcher.restore.exe")
+            preserve_launcher(backup, restore)
+            if launcher_digest(restore) != original_digest:
+                raise ValueError(
+                    "The staged recovery launcher failed its SHA-256 check."
+                )
+            restore.replace(launcher)
+            if launcher_digest(launcher) != original_digest:
+                raise ValueError("The restored launcher failed its SHA-256 check.")
+            bootstrap_launcher(launcher)
+            if installed_app_version() != original_version:
+                raise ValueError("The application version could not be restored.")
+        except Exception as recovery_error:
+            message = (
+                f"Update failed: {str(error).rstrip('.')}. Recovery could not be verified: "
+                f"{str(recovery_error).rstrip('.')}. Recovery launcher: {backup}"
+            )
+            result.update(status="Application recovery required", error=message)
+            record_upgrade(manifest, result)
+            raise RuntimeError(message) from recovery_error
+        message = f"Update failed: {str(error).rstrip('.')}. The previous version was restored."
+        result.update(
+            status="Application update rolled back", path=str(launcher), error=message
+        )
+        record_upgrade(manifest, result)
+        raise RuntimeError(message) from error
+
+    result.update(status="Application upgraded", path=str(launcher))
+    record_upgrade(manifest, result)
+    return result
+
+
 def upgrade_app(include_preview=False, *, reviewed=None):
     if os.name != "nt":
         raise ValueError("The launcher upgrade requires Windows x64")
@@ -545,37 +650,14 @@ def upgrade_app(include_preview=False, *, reviewed=None):
         staged = security_paths.contained(
             ROOT, Path(result["path"]).relative_to(ROOT).as_posix()
         )
-        with staged.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if digest != result["sha256"] or launcher_machine(staged) != 0x8664:
+        if (
+            launcher_digest(staged) != result["sha256"]
+            or launcher_machine(staged) != 0x8664
+        ):
             raise ValueError("Staged launcher failed its SHA-256 or x64 check")
         if reviewed is not None:
             assert_workspace_idle()
-        backup = staged.with_name("DNA_Launcher.previous.exe")
-        os.link(launcher, backup)
-        try:
-            staged.replace(launcher)
-        except OSError as error:
-            backup.unlink()
-            raise RuntimeError(
-                "Close DNA Workbench before replacing its launcher"
-            ) from error
-        try:
-            bootstrap_launcher(launcher)
-            installed = load(APP / "install-lock.json", {})["app_version"]
-            if app_version(installed) != app_version(update["latest"]):
-                raise ValueError(
-                    "The installed version does not match the selected release"
-                )
-        except Exception:
-            backup.replace(launcher)
-            bootstrap_launcher(launcher)
-            raise
-        result.update(
-            status="Application upgraded", path=str(launcher), backup=str(backup)
-        )
-        write(staged.parent / "manifest.json", result)
-        return result
+        return activate_launcher(launcher, staged, update, result)
 
 
 def update_status():
