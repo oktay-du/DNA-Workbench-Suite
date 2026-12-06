@@ -159,8 +159,8 @@
     },
     {
       "path": "docs/VERSIONS.md",
-      "sha256": "48e1b57b2ecd6cd36b6bd3a873eb6ab79c91293786d96debf4156a6ead777e96",
-      "bytes": 28371
+      "sha256": "a8a9bade919b36fb9c8324522c53b3c29937162a90685a78f7cc2bd1207fdde9",
+      "bytes": 28366
     },
     {
       "path": "docs/WORKFLOWS.md",
@@ -544,8 +544,8 @@
     },
     {
       "path": "docs/software-data-catalog.json",
-      "sha256": "185e148ba2098bb7a3a6d95197efdae52c422e951c463ffb71edb37434abf4d4",
-      "bytes": 123831
+      "sha256": "b6071c17aeff692731b5b621ae637f73691df785a7760359f90cb37e8dd45bbd",
+      "bytes": 123826
     },
     {
       "path": "site/i18n/am.json",
