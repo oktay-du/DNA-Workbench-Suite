@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 HOST_TOOLS = {
+    "curl.exe": "System32/curl.exe",
     "wsl.exe": "System32/wsl.exe",
     "powershell.exe": "System32/WindowsPowerShell/v1.0/powershell.exe",
     "cmd.exe": "System32/cmd.exe",

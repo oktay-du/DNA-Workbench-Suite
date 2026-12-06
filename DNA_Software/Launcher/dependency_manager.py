@@ -6,7 +6,7 @@ import hardware
 """Public metadata and immutable update staging. No personal DNA is transmitted."""
 from portable_paths import distro_name
 from pathlib import Path
-import datetime, hashlib, os, re, subprocess, sys, urllib.request
+import datetime, hashlib, os, re, subprocess, sys, urllib.parse, urllib.request
 import fast_gzip as gzip
 import portable_json as json
 
@@ -50,6 +50,71 @@ def get(url, method="GET"):
 
 def version(value):
     return tuple(int(n) for n in re.findall(r"\d+", value)[:4])
+
+
+def app_version(value):
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?", value)
+    if not match:
+        raise ValueError("Unsupported application release version")
+    major, minor, patch, channel, sequence = match.groups()
+    rank = {"alpha": 0, "beta": 1, "rc": 2, None: 3}
+    return (int(major), int(minor), int(patch), rank[channel], int(sequence or 0))
+
+
+def app_get(url):
+    return network_io.open_windows_release(url) if os.name == "nt" else get(url)
+
+
+def app_asset(release):
+    repo = LOCK["release_repository"]
+    tag = urllib.parse.quote(release["tag_name"], safe="")
+    url = f"https://github.com/{repo}/releases/download/{tag}/DNA_Launcher.exe"
+    return next(
+        (
+            asset
+            for asset in release.get("assets", [])
+            if asset.get("name") == "DNA_Launcher.exe"
+            and asset.get("browser_download_url") == url
+            and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", asset.get("digest") or "")
+            and type(asset.get("size")) is int
+            and 0 < asset["size"] <= 256 * 1024 * 1024
+        ),
+        None,
+    )
+
+
+def check_app(item, result, include_preview):
+    repo = LOCK.get("release_repository", "")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("No valid public release repository has been configured")
+    endpoint = f"https://api.github.com/repos/{repo}/releases"
+    with app_get(
+        endpoint + ("?per_page=20" if include_preview else "/latest")
+    ) as response:
+        data = json.load(response)
+    eligible = []
+    for release in data if include_preview else [data]:
+        if release.get("draft") or (release.get("prerelease") and not include_preview):
+            continue
+        try:
+            key = app_version(release["tag_name"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        eligible.append((key, release))
+    installed = app_version(item["version"])
+    result["status"] = (
+        "No newer release found" if include_preview else "No newer stable release found"
+    )
+    if not eligible:
+        return
+    key, release = max(eligible, key=lambda candidate: candidate[0])
+    asset = app_asset(release)
+    result.update(latest=release["tag_name"], release_url=release.get("html_url", ""))
+    if key > installed:
+        if asset is None:
+            result["status"] = "Release has no verified Windows x64 launcher"
+        else:
+            result.update(status="Newer version available", assets=[asset])
 
 
 def all_items():
@@ -138,7 +203,7 @@ def snapshot():
     }
 
 
-def check_updates(ids):
+def check_updates(ids, include_preview=False):
     selected = [i for i in all_items() if i["id"] in ids]
     previous = load(STATE / "updates.json", {}).get("items", {})
     repos = {}
@@ -153,10 +218,9 @@ def check_updates(ids):
             "latest": item.get("version", "Unknown"),
         }
         try:
-            if item["id"] == "app" and not LOCK.get("release_repository"):
-                raise ValueError(
-                    "No public release repository has yet been configured."
-                )
+            if item["id"] == "app":
+                check_app(item, r, include_preview)
+                return item["id"], r
             match = re.match(r"https://github.com/([^/]+/[^/]+)/*$", source)
             if match:
                 repo = match[1]
@@ -243,15 +307,14 @@ def stage(ids):
     done_clinvar = set()
     for item in [i for i in all_items() if i["id"] in ids]:
         result = {"id": item["id"], "status": "Failed"}
+        part = None
         try:
-            if item["id"] == "app" and not LOCK.get("release_repository"):
-                raise ValueError(
-                    "No public release repository has yet been configured."
-                )
+            is_app = item["id"] == "app"
             if item.get("license_notice"):
                 raise ValueError(item["license_notice"])
-            if item["url"].startswith("https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_"):
-                base = item["url"].removesuffix(".tbi")
+            item_url = item.get("url", "")
+            if item_url.startswith("https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_"):
+                base = item_url.removesuffix(".tbi")
                 if base not in done_clinvar:
                     results.append(stage_clinvar(item))
                     done_clinvar.add(base)
@@ -259,7 +322,24 @@ def stage(ids):
             update = checked.get(item["id"], {})
             latest = update.get("latest", "")
             asset = None
-            if update.get("status") == "Newer version available":
+            if is_app:
+                if update.get("status") != "Newer version available" or app_version(
+                    latest
+                ) <= app_version(item["version"]):
+                    raise ValueError(
+                        "Check for a newer Windows application release first"
+                    )
+                asset = app_asset(
+                    {"tag_name": latest, "assets": update.get("assets", [])}
+                )
+                if asset is None:
+                    raise ValueError(
+                        "No verified Windows launcher in the selected release"
+                    )
+                url = asset["browser_download_url"]
+                expected = asset["digest"].split(":", 1)[1]
+                name, size, v = asset["name"], asset["size"], latest
+            elif update.get("status") == "Newer version available":
                 target_name = item["name"].replace(
                     item.get("version", "").lstrip("v"), latest.lstrip("v")
                 )
@@ -351,7 +431,8 @@ def stage(ids):
             sha = hashlib.sha256()
             md5 = hashlib.md5(usedforsecurity=False)
             count = 0
-            with get(url) as response, part.open("wb") as out:
+            download = app_get if is_app else get
+            with download(url) as response, part.open("xb" if is_app else "wb") as out:
                 while True:
                     block = response.read(8 * 1024 * 1024)
                     if not block:
@@ -360,6 +441,10 @@ def stage(ids):
                     sha.update(block)
                     md5.update(block)
                     count += len(block)
+                    if is_app and count > size:
+                        raise ValueError(
+                            "Application download exceeded its published size"
+                        )
             if size and count != int(size):
                 raise ValueError("Download size is different.")
             if expected and sha.hexdigest().lower() != expected.lower():
@@ -387,12 +472,94 @@ def stage(ids):
             write(dest.parent / "manifest.json", result)
         except Exception as e:
             result["error"] = str(e)
+        finally:
+            if is_app and part is not None:
+                part.unlink(missing_ok=True)
         results.append(result)
     write(STATE / "downloads.json", {"finished": NOW(), "items": results})
     return {
         "items": results,
         "note": "Active versions and personal DNA were not overwritten.",
     }
+
+
+def launcher_machine(path):
+    with path.open("rb") as stream:
+        header = stream.read(64)
+        if len(header) != 64 or header[:2] != b"MZ":
+            raise ValueError("Update is not a Windows executable")
+        stream.seek(int.from_bytes(header[60:64], "little"))
+        signature = stream.read(6)
+    if len(signature) != 6 or signature[:4] != b"PE\x00\x00":
+        raise ValueError("Update is not a Windows executable")
+    return int.from_bytes(signature[4:], "little")
+
+
+def bootstrap_launcher(launcher):
+    subprocess.run(
+        [str(launcher), "--bootstrap-check"],
+        cwd=ROOT,
+        check=True,
+        timeout=90,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+
+
+def upgrade_app(include_preview=False):
+    if os.name != "nt":
+        raise ValueError("The launcher upgrade requires Windows x64")
+    import msvcrt
+
+    launcher = security_paths.contained(ROOT, "DNA_Launcher.exe")
+    if launcher_machine(launcher) != 0x8664:
+        raise ValueError("The launcher upgrade requires Windows x64")
+    lock = security_paths.contained(ROOT, "DNA_Software/Updates/app/.upgrade.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a+b") as handle:
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as error:
+            raise RuntimeError("A launcher upgrade is already running") from error
+        update = check_updates(["app"], include_preview)["items"]["app"]
+        if update["status"] != "Newer version available":
+            return update
+        result = stage(["app"])["items"][0]
+        if not result.get("publisher_hash_verified"):
+            raise RuntimeError(
+                result.get("error", "Launcher update could not be verified")
+            )
+        staged = security_paths.contained(
+            ROOT, Path(result["path"]).relative_to(ROOT).as_posix()
+        )
+        with staged.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != result["sha256"] or launcher_machine(staged) != 0x8664:
+            raise ValueError("Staged launcher failed its SHA-256 or x64 check")
+        backup = staged.with_name("DNA_Launcher.previous.exe")
+        os.link(launcher, backup)
+        try:
+            staged.replace(launcher)
+        except OSError as error:
+            backup.unlink()
+            raise RuntimeError(
+                "Close DNA Workbench before replacing its launcher"
+            ) from error
+        try:
+            bootstrap_launcher(launcher)
+            installed = load(APP / "install-lock.json", {})["app_version"]
+            if app_version(installed) != app_version(update["latest"]):
+                raise ValueError(
+                    "The installed version does not match the selected release"
+                )
+        except Exception:
+            backup.replace(launcher)
+            bootstrap_launcher(launcher)
+            raise
+        result.update(
+            status="Application upgraded", path=str(launcher), backup=str(backup)
+        )
+        write(staged.parent / "manifest.json", result)
+        return result
 
 
 def stage_clinvar(item):
@@ -542,15 +709,34 @@ def foundation():
 
 if __name__ == "__main__":
     try:
-        action = sys.argv[1]
-        ids = sys.argv[2:]
+        import argparse
+
+        parser = argparse.ArgumentParser(
+            description="Inspect, download, or upgrade the Windows launcher."
+        )
+        parser.add_argument(
+            "action",
+            choices=("snapshot", "check", "stage", "install-foundation", "upgrade"),
+        )
+        parser.add_argument("ids", nargs="*")
+        parser.add_argument(
+            "--include-preview",
+            action="store_true",
+            help="Include opt-in prereleases in app discovery",
+        )
+        args = parser.parse_intermixed_args()
+        action, ids = args.action, args.ids
+        if action == "upgrade" and ids not in ([], ["app"]):
+            parser.error("upgrade supports only the Windows application")
         result = (
             snapshot()
             if action == "snapshot"
-            else check_updates(ids)
+            else check_updates(ids, args.include_preview)
             if action == "check"
             else stage(ids)
             if action == "stage"
+            else upgrade_app(args.include_preview)
+            if action == "upgrade"
             else foundation()
             if action == "install-foundation"
             else None

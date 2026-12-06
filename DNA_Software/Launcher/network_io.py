@@ -3,8 +3,12 @@
 import ipaddress
 import http.client
 import socket
+import subprocess
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
+
+from system_tools import windows_executable
 
 
 def validate_https(url):
@@ -79,6 +83,77 @@ def open_https(request, *, timeout=60):
     return urllib.request.build_opener(
         urllib.request.ProxyHandler({}), PublicHTTPSHandler(), PublicRedirects()
     ).open(request, timeout=timeout)
+
+
+@contextmanager
+def open_windows_release(url):
+    """Use Windows certificate validation for public GitHub release downloads."""
+    hosts = {
+        "api.github.com",
+        "github.com",
+        "release-assets.githubusercontent.com",
+        "objects.githubusercontent.com",
+        "github-releases.githubusercontent.com",
+    }
+    for _ in range(6):
+        host = urllib.parse.urlsplit(url).hostname
+        if host not in hosts:
+            raise ValueError("Unexpected release download host")
+        validate_https(url)
+        addresses = public_addresses(host)
+        resolved = ",".join(f"[{ip}]" if ":" in ip else ip for ip in addresses)
+        command = [
+            windows_executable("curl.exe"),
+            "-q",
+            "--silent",
+            "--show-error",
+            "--noproxy",
+            "*",
+            "--proto",
+            "=https",
+            "--http1.1",
+            "--resolve",
+            f"{host}:443:{resolved}",
+            "--include",
+            "--connect-timeout",
+            "25",
+            "--max-time",
+            "180",
+            "--user-agent",
+            "DNAWorkbench-updater",
+            "--url",
+            url,
+        ]
+        with subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        ) as process:
+            try:
+                status = process.stdout.readline(2048).split()
+                if len(status) < 2 or not status[0].startswith(b"HTTP/"):
+                    error = process.stderr.read(4096).decode("utf-8", "replace").strip()
+                    raise OSError(error or "No HTTPS response from the release server")
+                headers = http.client.parse_headers(process.stdout)
+                if status[1] in {b"301", b"302", b"303", b"307", b"308"}:
+                    location = headers.get("Location")
+                    if not location:
+                        raise ValueError("Release redirect has no destination")
+                    url = urllib.parse.urljoin(url, location)
+                    continue
+                if status[1] != b"200":
+                    raise OSError(
+                        f"Release server returned HTTP {status[1].decode('ascii')}"
+                    )
+                yield process.stdout
+                if process.wait() != 0:
+                    raise OSError("Windows HTTPS release download did not complete")
+                return
+            finally:
+                if process.poll() is None:
+                    process.kill()
+    raise ValueError("Too many release redirects")
 
 
 def open_loopback(request, *, timeout=60):

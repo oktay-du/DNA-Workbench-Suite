@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0-rc.3",
+  "version": "2.0.0-rc.4",
   "files": [
     {
       "path": "requirements-desktop.txt",
@@ -47,11 +47,11 @@
     },
     {
       "path": "DNA_Software/Launcher/network_io.py",
-      "sha256": "52c45db4f1959adea8256fdcd6d95b7df1bb8f49d52fe9e63a5db2e1d8c2bd20"
+      "sha256": "1db20fedfe9ec4c2e1e15874ac4aad4446f9827c5506c1a37f295c76784957b9"
     },
     {
       "path": "DNA_Software/Launcher/system_tools.py",
-      "sha256": "27a73240f6e7a0635356cf11189e526352aa5430a28fab5ef7d148d54b51a773"
+      "sha256": "29f70dccd9efa55ce383d52d923133445b82f22511cf5ff509fde1d342dd7cae"
     },
     {
       "path": "DNA_Software/Launcher/test_security_boundaries.py",
@@ -175,11 +175,11 @@
     },
     {
       "path": "DNA_Software/Launcher/dependency_manager.py",
-      "sha256": "0f104bf46fef6baa30a10ea16538418fbc3eb2dc8940fa2e325846a5ed23c21e"
+      "sha256": "f8984e9c04020583764adb868c0524afff0d5dba058863329c00c6b76aef4227"
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
-      "sha256": "eeacf92b57c042600852f7d596bcd4ada51a269fa403b9e5b3317c61580b5570"
+      "sha256": "444fabe7a913a49f29252fe7e1455c490904b57bb0c404eae98b2667be6f9deb"
     },
     {
       "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -227,7 +227,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_dependencies.py",
-      "sha256": "4f910aec97039f7418ab139f398160b74b7bd7d27f79ba0c30b1325cad8f3f8b"
+      "sha256": "47e5f3f39151b40c9bc42286eace19d2bbf122b0ab154c092ea63884c8352a38"
     },
     {
       "path": "DNA_Software/Launcher/matching.py",
@@ -859,7 +859,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "7aa20be8d63177fd6915aec0425642fe69d7224a71dfe0f30a886ea2d0ccdaf7"
+      "sha256": "739c870da665908644cc533b7aa1ac3f8cc784c932b5d17427469cfaec8436ea"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",

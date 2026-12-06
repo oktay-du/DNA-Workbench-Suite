@@ -1,4 +1,4 @@
-import io, tempfile, unittest, hashlib
+import io, tempfile, unittest, hashlib, json, os
 from pathlib import Path
 from unittest.mock import patch
 import dependency_manager as dm, public_package
@@ -112,6 +112,125 @@ class DependencyTests(unittest.TestCase):
 
     def test_downgrade_not_offered(self):
         self.assertLess(dm.version("v1.9.9"), dm.version("v1.10.0"))
+        self.assertLess(dm.app_version("v2.0.0-rc.9"), dm.app_version("2.0.0"))
+        self.assertLess(dm.app_version("v2.0.0-rc.9"), dm.app_version("2.0.0-rc.10"))
+
+    def test_app_stage_requires_fresh_verified_release(self):
+        dm.LOCK.update(app_version="1.0.13", release_repository="example/suite")
+        with patch.object(dm, "app_get") as request:
+            result = dm.stage(["app"])["items"][0]
+        request.assert_not_called()
+        self.assertIn("Check for a newer Windows application release", result["error"])
+
+    def test_preview_discovery_and_launcher_staging(self):
+        dm.LOCK.update(app_version="1.0.13", release_repository="example/suite")
+        data = b"synthetic launcher"
+        url = "https://github.com/example/suite/releases/download/v2.0.0-rc.3/DNA_Launcher.exe"
+        preview = {
+            "tag_name": "v2.0.0-rc.3",
+            "prerelease": True,
+            "assets": [
+                {
+                    "name": "DNA_Launcher.exe",
+                    "browser_download_url": url,
+                    "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+                    "size": len(data),
+                }
+            ],
+        }
+        stable = {"tag_name": "v1.0.13", "prerelease": False}
+
+        def fetch(endpoint):
+            if endpoint.endswith("/releases/latest"):
+                return io.BytesIO(json.dumps(stable).encode())
+            if endpoint.endswith("/releases?per_page=20"):
+                return io.BytesIO(json.dumps([stable, preview]).encode())
+            self.assertEqual(endpoint, url)
+            return io.BytesIO(data)
+
+        with patch.object(dm, "app_get", side_effect=fetch):
+            default = dm.check_updates(["app"])["items"]["app"]
+            self.assertEqual(default["status"], "No newer stable release found")
+            offered = dm.check_updates(["app"], include_preview=True)["items"]["app"]
+            self.assertEqual(offered["latest"], preview["tag_name"])
+            result = dm.stage(["app"])["items"][0]
+        self.assertTrue(result["publisher_hash_verified"])
+        self.assertEqual(Path(result["path"]).read_bytes(), data)
+        self.assertFalse((self.base / "DNA_Launcher.exe").exists())
+
+    def test_app_stage_rejects_mismatched_body_and_discards_partial_file(self):
+        dm.LOCK.update(app_version="1.0.13", release_repository="example/suite")
+        dm.write(
+            self.state / "updates.json",
+            {
+                "items": {
+                    "app": {
+                        "latest": "v2.0.0-rc.3",
+                        "status": "Newer version available",
+                        "assets": [
+                            {
+                                "name": "DNA_Launcher.exe",
+                                "size": 4,
+                                "digest": "sha256:"
+                                + hashlib.sha256(b"good").hexdigest(),
+                                "browser_download_url": "https://github.com/example/suite/releases/download/v2.0.0-rc.3/DNA_Launcher.exe",
+                            }
+                        ],
+                    }
+                }
+            },
+        )
+        with patch.object(dm, "app_get", return_value=io.BytesIO(b"oops")):
+            result = dm.stage(["app"])["items"][0]
+        self.assertEqual(result["status"], "Failed")
+        self.assertIn("SHA256", result["error"])
+        self.assertFalse(list(self.base.rglob("*.part")))
+        self.assertFalse(list(self.base.rglob("*.exe")))
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher upgrade")
+    def test_app_upgrade_restores_launcher_when_bootstrap_fails(self):
+        header = bytearray(64)
+        header[:2] = b"MZ"
+        header[60:64] = (64).to_bytes(4, "little")
+        pe = bytes(header) + b"PE\0\0\x64\x86"
+        original, new = pe + b"original", pe + b"candidate"
+        launcher = self.base / "DNA_Launcher.exe"
+        launcher.write_bytes(original)
+        staged = self.base / "stage" / "DNA_Launcher.exe"
+        staged.parent.mkdir()
+        staged.write_bytes(new)
+        result = {
+            "path": str(staged),
+            "sha256": hashlib.sha256(new).hexdigest(),
+            "publisher_hash_verified": True,
+        }
+        boots = []
+
+        def boot(executable):
+            boots.append(executable.read_bytes())
+            if len(boots) == 1:
+                raise RuntimeError("Synthetic bootstrap failure")
+
+        with (
+            patch.object(
+                dm,
+                "check_updates",
+                return_value={
+                    "items": {
+                        "app": {
+                            "status": "Newer version available",
+                            "latest": "v2.0.0-rc.3",
+                        }
+                    }
+                },
+            ),
+            patch.object(dm, "stage", return_value={"items": [result]}),
+            patch.object(dm, "bootstrap_launcher", side_effect=boot),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Synthetic bootstrap failure"):
+                dm.upgrade_app(include_preview=True)
+        self.assertEqual(boots, [new, original])
+        self.assertEqual(launcher.read_bytes(), original)
 
     def test_clinvar_md5_is_not_claimed_as_publisher_authentication(self):
         import gzip
