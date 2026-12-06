@@ -18,6 +18,11 @@ export function profileBackup(context: PanelContext) {
   let restoring = false;
   let checkedFolder = "";
 
+  function syncPaths(): void {
+    exportProfile.disabled = !destination.value.trim();
+    check.disabled = !backup.value.trim();
+  }
+
   function clearCheck(): void {
     job = undefined;
     restoring = false;
@@ -34,6 +39,7 @@ export function profileBackup(context: PanelContext) {
       if (typeof folder !== "string") return;
       input.value = folder;
       if (input === backup) clearCheck();
+      syncPaths();
     }));
     button.hidden = !context.client.usesDesktopBridge;
     return button;
@@ -58,6 +64,10 @@ export function profileBackup(context: PanelContext) {
     const locator = { person: job.person, job: job.job };
     const result = await context.client.execute<{ status: { status: string; error?: string } }>("job.read", locator);
     outcome.textContent = context.t(result.status.error || result.status.status);
+    if (/^(failed|cancelled|canceled)$/i.test(result.status.status)) {
+      read.disabled = true;
+      return;
+    }
     if (result.status.status !== "Complete") return;
     if (restoring) {
       await context.profilesChanged();
@@ -67,6 +77,9 @@ export function profileBackup(context: PanelContext) {
     const payload = await context.client.execute<{ text: string; truncated: boolean }>("result.read_text", { ...locator, file: "result.json" });
     if (payload.truncated) throw new Error("Failed");
     const verified = JSON.parse(payload.text) as Check;
+    if (!verified || typeof verified.token !== "string" || !verified.token ||
+        typeof verified.conflict !== "boolean" || typeof verified.profile_uuid !== "string" ||
+        typeof verified.incoming_name !== "string") throw new Error("Failed");
     read.disabled = true;
     const approval = el("input", { type: "checkbox" });
     const restore = actionButton(verified.conflict ? "2 · Restore reviewed version" : "2 · Import as new profile", () =>
@@ -95,7 +108,9 @@ export function profileBackup(context: PanelContext) {
     context.localize(review);
   }));
   read.disabled = true;
-  backup.addEventListener("input", clearCheck);
+  destination.addEventListener("input", syncPaths);
+  backup.addEventListener("input", () => { clearCheck(); syncPaths(); });
+  syncPaths();
   fields.append(
     el("p", { className: "muted", label: "Includes profile details, reports, source DNA, analysis outputs and family links. Tool installations and shared reference panels are separate. Backups contain private, unencrypted data." }),
     labeledInput("Profile export destination", destination), folderPicker(destination), exportProfile,
@@ -105,6 +120,6 @@ export function profileBackup(context: PanelContext) {
   return {
     panel, fields,
     async load() {},
-    reset() { destination.value = ""; backup.value = ""; clearCheck(); },
+    reset() { destination.value = ""; backup.value = ""; clearCheck(); syncPaths(); },
   };
 }

@@ -5,6 +5,7 @@ type BatchItem = {
   id: string; name: string; person: string; provider: string; selected?: boolean;
   sha256?: string; color?: string; kind?: string; registered_id?: string;
   build?: string; issues?: string[];
+  details?: { technical_color?: string };
 };
 type Batch = { job: string; phase: string; total: number; done: number; items: BatchItem[]; notice?: string; error?: string };
 type Choice = { id: string; person: string; provider: string; declared_build: string };
@@ -52,7 +53,7 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
     const result = await context.client.execute<{ job: string }>("intake.start", {
       person: context.person(), files: requested, include_registered: include.checked,
     });
-    await load(result.job);
+    await load(result.job, true);
   }));
   const refresh = actionButton("Refresh status", () => void context.guard(() => load(selectedJob.value)));
   const previous = actionButton("Back", () => { page -= 1; render(); });
@@ -111,10 +112,13 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
       const includeItem = el("input", { type: "checkbox" });
       includeItem.checked = selected.has(item.id);
       includeItem.disabled = !enable;
-      const destination = el("select", {}, context.people().map((person) =>
+      const rowId = "intake-file-" + encodeURIComponent(item.id);
+      const destination = el("select", { id: rowId + "-destination", "aria-describedby": rowId }, context.people().map((person) =>
         el("option", { value: person.id, text: person.label ?? person.name ?? person.id })));
       destination.value = item.person;
-      destination.disabled = !enable || Boolean(item.registered_id) || batch?.phase !== "review";
+      const technicalColor = item.details?.technical_color ?? item.color;
+      destination.disabled = batch?.phase !== "review" || Boolean(item.registered_id) ||
+        !item.sha256 || !technicalColor || ["red", "black"].includes(technicalColor);
       destination.addEventListener("change", () => {
         const newPerson = destination.value;
         destination.value = item.person;
@@ -128,12 +132,14 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
           if (checkedItem(item) && draft) draft.person = item.person;
           else if (!checkedItem(item)) { selected.delete(item.id); drafts.delete(item.id); }
           render();
+        }).then(() => {
+          document.getElementById(destination.id)?.focus({ preventScroll: true });
         });
       });
-      const provider = el("select", {}, [...new Set([item.provider || "Unknown", ...providers()])]
+      const provider = el("select", { "aria-describedby": rowId }, [...new Set([item.provider || "Unknown", ...providers()])]
         .map((value) => el("option", { value, label: value })));
       provider.value = draft?.provider || item.provider || "Unknown";
-      const build = el("select", {}, ["Unknown", "GRCh37", "GRCh38"].map((value) => el("option", { value, label: value })));
+      const build = el("select", { "aria-describedby": rowId }, ["Unknown", "GRCh37", "GRCh38"].map((value) => el("option", { value, label: value })));
       const detected = ["GRCh37", "GRCh38"].includes(item.build ?? "") ? item.build : undefined;
       build.value = detected ?? draft?.declared_build ?? "Unknown";
       provider.disabled = !enable;
@@ -148,7 +154,7 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
       }
       for (const control of [includeItem, provider, build]) control.addEventListener("change", update);
       return el("div", {}, [
-        el("label", {}, [includeItem, el("bdi", { text: item.name })]),
+        el("label", {}, [includeItem, el("bdi", { id: rowId, text: item.name })]),
         ...(item.issues ?? []).map((issue) => el("small", { label: issue })),
         labeledInput("Destination profile: ", destination), labeledInput("Provider", provider),
         labeledInput("Reference build", build),
@@ -158,6 +164,8 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
     context.localize(panel);
   }
   function updateBatch(latest: Batch | undefined): void {
+    const reviewedCount = selected.size;
+    const phaseChanged = latest?.phase !== batch?.phase;
     if (latest?.job !== batch?.job || !latest || !ACCEPT_PHASES.has(latest.phase)) {
       selected.clear();
       drafts.clear();
@@ -168,14 +176,15 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
         const previous = previousItems.get(item.id);
         return checkedItem(item) && item.sha256 === previous?.sha256 &&
           item.person === previous?.person && item.build === previous?.build &&
-          item.registered_id === previous?.registered_id;
+          item.registered_id === previous?.registered_id && item.provider === previous?.provider &&
+          item.color === previous?.color && JSON.stringify(item.issues) === JSON.stringify(previous?.issues);
       }).map((item) => item.id));
       for (const id of drafts.keys()) {
         if (!eligible.has(id)) { drafts.delete(id); selected.delete(id); }
       }
     }
     batch = latest;
-    confirm.checked = false;
+    if (phaseChanged || selected.size !== reviewedCount) confirm.checked = false;
     render();
   }
 
@@ -190,22 +199,24 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
         updateBatch(latest);
         queuePoll(person, job, version);
       } catch {
-        // The user can retry from Refresh status after a connection error.
+        if (version === readVersion && panel.open && context.person() === person) queuePoll(person, job, version);
       }
     }, 700);
   }
 
-  async function load(preferred = selectedJob.value): Promise<void> {
+  async function load(preferred = selectedJob.value, justStarted = false): Promise<void> {
     const person = context.person();
     if (!person) return;
     clearTimeout(pollTimer);
     const version = ++readVersion;
     const history = await context.client.execute<{ jobs: Batch[] }>("intake.list", { person });
     if (version !== readVersion || context.person() !== person) return;
-    const job = history.jobs.find((entry) => entry.job === preferred)?.job ?? history.jobs[0]?.job ?? "";
+    const job = justStarted ? preferred : history.jobs.find((entry) => entry.job === preferred)?.job ?? history.jobs[0]?.job ?? "";
     const latest = job ? await context.client.execute<Batch>("intake.read", { person, job }) : undefined;
     if (version !== readVersion || context.person() !== person) return;
-    selectedJob.replaceChildren(...(job ? history.jobs.map((entry) => el("option", { value: entry.job, text: entry.job }))
+    const ids = new Set(history.jobs.map((entry) => entry.job));
+    if (job) ids.add(job);
+    selectedJob.replaceChildren(...(job ? Array.from(ids, (id) => el("option", { value: id, text: id }))
       : [el("option", { value: "", label: "No jobs available yet." })]));
     selectedJob.value = job;
     updateBatch(latest);

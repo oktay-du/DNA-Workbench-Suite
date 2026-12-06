@@ -114,6 +114,12 @@ export function profileFiles(context: PanelContext) {
     for (const id of selected) if (!eligible.has(id)) selected.delete(id);
   }
 
+  function resetEditFields(): void {
+    name.value = inventory?.entries.find((entry) => selected.size === 1 && selected.has(entry.id))?.name ?? "";
+    replacement.value = "";
+    replacementMode.value = "copy";
+  }
+
   function renderRows(): void {
     const entries = matchingEntries();
     page = Math.min(page, Math.max(0, Math.ceil(entries.length / PAGE_SIZE) - 1));
@@ -134,10 +140,7 @@ export function profileFiles(context: PanelContext) {
       checkbox.addEventListener("change", () => {
         if (checkbox.checked) selected.add(entry.id);
         else selected.delete(entry.id);
-        const single = inventory?.entries.find((file) => selected.size === 1 && selected.has(file.id));
-        name.value = single?.name ?? "";
-        replacement.value = "";
-        replacementMode.value = "copy";
+        resetEditFields();
         clearReview();
         renderRows();
         rows.querySelector<HTMLInputElement>(`[data-row-id="${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true });
@@ -181,17 +184,17 @@ export function profileFiles(context: PanelContext) {
     clearReview();
     const latest = await context.client.execute<Inventory>("profile.files", { person });
     if (request !== loadRequest || context.person() !== person) return;
+    const prior = inventory?.entries.find((entry) => selected.size === 1 && selected.has(entry.id));
+    clearReview();
     inventory = latest;
     if (preserve) retainSelection(matchingEntries());
     else {
       selected.clear();
       page = 0;
     }
-    if (selected.size !== 1) {
-      name.value = "";
-      replacement.value = "";
-      replacementMode.value = "copy";
-    }
+    const remaining = latest.entries.find((entry) => selected.size === 1 && selected.has(entry.id));
+    if (!remaining || prior?.id !== remaining.id || prior.name !== remaining.name ||
+        prior.path !== remaining.path || prior.available !== remaining.available) resetEditFields();
     renderRows();
     renderTrash();
   }
@@ -233,6 +236,7 @@ export function profileFiles(context: PanelContext) {
         clearReview();
         const result = await context.client.execute<{ job: string }>("profile.files.apply", { person, token: plan.token });
         selected.clear();
+        resetEditFields();
         renderRows();
         void refreshAfterJob(person, result.job);
         await context.showJob(result.job);
@@ -262,9 +266,7 @@ export function profileFiles(context: PanelContext) {
     const count = selected.size;
     retainSelection(matchingEntries());
     if (selected.size !== count) {
-      name.value = "";
-      replacement.value = "";
-      replacementMode.value = "copy";
+      resetEditFields();
       clearReview();
     }
     renderRows();

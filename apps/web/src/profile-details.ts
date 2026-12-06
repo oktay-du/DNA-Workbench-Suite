@@ -51,17 +51,27 @@ export function profileDetails(context: PanelContext) {
   fields.append(profilePhoto, form,
     el("div", { className: "workflow-inputs" }, [labeledInput("Profile photo", picture), upload]), status);
 
-  async function load(): Promise<void> {
+  function hasChanges(): boolean {
+    return [...details].some(([key, control]) => control.value !== original[key]);
+  }
+
+  function syncSave(): void {
+    save.disabled = !loadedPerson || !details.get("name")?.value.trim() || !hasChanges();
+  }
+
+  async function load(force = false): Promise<void> {
     const person = context.person();
     if (!person) return;
     const values = await context.client.execute<Record<string, unknown>>("profile.read", { person });
     if (person !== context.person()) return;
-    loadedPerson = person;
-    original = {};
-    for (const [key, control] of details) {
-      control.value = typeof values[key] === "string" ? values[key] : "";
-      original[key] = control.value;
+    if (force || loadedPerson !== person || !hasChanges()) {
+      original = {};
+      for (const [key, control] of details) {
+        control.value = typeof values[key] === "string" ? values[key] : "";
+        original[key] = control.value;
+      }
     }
+    loadedPerson = person;
     const photo = values.photo;
     if (typeof photo === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=\r\n]+$/.test(photo)) {
       profilePhoto.src = photo;
@@ -70,23 +80,21 @@ export function profileDetails(context: PanelContext) {
       profilePhoto.removeAttribute("src");
       profilePhoto.hidden = true;
     }
-    save.disabled = true;
+    syncSave();
   }
 
   picture.addEventListener("change", () => { upload.disabled = !picture.files?.length; });
-  form.addEventListener("input", () => {
-    save.disabled = !loadedPerson || ![...details].some(([key, value]) => value.value !== original[key]);
-  });
+  form.addEventListener("input", syncSave);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!loadedPerson || loadedPerson !== context.person()) return;
+    if (save.disabled || loadedPerson !== context.person()) return;
     void context.guard(async () => {
       const values = Object.fromEntries([...details].filter(([key, input]) => input.value !== original[key])
         .map(([key, input]) => [key, input.value]));
       if (!Object.keys(values).length) return;
       await context.client.execute("profile.save", { person: loadedPerson, values });
       await context.profilesChanged();
-      await load();
+      await load(true);
       status.textContent = context.t("Saved for this workspace.");
     });
   });

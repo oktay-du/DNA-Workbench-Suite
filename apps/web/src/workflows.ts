@@ -72,6 +72,7 @@ export function workflowPanel(options: Options) {
   let values: Record<string, string | string[]> = {};
   let reviewed = false;
   let dependencyReady: boolean | undefined;
+  let reviewIssues: string[] = [];
   let revision = 0;
   let rerun = false;
 
@@ -92,6 +93,7 @@ export function workflowPanel(options: Options) {
 
   function clearReview(): void {
     reviewed = false;
+    reviewIssues = [];
     revision += 1;
     delete status.dataset.message;
     status.textContent = "";
@@ -130,7 +132,8 @@ export function workflowPanel(options: Options) {
       const row = el("div");
       const fieldId = "workflow-field-" + field.key;
       const label = el("label", { for: fieldId, label: field.label });
-      if (field.default && field.key !== "storage_mode" && !field.multi) {
+      if (field.default && field.key !== "storage_mode" && !field.multi &&
+          (field.kind !== "choice" || field.choices?.includes(field.default))) {
         values[field.key] = field.default;
       }
       const multiple = Boolean(field.multi);
@@ -220,7 +223,8 @@ export function workflowPanel(options: Options) {
       if (!item.installed && item.installable) {
         const install = el("button", { type: "button", label: "Install with reviewed recipe" });
         install.addEventListener("click", () => {
-          if (!window.confirm([item.license_notice, options.translate("Install with reviewed recipe")].filter(Boolean).join("\n\n"))) return;
+          const notice = item.license_notice ? options.translate(item.license_notice) : "";
+          if (!window.confirm([notice, options.translate("Install with reviewed recipe")].filter(Boolean).join("\n\n"))) return;
           void options.guard(async () => {
             await options.client.execute("dependency.install", { tool: item.id, license_reviewed: Boolean(item.license_notice) });
             install.disabled = true;
@@ -252,8 +256,8 @@ export function workflowPanel(options: Options) {
           control.setAttribute("aria-describedby", status.id);
           firstInvalid ??= control;
         }
-        status.textContent = [...result.missing.map((item) => item.label), ...result.errors.map((item) => item.message)]
-          .map(options.translate).join(" · ");
+        reviewIssues = [...result.missing.map((item) => item.label), ...result.errors.map((item) => item.message)];
+        status.textContent = reviewIssues.map(options.translate).join(" · ");
         return;
       }
       reviewed = true;
@@ -277,8 +281,19 @@ export function workflowPanel(options: Options) {
   return {
     panel,
     disable(disabled: boolean) { fields.disabled = disabled; },
-    setCatalog(next: Workflow[]) { catalog = next; listWorkflows(); },
-    refreshLabels: listWorkflows,
+    setCatalog(next: Workflow[]) {
+      catalog = next;
+      const previous = current;
+      listWorkflows();
+      const replacement = catalog.find((task) => task.id === select.value);
+      if (previous && current === previous && JSON.stringify(previous) !== JSON.stringify(replacement)) {
+        showWorkflow();
+      }
+    },
+    refreshLabels() {
+      listWorkflows();
+      if (reviewIssues.length) status.textContent = reviewIssues.map(options.translate).join(" · ");
+    },
     reset: showWorkflow,
     open(task: string, prefill: Prefill = {}, forceRerun = false) {
       if (!catalog.some((workflow) => workflow.id === task) || CLASSIC_ROUTES[task]) {
