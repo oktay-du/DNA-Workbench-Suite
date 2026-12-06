@@ -46,6 +46,10 @@ const rows: Readonly<Record<string, readonly string[]>> = {
 
 const specialistMessages: Readonly<Record<string, Record<string, string>>> = {
   de: {
+    "Checked version": "Geprüfte Version",
+    "Download size": "Downloadgröße",
+    "The installed application version could not be verified.": "Die installierte App-Version konnte nicht überprüft werden.",
+    "Update still running. Refresh status to continue watching.": "Das Update läuft noch. Aktualisiere den Status, um den Fortschritt weiter zu verfolgen.",
     "Application updates": "App-Updates",
     "Checking for updates…": "Updates werden geprüft …",
     "Include preview releases": "Vorabversionen einbeziehen",
@@ -69,6 +73,10 @@ const specialistMessages: Readonly<Record<string, Record<string, string>>> = {
     "chromosomes": "Chromosomen",
   },
   tr: {
+    "Checked version": "Denetlenen sürüm",
+    "Download size": "İndirme boyutu",
+    "The installed application version could not be verified.": "Yüklü uygulama sürümü doğrulanamadı.",
+    "Update still running. Refresh status to continue watching.": "Güncelleme devam ediyor. İlerlemeyi izlemek için durumu yenileyin.",
     "Application updates": "Uygulama güncellemeleri",
     "Checking for updates…": "Güncellemeler denetleniyor…",
     "Include preview releases": "Önizleme sürümlerini dahil et",

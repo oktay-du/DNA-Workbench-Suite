@@ -3,10 +3,14 @@ import { actionButton, labeledInput, statusLine, type PanelContext } from "./pro
 
 type UpdateStatus = {
   installed: string;
+  instance?: string;
   blocked: string;
   job: { phase?: "running" | "failed" | "installed"; target?: string; error?: string };
 };
-type UpdateOffer = { installed: string; latest: string; available: boolean; status: string };
+type UpdateOffer = {
+  installed: string; instance?: string; latest: string; available: boolean; status: string;
+  review_id?: string; size?: number; digest?: string;
+};
 
 export function updatePanel(context: PanelContext) {
   const panel = el("details", {}, [el("summary", { label: "Application updates" })]);
@@ -15,11 +19,13 @@ export function updatePanel(context: PanelContext) {
   const installed = statusLine();
   const result = statusLine();
   const offerLabel = el("p", { className: "muted" });
+  const details = el("p", { className: "muted", style: "overflow-wrap: anywhere" });
   let state: UpdateStatus | undefined;
   let offer: UpdateOffer | undefined;
   let message = "";
   let busy = false;
   let disabled = false;
+  let needsStatus = false;
 
   function render(): void {
     const active = state?.job.phase === "running";
@@ -31,9 +37,12 @@ export function updatePanel(context: PanelContext) {
     panel.setAttribute("aria-busy", String(busy || active));
     confirm.disabled = !ready || !offer?.available;
     install.disabled = confirm.disabled || !confirm.checked;
-    installed.textContent = state ? `${context.t("Installed version")} · ${state.installed}` : "";
-    const target = offer?.available ? offer.latest : state?.job.target;
-    offerLabel.textContent = target ? `${context.t("Selected version")} · ${target}` : "";
+    installed.textContent = state?.installed ? `${context.t("Installed version")} · ${state.installed}` : "";
+    const target = offer?.latest || state?.job.target;
+    offerLabel.textContent = target
+      ? `${context.t(offer && !offer.available ? "Checked version" : "Selected version")} · ${target}` : "";
+    details.textContent = offer?.available && offer.size && offer.digest
+      ? `${context.t("Download size")} · ${(offer.size / 1048576).toFixed(1)} MiB · ${offer.digest}` : "";
     const phase = active ? "Installing the application update…" :
       applied ? "Update installed. Restart DNA Workbench and its local service." :
         state?.job.phase === "failed" ? state.job.error : "";
@@ -47,7 +56,9 @@ export function updatePanel(context: PanelContext) {
 
   async function readStatus(): Promise<void> {
     state = await context.client.execute<UpdateStatus>("app.update.status");
-    if (state.blocked || state.job.phase === "installed") clearOffer();
+    if (state.blocked || state.job.phase === "installed" || state.job.phase === "running" ||
+        (offer && (offer.installed !== state.installed ||
+          (offer.instance !== undefined && offer.instance !== state.instance)))) clearOffer();
     render();
   }
 
@@ -60,6 +71,7 @@ export function updatePanel(context: PanelContext) {
       try {
         await action();
       } catch (error) {
+        clearOffer();
         message = error instanceof Error ? error.message : String(error);
       } finally {
         busy = false;
@@ -73,6 +85,7 @@ export function updatePanel(context: PanelContext) {
       await new Promise<void>((resolve) => setTimeout(resolve, 1000));
       await readStatus();
     }
+    if (state?.job.phase === "running") message = "Update still running. Refresh status to continue watching.";
   }
 
   async function refreshProgress(): Promise<void> {
@@ -86,15 +99,17 @@ export function updatePanel(context: PanelContext) {
     message = "Checking for updates…";
     render();
     offer = await context.client.execute<UpdateOffer>("app.update.check", { include_preview: channel.checked });
+    await readStatus();
     message = "";
   }));
   const install = actionButton("Install update", () => {
     if (!offer?.available || !confirm.checked) return;
     const target = offer.latest;
+    const reviewId = offer.review_id;
     perform(async () => {
       clearOffer();
       state = await context.client.execute<UpdateStatus>("app.update.install", {
-        include_preview: channel.checked, target, confirmed: true,
+        include_preview: channel.checked, target, confirmed: true, review_id: reviewId,
       });
       render();
       await waitForUpdate();
@@ -108,13 +123,20 @@ export function updatePanel(context: PanelContext) {
   });
   confirm.addEventListener("change", render);
   panel.addEventListener("toggle", () => {
-    if (panel.open) perform(refreshProgress);
+    needsStatus = panel.open;
+    loadWhenReady();
   });
+  function loadWhenReady(): void {
+    if (!needsStatus || !panel.open || busy || disabled) return;
+    needsStatus = false;
+    perform(refreshProgress);
+  }
   panel.append(
     installed,
     labeledInput("Include preview releases", channel),
     el("div", { className: "actions" }, [check, refresh]),
     offerLabel,
+    details,
     labeledInput("I confirm installing the selected version.", confirm),
     install,
     result,
@@ -125,6 +147,7 @@ export function updatePanel(context: PanelContext) {
     disable(value: boolean) {
       disabled = value;
       render();
+      if (!disabled && needsStatus) queueMicrotask(loadWhenReady);
     },
   };
 }

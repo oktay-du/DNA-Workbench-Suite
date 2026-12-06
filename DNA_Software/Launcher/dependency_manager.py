@@ -6,7 +6,7 @@ import hardware
 """Public metadata and immutable update staging. No personal DNA is transmitted."""
 from portable_paths import distro_name
 from pathlib import Path
-import datetime, hashlib, os, re, subprocess, sys, threading, urllib.parse, urllib.request
+import datetime, hashlib, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request, uuid
 import fast_gzip as gzip
 import portable_json as json
 
@@ -19,6 +19,8 @@ NOW = lambda: datetime.datetime.now().astimezone().isoformat()
 UPDATE_GUARD = threading.Lock()
 UPDATE_JOB = {}
 UPDATE_REVIEW = {}
+UPDATE_CHECKING = False
+REVIEW_LIFETIME = 600
 
 
 def write(path, obj):
@@ -529,6 +531,8 @@ def upgrade_app(include_preview=False, *, reviewed=None):
             update["status"] != "Newer version available"
             or update["latest"] != reviewed["latest"]
             or update["assets"][0]["digest"] != reviewed["digest"]
+            or update["assets"][0]["size"]
+            != reviewed.get("size", update["assets"][0]["size"])
         ):
             raise ValueError("The available update changed. Check for updates again.")
         if update["status"] != "Newer version available":
@@ -577,13 +581,19 @@ def upgrade_app(include_preview=False, *, reviewed=None):
 def update_status():
     import agent_control
 
-    installed = load(APP / "install-lock.json", LOCK)["app_version"]
+    installed = load(APP / "install-lock.json", {})
+    installed = installed.get("app_version") if isinstance(installed, dict) else None
     blocked = ""
-    if os.name != "nt":
+    try:
+        app_version(installed)
+    except (TypeError, ValueError):
+        installed = ""
+        blocked = "The installed application version could not be verified."
+    if installed and os.name != "nt":
         blocked = "Application updates here require Windows x64."
-    elif agent_control.GUI:
+    elif installed and agent_control.GUI:
         blocked = "Close the classic launcher and connect this preview to the headless workspace to install updates."
-    else:
+    elif installed:
         try:
             launcher = security_paths.contained(ROOT, "DNA_Launcher.exe")
             if launcher_machine(launcher) != 0x8664:
@@ -591,7 +601,12 @@ def update_status():
         except (OSError, ValueError):
             blocked = "No Windows x64 launcher was found in this workspace."
     with UPDATE_GUARD:
-        return {"installed": installed, "blocked": blocked, "job": dict(UPDATE_JOB)}
+        return {
+            "installed": installed,
+            "instance": agent_control.INSTANCE,
+            "blocked": blocked,
+            "job": dict(UPDATE_JOB),
+        }
 
 
 def assert_workspace_idle():
@@ -608,30 +623,52 @@ def assert_workspace_idle():
 
 
 def review_update(include_preview):
+    global UPDATE_CHECKING
     status = update_status()
     if status["blocked"] or status["installed"] != LOCK["app_version"]:
         raise ValueError(status["blocked"] or "Restart the workspace to continue.")
     with UPDATE_GUARD:
         if UPDATE_JOB.get("phase") == "running":
             raise ValueError("An application update is already running.")
+        if UPDATE_CHECKING:
+            raise ValueError("An application update check is already running.")
+        UPDATE_CHECKING = True
         UPDATE_REVIEW.clear()
-    online = check_updates(["app"], include_preview)["items"]["app"]
-    available = online["status"] == "Newer version available"
-    if available:
+    try:
+        online = check_updates(["app"], include_preview)["items"]["app"]
+        if online["status"].startswith("Online verification failed:"):
+            raise ValueError(online["status"])
+        available = online["status"] == "Newer version available"
+        asset = online["assets"][0] if available else None
+        result = {
+            "installed": status["installed"],
+            "instance": status["instance"],
+            "latest": online["latest"],
+            "available": available,
+            "status": online["status"],
+        }
+        if asset:
+            result.update(
+                review_id=uuid.uuid4().hex, size=asset["size"], digest=asset["digest"]
+            )
         with UPDATE_GUARD:
-            UPDATE_REVIEW[include_preview] = {
-                "latest": online["latest"],
-                "digest": online["assets"][0]["digest"],
-            }
-    return {
-        "installed": status["installed"],
-        "latest": online["latest"],
-        "available": available,
-        "status": online["status"],
-    }
+            if UPDATE_JOB.get("phase") == "failed":
+                UPDATE_JOB.clear()
+            if asset:
+                UPDATE_REVIEW[include_preview] = {
+                    "latest": online["latest"],
+                    "digest": asset["digest"],
+                    "size": asset["size"],
+                    "id": result["review_id"],
+                    "expires": time.monotonic() + REVIEW_LIFETIME,
+                }
+        return result
+    finally:
+        with UPDATE_GUARD:
+            UPDATE_CHECKING = False
 
 
-def install_reviewed_update(include_preview, target, confirmed):
+def install_reviewed_update(include_preview, target, confirmed, review_id=None):
     if not confirmed:
         raise ValueError("Confirm the selected update before installing.")
     status = update_status()
@@ -641,9 +678,12 @@ def install_reviewed_update(include_preview, target, confirmed):
     with UPDATE_GUARD:
         review = UPDATE_REVIEW.get(include_preview)
         if (
-            UPDATE_JOB.get("phase") == "running"
+            UPDATE_CHECKING
+            or UPDATE_JOB.get("phase") == "running"
             or not review
             or review["latest"] != target
+            or review.get("expires", 0) <= time.monotonic()
+            or (review_id is not None and review_id != review["id"])
         ):
             raise ValueError("Check for updates again before installing.")
         UPDATE_REVIEW.clear()

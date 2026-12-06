@@ -1,4 +1,4 @@
-import io, tempfile, unittest, hashlib, json, os
+import io, tempfile, unittest, hashlib, json, os, time
 from pathlib import Path
 from unittest.mock import patch
 import dependency_manager as dm, public_package
@@ -139,6 +139,104 @@ class DependencyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Check for updates"):
                 dm.install_reviewed_update(True, "v2.0.0-rc.3", True)
         worker.assert_not_called()
+
+    def test_reviewed_update_rejects_expired_and_replaced_receipts(self):
+        receipt = {
+            "latest": "v2.0.0-rc.6",
+            "id": "newer",
+            "expires": time.monotonic() + 60,
+        }
+        with (
+            patch.object(
+                dm, "update_status", return_value={"installed": "test", "blocked": ""}
+            ),
+            patch.object(dm, "assert_workspace_idle"),
+            patch.object(dm, "UPDATE_REVIEW", {True: receipt}),
+            patch.object(dm.threading, "Thread") as worker,
+        ):
+            with self.assertRaisesRegex(ValueError, "Check for updates"):
+                dm.install_reviewed_update(True, receipt["latest"], True, "older")
+            receipt["expires"] = time.monotonic() - 1
+            with self.assertRaisesRegex(ValueError, "Check for updates"):
+                dm.install_reviewed_update(True, receipt["latest"], True, receipt["id"])
+        worker.assert_not_called()
+
+    def test_update_check_clears_failed_job_and_describes_new_offer(self):
+        asset = {"size": 1048576, "digest": "sha256:" + "a" * 64}
+        latest = "v2.0.0-rc.6"
+        checked = {
+            "items": {
+                "app": {
+                    "status": "Newer version available",
+                    "latest": latest,
+                    "assets": [asset],
+                }
+            }
+        }
+        info = {"installed": "test", "blocked": "", "instance": "current"}
+        previous = {"phase": "failed", "target": "old", "error": "previous failure"}
+        reviews = {}
+        with (
+            patch.object(dm, "update_status", return_value=info),
+            patch.object(dm, "UPDATE_JOB", previous),
+            patch.object(dm, "UPDATE_REVIEW", reviews),
+            patch.object(dm, "check_updates", return_value=checked),
+        ):
+            result = dm.review_update(True)
+        self.assertEqual(previous, {})
+        self.assertEqual(result["instance"], "current")
+        self.assertEqual(
+            (result["size"], result["digest"]), (asset["size"], asset["digest"])
+        )
+        self.assertEqual(reviews[True]["id"], result["review_id"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher upgrade")
+    def test_reviewed_update_rejects_changed_size_before_download(self):
+        (self.base / "DNA_Launcher.exe").write_bytes(b"synthetic launcher")
+        tag, digest = "v2.0.0-rc.6", "sha256:" + "a" * 64
+        result = {
+            "items": {
+                "app": {
+                    "status": "Newer version available",
+                    "latest": tag,
+                    "assets": [{"digest": digest, "size": 12}],
+                }
+            }
+        }
+        with (
+            patch.object(dm, "launcher_machine", return_value=0x8664),
+            patch.object(dm, "check_updates", return_value=result),
+            patch.object(dm, "stage") as stage,
+        ):
+            with self.assertRaisesRegex(ValueError, "available update changed"):
+                dm.upgrade_app(
+                    True, reviewed={"latest": tag, "digest": digest, "size": 13}
+                )
+        stage.assert_not_called()
+
+    def test_update_check_does_not_overlap_and_clears_pending_on_failure(self):
+        info = {"installed": "test", "blocked": "", "instance": "current"}
+
+        def failing_check(*_):
+            with self.assertRaisesRegex(ValueError, "check is already running"):
+                dm.review_update(True)
+            return {"items": {"app": {"status": "Online verification failed: TLS"}}}
+
+        with (
+            patch.object(dm, "update_status", return_value=info),
+            patch.object(dm, "UPDATE_REVIEW", {True: {"id": "old"}}),
+            patch.object(dm, "check_updates", side_effect=failing_check),
+        ):
+            with self.assertRaisesRegex(ValueError, "TLS"):
+                dm.review_update(True)
+            self.assertFalse(dm.UPDATE_REVIEW)
+            self.assertFalse(dm.UPDATE_CHECKING)
+
+    def test_missing_install_version_blocks_update(self):
+        with patch.object(dm, "APP", self.base):
+            status = dm.update_status()
+        self.assertEqual(status["installed"], "")
+        self.assertIn("could not be verified", status["blocked"])
 
     @unittest.skipUnless(os.name == "nt", "Windows launcher upgrade")
     def test_reviewed_update_rechecks_digest_before_download(self):

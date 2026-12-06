@@ -1315,7 +1315,12 @@ def _build_definitions():
         "app.update.install",
         "Install the explicitly confirmed launcher version previously found on the selected channel.",
         obj(
-            {"include_preview": B, "target": dict(S, maxLength=64), "confirmed": B},
+            {
+                "include_preview": B,
+                "target": dict(S, maxLength=64),
+                "confirmed": B,
+                "review_id": dict(S, maxLength=32),
+            },
             ["target", "confirmed"],
         ),
         "app-update:install",
@@ -1722,7 +1727,10 @@ def invoke(handler, args):
         if action == "check":
             return dependency_manager.review_update(args.get("include_preview", False))
         return dependency_manager.install_reviewed_update(
-            args.get("include_preview", False), args["target"], args["confirmed"]
+            args.get("include_preview", False),
+            args["target"],
+            args["confirmed"],
+            args.get("review_id"),
         )
     if group == "sourcebatch":
         import source_batch
