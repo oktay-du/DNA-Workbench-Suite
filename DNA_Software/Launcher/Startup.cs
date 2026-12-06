@@ -66,68 +66,189 @@ namespace DnaWorkbench
     }
     public static class BootstrapPayload
     {
+        const string StateDirectory = "DNA_Software/UserData/Launcher";
+        static readonly string[] ManagedPrefixes = { "DNA_Software/Launcher/", "DNA_Software/Start/", "Samples/", "apps/", "crates/", "bin/" };
+        static readonly string[] ManagedRootFiles = { "DNA.cmd", "Cargo.toml", "Cargo.lock", "requirements-desktop.txt",
+            "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll" };
+
         public static void Ensure()
         {
-            string root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("DNA.Core.zip"))
             {
-                if (stream == null)
-                    return;
-                byte[] payload;
-                using (var memory = new MemoryStream())
+                if (stream != null)
+                    Apply(AppDomain.CurrentDomain.BaseDirectory, stream);
+            }
+        }
+
+        static string CheckedPath(string root, string relative)
+        {
+            var parts = relative.Split('/');
+            if (parts.Any(part => part.Length == 0 || part == "." || part == ".." ||
+                    part.EndsWith(".", StringComparison.Ordinal) || part.EndsWith(" ", StringComparison.Ordinal) ||
+                    part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                    System.Text.RegularExpressions.Regex.IsMatch(part, @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\.|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)))
+                throw new InvalidDataException("Invalid application payload path.");
+
+            string path = root;
+            foreach (string part in parts)
+            {
+                path = Path.Combine(path, part);
+                try
                 {
-                    stream.CopyTo(memory);
-                    payload = memory.ToArray();
+                    if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("Application update path contains a junction or symbolic link: " + relative);
                 }
-                string hash;
-                using (var sha = SHA256.Create())
-                    hash = BitConverter.ToString(sha.ComputeHash(payload)).Replace("-", "");
-                string marker = Path.Combine(root, "DNA_Software", "UserData", "Launcher", "app-payload.sha256");
-                bool update = !File.Exists(marker) || File.ReadAllText(marker) != hash;
-                string backup = Path.Combine(root, "DNA_Software", "Backups", "App", DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "_" + hash.Substring(0, 8));
-                using (var archive = new ZipArchive(new MemoryStream(payload), ZipArchiveMode.Read))
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+            }
+            return path;
+        }
+
+        static bool IsManagedFile(string name)
+        {
+            return ManagedPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ||
+                ManagedRootFiles.Contains(name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        static void ReplaceFile(string pending, string target)
+        {
+            try
+            {
+                if (File.Exists(target))
+                    File.Replace(pending, target, null);
+                else
+                    File.Move(pending, target);
+            }
+            catch (IOException error)
+            {
+                throw new IOException("Could not activate application file: " + target, error);
+            }
+        }
+
+        static void WriteAtomically(string target, Action<Stream> write)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            string pending = Path.Combine(Path.GetDirectoryName(target), ".dna-update-" + Path.GetRandomFileName());
+            bool owned = false;
+            try
+            {
+                using (var output = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
+                    owned = true;
+                    write(output);
+                }
+                ReplaceFile(pending, target);
+            }
+            finally
+            {
+                if (owned && File.Exists(pending))
+                    File.Delete(pending);
+            }
+        }
+
+        static bool SameFile(ZipArchiveEntry entry, string path, SHA256 digest)
+        {
+            using (var existing = File.OpenRead(path))
+            {
+                if (existing.Length != entry.Length)
+                    return false;
+                using (var packaged = entry.Open())
+                    return digest.ComputeHash(existing).SequenceEqual(digest.ComputeHash(packaged));
+            }
+        }
+
+        internal static void Apply(string root, Stream payload)
+        {
+            root = Path.GetFullPath(root);
+            string marker = CheckedPath(root, StateDirectory + "/app-payload.sha256");
+            string lockPath = CheckedPath(root, StateDirectory + "/app-payload.lock");
+            Directory.CreateDirectory(Path.GetDirectoryName(marker));
+
+            using (var updateLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            using (var digest = SHA256.Create())
+            {
+                long initialPosition = payload.Position;
+                string hash = BitConverter.ToString(digest.ComputeHash(payload)).Replace("-", "");
+                payload.Position = initialPosition;
+                bool update = !File.Exists(marker) || !String.Equals(File.ReadAllText(marker), hash, StringComparison.OrdinalIgnoreCase);
+                string backup = "DNA_Software/Backups/App/" + DateTime.Now.ToString("yyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture)
+                    + "_" + Path.GetRandomFileName();
+                using (var archive = new ZipArchive(payload, ZipArchiveMode.Read, true))
+                {
+                    var entries = new List<KeyValuePair<ZipArchiveEntry, string>>();
+                    var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var entry in archive.Entries)
                     {
-                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
-                        string target = Path.GetFullPath(Path.Combine(root, relative));
-                        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidOperationException("Invalid packet path.");
                         if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
                             continue;
-                        if (File.Exists(target) && !update)
-                            continue;
-                        byte[] content;
-                        using (var input = entry.Open())
-                        using (var memory = new MemoryStream())
+                        if (!IsManagedFile(entry.FullName))
+                            throw new InvalidDataException("Unexpected application payload file: " + entry.FullName);
+                        string target = CheckedPath(root, entry.FullName);
+                        if (!targets.Add(target) || Directory.Exists(target))
+                            throw new InvalidDataException("Conflicting application payload path: " + entry.FullName);
+                        entries.Add(new KeyValuePair<ZipArchiveEntry, string>(entry, target));
+                    }
+                    foreach (var entry in entries)
+                    {
+                        for (string parent = Path.GetDirectoryName(entry.Value); parent != null; parent = Path.GetDirectoryName(parent))
+                            if (targets.Contains(parent))
+                                throw new InvalidDataException("An application payload file also has child files.");
+                    }
+
+                    var applied = new List<KeyValuePair<string, string>>();
+                    try
+                    {
+                        foreach (var item in entries)
                         {
-                            input.CopyTo(memory);
-                            content = memory.ToArray();
-                        }
-                        if (File.Exists(target))
-                        {
-                            using (var sha = SHA256.Create())
+                            bool exists = File.Exists(item.Value);
+                            if (exists && (!update || SameFile(item.Key, item.Value, digest)))
+                                continue;
+                            string saved = null;
+                            if (exists)
                             {
-                                if (sha.ComputeHash(File.ReadAllBytes(target)).SequenceEqual(sha.ComputeHash(content)))
-                                    continue;
+                                saved = CheckedPath(root, backup + "/" + item.Key.FullName);
+                                Directory.CreateDirectory(Path.GetDirectoryName(saved));
+                                File.Copy(item.Value, saved, false);
                             }
-                            string saved = Path.Combine(backup, relative);
-                            Directory.CreateDirectory(Path.GetDirectoryName(saved));
-                            File.Copy(target, saved, false);
+                            WriteAtomically(item.Value, output =>
+                            {
+                                using (var input = item.Key.Open())
+                                    input.CopyTo(output);
+                            });
+                            applied.Add(new KeyValuePair<string, string>(item.Value, saved));
                         }
-                        Directory.CreateDirectory(Path.GetDirectoryName(target));
-                        string temporary = target + ".app-update";
-                        File.WriteAllBytes(temporary, content);
-                        if (File.Exists(target))
-                            File.Copy(temporary, target, true);
-                        else
-                            File.Move(temporary, target);
-                        if (File.Exists(temporary))
-                            File.Delete(temporary);
+                        if (update)
+                            WriteAtomically(marker, output =>
+                            {
+                                byte[] bytes = Encoding.ASCII.GetBytes(hash);
+                                output.Write(bytes, 0, bytes.Length);
+                            });
+                    }
+                    catch (Exception failure)
+                    {
+                        var rollbackErrors = new List<Exception>();
+                        for (int i = applied.Count - 1; i >= 0; i--)
+                        {
+                            try
+                            {
+                                if (applied[i].Value == null)
+                                    File.Delete(applied[i].Key);
+                                else
+                                    ReplaceFile(applied[i].Value, applied[i].Key);
+                            }
+                            catch (Exception rollbackError)
+                            {
+                                rollbackErrors.Add(rollbackError);
+                            }
+                        }
+                        if (rollbackErrors.Count != 0)
+                        {
+                            rollbackErrors.Insert(0, failure);
+                            throw new AggregateException("Application update rollback was incomplete.", rollbackErrors);
+                        }
+                        throw;
                     }
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(marker));
-                File.WriteAllText(marker, hash);
             }
         }
     }

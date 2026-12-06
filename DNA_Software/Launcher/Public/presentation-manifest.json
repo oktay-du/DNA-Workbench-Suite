@@ -159,7 +159,7 @@
     },
     {
       "path": "docs/VERSIONS.md",
-      "sha256": "a8a9bade919b36fb9c8324522c53b3c29937162a90685a78f7cc2bd1207fdde9",
+      "sha256": "2dba53390d611fdd422e66ffcc95fafc03096c60f30a74cee12ce5196f7c616a",
       "bytes": 28366
     },
     {
@@ -544,7 +544,7 @@
     },
     {
       "path": "docs/software-data-catalog.json",
-      "sha256": "b6071c17aeff692731b5b621ae637f73691df785a7760359f90cb37e8dd45bbd",
+      "sha256": "f3645a1d6bf7fdfc06e418481a6a597664f4a27e98ed23994df75ca9a1a26f6d",
       "bytes": 123826
     },
     {
