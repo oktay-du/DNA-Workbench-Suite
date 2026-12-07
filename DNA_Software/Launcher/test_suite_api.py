@@ -180,6 +180,21 @@ class SuiteTests(unittest.TestCase):
         self.assertIn("code 7", result["error"])
         self.assertEqual(json.loads((folder / "status.json").read_text()), result)
 
+    def test_reaper_releases_finished_processes_after_persisting_status(self):
+        ended, ended_args = self.job_fixture("ended", status="Running")
+        running, running_args = self.job_fixture("live", status="Running")
+        with patch.object(suite_api, "PROCESSES", {}):
+            suite_api._track_worker(ended, Mock(poll=Mock(return_value=1)))
+            suite_api._track_worker(running, Mock(poll=Mock(return_value=None)))
+            suite_api._reap_finished_workers()
+            self.assertEqual(list(suite_api.PROCESSES), ["live"])
+            self.assertEqual(
+                suite_api.dispatch("job", ended_args)["status"]["status"], "Failed"
+            )
+            self.assertEqual(
+                suite_api.dispatch("job", running_args)["status"]["status"], "Running"
+            )
+
     def test_job_exit_preserves_a_worker_status_written_during_poll(self):
         folder, args = self.job_fixture(status="Running")
         final = {"status": "Complete", "outputs": ["synthetic.txt"]}
@@ -381,6 +396,41 @@ class SuiteTests(unittest.TestCase):
             json.loads(profile_pipeline.queue_path("P001_Test").read_text())["status"],
             "cancelled",
         )
+
+    def test_cancelling_a_renewal_before_the_worker_starts_keeps_cancelled_state(self):
+        import profile_pipeline
+
+        busy = Mock(poll=Mock(return_value=None))
+        with (
+            patch.object(
+                profile_pipeline,
+                "summary",
+                return_value={"sets": [{"build": "GRCh38"}], "refresh": {}},
+            ),
+            patch.object(profile_pipeline, "refresh_available", return_value=True),
+            patch.object(suite_api, "PROCESSES", {"busy": busy}),
+        ):
+            queued = suite_api.submit_renewal({"person": "P001_Test"})
+        actual_start = suite_api.start
+
+        def cancel_first(args, *, queued_job):
+            self.assertEqual(
+                suite_api.dispatch("cancel", queued), {"status": "cancel-requested"}
+            )
+            return actual_start(args, queued_job=queued_job)
+
+        with (
+            patch.object(profile_pipeline, "refresh_available", return_value=True),
+            patch.object(suite_api, "start", side_effect=cancel_first),
+            patch.object(suite_api.subprocess, "Popen") as launch,
+        ):
+            suite_api.refresh_tick()
+            launch.assert_not_called()
+        self.assertEqual(
+            suite_api.dispatch("job", queued)["status"]["status"], "Cancelled"
+        )
+        marker = profile_pipeline.queue_path("P001_Test")
+        self.assertEqual(json.loads(marker.read_text())["status"], "cancelled")
 
     def test_shell_http_requires_local_token(self):
         server = family.ThreadingHTTPServer(("127.0.0.1", 0), family.Handler)

@@ -776,7 +776,7 @@ def assert_workspace_idle():
     if profile_transfer.has_active_worker():
         raise RuntimeError("Wait for profile transfers before installing an update.")
     with suite_api.LOCK:
-        if any(process.poll() is None for process in suite_api.PROCESSES.values()):
+        if suite_api.jobs_running():
             raise RuntimeError("Wait for running jobs before installing an update.")
     with plugin_hub.GUARD:
         if plugin_hub.ACTIVE:

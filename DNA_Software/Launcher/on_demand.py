@@ -1601,13 +1601,14 @@ def shell(lines):
         text = header + "\n".join(lines) + "\n"
         command = ["bash", str(script)]
     script.write_bytes(text.encode())
-    p = subprocess.run(
-        command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
     log = script.with_suffix(".log")
-    log.write_bytes(p.stdout)
+    with log.open("xb") as output:
+        p = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        )
     if p.returncode:
         raise RuntimeError("Installation fehlgeschlagen. Protokoll: " + str(log))
     return str(log)

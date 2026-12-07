@@ -502,27 +502,34 @@ def submit(r):
                     else 3600
                 )
                 try:
-                    p = subprocess.run(
-                        command,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        timeout=timeout,
-                        env=dict(
-                            os.environ, PYTHONIOENCODING="utf-8", PYTHONNOUSERSITE="1"
-                        ),
-                    )
+                    with log.open("xb") as output:
+                        p = subprocess.run(
+                            command,
+                            stdin=subprocess.DEVNULL,
+                            stdout=output,
+                            stderr=subprocess.STDOUT,
+                            timeout=timeout,
+                            env=dict(
+                                os.environ,
+                                PYTHONIOENCODING="utf-8",
+                                PYTHONNOUSERSITE="1",
+                                PYTHONUNBUFFERED="1",
+                            ),
+                        )
                 except subprocess.TimeoutExpired as error:
-                    log.write_bytes(error.stdout or b"")
                     raise RuntimeError(
                         f"Installation timed out after {timeout // 60} minutes. Log saved at {log}"
                     ) from error
-                log.write_bytes(p.stdout)
+                with log.open("rb") as output:
+                    size = output.seek(0, os.SEEK_END)
+                    output.seek(max(0, size - 64 * 1024))
+                    log_tail = output.read(64 * 1024).decode("utf-8", errors="replace")
                 if p.returncode:
                     raise ValueError(
                         "Installation fehlgeschlagen. "
                         + str(log)
                         + "\n"
-                        + p.stdout.decode("utf-8", errors="replace")[-1000:]
+                        + log_tail[-1000:]
                     )
                 if action == "install-tool":
                     task = next(
@@ -543,7 +550,8 @@ def submit(r):
                 else:
                     checked = probe(id)
                 result = {
-                    "installation": p.stdout.decode("utf-8", errors="replace"),
+                    "installation": log_tail,
+                    "installation_truncated": size > 64 * 1024,
                     "probe": checked,
                     "log": str(log),
                 }

@@ -401,7 +401,7 @@ def start(person, recipe):
     with GUARD:
         if ACTIVE:
             raise ValueError("A workflow is already running")
-        if any(proc.poll() is None for proc in suite_api.PROCESSES.values()):
+        if suite_api.jobs_running():
             raise ValueError("Wait for the running tool to finish")
         job = (
             "flow_"

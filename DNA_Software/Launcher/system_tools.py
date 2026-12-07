@@ -364,7 +364,10 @@ def kiri_sequence_tool(tool):
             details = probe("image", "inspect", "--format", "{{json .}}", candidate)
             if not details:
                 continue
-            image = json.loads(details)
+            try:
+                image = json.loads(details)
+            except json.JSONDecodeError:
+                continue
             if not isinstance(image, dict):
                 continue
             if (

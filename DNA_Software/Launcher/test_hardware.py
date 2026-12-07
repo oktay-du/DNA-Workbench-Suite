@@ -31,11 +31,34 @@ class HardwareTests(unittest.TestCase):
         )
         with (
             patch.object(hardware.os, count, return_value=6),
+            patch.object(hardware, "_linux_cpu_quota", return_value=None),
             patch.object(
                 hardware.os, "sched_getaffinity", create=True, side_effect=OSError
             ),
         ):
             self.assertEqual(hardware.cpu_threads(), 5)
+
+    def test_linux_thread_budget_uses_the_strictest_parent_cpu_quota(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "cgroup"
+            team = root / "team"
+            worker = team / "worker"
+            worker.mkdir(parents=True)
+            membership = root / "membership"
+            membership.write_text("0::/team/worker\n")
+            (root / "cpu.max").write_text("max 100000\n")
+            (team / "cpu.max").write_text("250000 100000\n")
+            (worker / "cpu.max").write_text("400000 100000\n")
+            self.assertEqual(hardware._linux_cpu_quota(root, membership), 2)
+            (worker / "cpu.max").write_text("60000 100000\n")
+            self.assertEqual(hardware._linux_cpu_quota(root, membership), 1)
+
+    def test_linux_cap_preserves_one_thread_even_for_fractional_quota(self):
+        with (
+            patch.object(hardware.platform, "system", return_value="Linux"),
+            patch.object(hardware, "_linux_cpu_quota", return_value=1),
+        ):
+            self.assertEqual(hardware.cpu_threads(), 1)
 
     def test_windows_gpu_probe_retries_after_temporary_failure(self):
         import subprocess

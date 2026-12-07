@@ -37,16 +37,31 @@ export function updatePanel(context: PanelContext) {
     panel.setAttribute("aria-busy", String(busy || active));
     confirm.disabled = !ready || !offer?.available;
     install.disabled = confirm.disabled || !confirm.checked;
-    installed.textContent = state?.installed ? `${context.t("Installed version")} · ${state.installed}` : "";
-    const target = offer?.latest || state?.job.target;
-    offerLabel.textContent = target
-      ? `${context.t(offer && !offer.available ? "Checked version" : "Selected version")} · ${target}` : "";
-    details.textContent = offer?.available && offer.size && offer.digest
-      ? `${context.t("Download size")} · ${(offer.size / 1048576).toFixed(1)} MiB · ${offer.digest}` : "";
+    versionLine(installed, "Installed version", state?.installed);
+    versionLine(
+      offerLabel, offer && !offer.available ? "Checked version" : "Selected version",
+      offer?.latest || state?.job.target,
+    );
+    if (offer?.available && offer.size && offer.digest) {
+      const size = offer.size;
+      const [value, unit]: [number, string] = size >= 1048576 ? [size / 1048576, "MiB"] :
+        size >= 1024 ? [size / 1024, "KiB"] : [size, "B"];
+      const number = new Intl.NumberFormat(document.documentElement.lang || "en",
+        { maximumFractionDigits: 1 }).format(value);
+      details.replaceChildren(
+        context.t("Download size") + " · " + number + " " + unit + " · ",
+        el("bdi", { dir: "ltr", text: offer.digest }),
+      );
+    } else details.replaceChildren();
     const phase = active ? "Installing the application update…" :
       applied ? "Update installed. Restart DNA Workbench and its local service." :
         state?.job.phase === "failed" ? state.job.error : "";
     result.textContent = context.t(message || state?.blocked || phase || offer?.status || "");
+  }
+
+  function versionLine(node: HTMLElement, label: string, version: string | undefined): void {
+    node.replaceChildren();
+    if (version) node.append(context.t(label) + " · ", el("bdi", { dir: "ltr", text: version }));
   }
 
   function clearOffer(): void {

@@ -3,7 +3,7 @@
 import tempfile, unittest, hashlib, io, json
 from email.message import Message
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import optional_assets as a
 
 
@@ -41,6 +41,66 @@ class AssetTests(unittest.TestCase):
             self.assertTrue(dest.exists())
             self.assertFalse(r["installed"])
             self.assertFalse(r["executed"])
+
+    def test_move_preserves_source_when_receipt_cannot_be_saved(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(a, "ROOT", Path(tmp)):
+            root = Path(tmp)
+            src = root / "synthetic.zip"
+            payload = b"synthetic installer fixture"
+            src.write_bytes(payload)
+            dest = root / "Downloads/asset.zip"
+            row = {
+                "id": "asset",
+                "expected_sha256": hashlib.sha256(payload).hexdigest(),
+                "cache_path": str(dest),
+                "staging_folder": str(root / "manual"),
+                "license": "Test",
+            }
+            args = {
+                "asset": "asset",
+                "file": str(src),
+                "mode": "move",
+                "rights_reviewed": True,
+            }
+            with (
+                patch.object(a, "plan", return_value=row),
+                patch.object(
+                    a,
+                    "record",
+                    side_effect=OSError("Receipt unavailable"),
+                ),
+                self.assertRaisesRegex(OSError, "Receipt unavailable"),
+            ):
+                a.stage(args)
+            self.assertEqual(src.read_bytes(), payload)
+            self.assertEqual(dest.read_bytes(), payload)
+
+    def test_unpinned_download_stops_at_available_space(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(a, "ROOT", Path(tmp)):
+            root = Path(tmp)
+            (root / "install-lock.json").write_text(
+                json.dumps(
+                    {"items": [{"id": "asset", "url": "https://example.invalid/asset"}]}
+                )
+            )
+            staging = root / "ManualAssets/asset"
+            row = {
+                "id": "asset",
+                "expected_sha256": None,
+                "cache_path": str(root / "Downloads/asset"),
+                "staging_folder": str(staging),
+            }
+            with (
+                patch.object(a, "APP", root),
+                patch.object(a, "plan", return_value=row),
+                patch.object(a.shutil, "disk_usage", return_value=Mock(free=5)),
+                patch.object(
+                    a.network_io, "open_https", return_value=io.BytesIO(b"fixture")
+                ),
+                self.assertRaisesRegex(OSError, "does not fit"),
+            ):
+                a.download({"asset": "asset", "rights_reviewed": True})
+            self.assertFalse(list(staging.iterdir()))
 
     def test_mismatch_preserves_source_and_existing_target(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(a, "ROOT", Path(tmp)):
@@ -150,5 +210,12 @@ class AssetTests(unittest.TestCase):
                 network.side_effect = None
                 network.return_value = web_page
                 with self.assertRaisesRegex(ValueError, "returned a web page"):
+                    a.download(args)
+                self.assertEqual(list(staged.parent.iterdir()), [staged])
+                incomplete = io.BytesIO(b"short payload")
+                incomplete.headers = Message()
+                incomplete.headers["Content-Length"] = "900"
+                network.return_value = incomplete
+                with self.assertRaisesRegex(ValueError, "differs from the provider"):
                     a.download(args)
                 self.assertEqual(list(staged.parent.iterdir()), [staged])

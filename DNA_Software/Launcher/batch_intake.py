@@ -174,7 +174,7 @@ def start(r):
 
     workflows.assert_idle()
     with GUARD:
-        if ACTIVE or any(p.poll() is None for p in suite_api.PROCESSES.values()):
+        if ACTIVE or suite_api.jobs_running():
             raise ValueError("Wait for the running batch/tool first.")
         job = "intake_" + uuid.uuid4().hex
         folder = location(person, job)
@@ -629,7 +629,7 @@ def accept(r):
 
     workflows.assert_idle()
     with GUARD:
-        if ACTIVE or any(p.poll() is None for p in suite_api.PROCESSES.values()):
+        if ACTIVE or suite_api.jobs_running():
             raise ValueError("Another tool or batch is running.")
         if read(owner, r["job"]) != v:
             raise ValueError("This batch changed. Review it again before importing.")
@@ -695,29 +695,27 @@ def process(folder, v):
                     log=log,
                     cancel=cancel.exists,
                 )
-                fresh = source_store.listing(person)
+                imported_ids = set(batch["ids"])
+                fresh = {
+                    r["original_path"]: r["path"]
+                    for r in source_store.listing(person)
+                    if r["id"] in imported_ids
+                }
                 for x in items:
-                    imported_paths[x["id"]] = next(
-                        r["path"]
-                        for r in fresh
-                        if r["id"] in batch["ids"] and r["original_path"] == x["path"]
-                    )
+                    if x["path"] in fresh:
+                        imported_paths[x["id"]] = fresh[x["path"]]
             except Exception as e:
                 # Partial imports stay registered and source-safe; expose each row below.
                 log("Storage group needs review: " + str(e))
+                recovered = {
+                    (r["sha256"], r["original_path"]): r["path"]
+                    for r in source_store.listing(person)
+                    if r["available"]
+                }
                 for x in items:
-                    row = next(
-                        (
-                            r
-                            for r in source_store.listing(person)
-                            if r["sha256"] == x["sha256"]
-                            and r["original_path"] == x["path"]
-                            and r["available"]
-                        ),
-                        None,
-                    )
-                    if row:
-                        imported_paths[x["id"]] = row["path"]
+                    stored = recovered.get((x["sha256"], x["path"]))
+                    if stored:
+                        imported_paths[x["id"]] = stored
         for item in v["accepted"]:
             if (folder / "abbrechen.request").exists():
                 v["phase"] = "cancelled"
@@ -1016,13 +1014,14 @@ def expand_archive(person, item, path, folder, log):
         temp = folder / "ArchiveWork" / (parent + "_" + uuid.uuid4().hex[:8])
         members = archive_io.unpack(path, temp, cancel)
         paths = [p for p in members if source_store.classify(Path(p).name) != "Other"]
+        supported = set(paths)
         atomic(
             folder / "checks" / ("archive_" + parent + ".json"),
             {
                 "archive_sha256": parent,
                 "original_archive_name": item["name"],
                 "members": members,
-                "skipped": [name for p, name in members.items() if p not in paths],
+                "skipped": [name for p, name in members.items() if p not in supported],
                 "original_retained": True,
             },
         )
@@ -1040,9 +1039,8 @@ def expand_archive(person, item, path, folder, log):
             log=log,
             cancel=cancel,
         )
-        payloads = [
-            r for r in source_store.listing(person) if r["id"] in imported["ids"]
-        ]
+        imported_ids = set(imported["ids"])
+        payloads = [r for r in source_store.listing(person) if r["id"] in imported_ids]
         with contextlib.closing(source_store.connect(person)) as db:
             for r in payloads:
                 db.execute(

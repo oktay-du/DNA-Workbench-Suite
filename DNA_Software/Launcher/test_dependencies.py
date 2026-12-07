@@ -1,6 +1,6 @@
 import io, tempfile, unittest, hashlib, json, os, threading, time
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import dependency_manager as dm, public_package
 import on_demand
 
@@ -339,6 +339,42 @@ class DependencyTests(unittest.TestCase):
                 )
         stage.assert_not_called()
         self.assertEqual(launcher.read_bytes(), b"synthetic launcher")
+
+    def test_windows_release_transport_redirection_uses_one_verified_argv_per_host(
+        self,
+    ):
+        replies = []
+        for payload in (
+            b"HTTP/1.1 302 Found\r\nLocation: https://release-assets.githubusercontent.com/test\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\nfixture",
+        ):
+            process = MagicMock()
+            process.__enter__.return_value = process
+            process.stdout = io.BytesIO(payload)
+            process.poll.return_value = 0
+            process.wait.return_value = 0
+            replies.append(process)
+        with (
+            patch.object(dm.network_io, "public_addresses", return_value=["1.1.1.1"]),
+            patch.object(dm.network_io, "windows_executable", return_value="curl.exe"),
+            patch.object(dm.network_io.subprocess, "CREATE_NO_WINDOW", 0, create=True),
+            patch.object(
+                dm.network_io.subprocess, "Popen", side_effect=replies
+            ) as launch,
+            dm.network_io.open_windows_release(
+                "https://github.com/example/fixture"
+            ) as body,
+        ):
+            self.assertEqual(body.read(), b"fixture")
+        self.assertEqual(launch.call_count, 2)
+        for call, host in zip(
+            launch.call_args_list,
+            ("github.com", "release-assets.githubusercontent.com"),
+        ):
+            argv = call.args[0]
+            self.assertIn("--globoff", argv)
+            self.assertIn(host + ":443:1.1.1.1", argv)
+            self.assertFalse(call.kwargs.get("shell", False))
 
     def test_preview_discovery_and_launcher_staging(self):
         dm.LOCK.update(app_version="1.0.13", release_repository="example/suite")

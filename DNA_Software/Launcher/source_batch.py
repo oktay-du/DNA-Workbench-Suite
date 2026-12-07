@@ -238,7 +238,7 @@ def start(r):
             "No selected source has complete compatible inputs. Check source formats/builds and prerequisites."
         )
     with GUARD:
-        if ACTIVE or any(x.poll() is None for x in suite_api.PROCESSES.values()):
+        if ACTIVE or suite_api.jobs_running():
             raise ValueError("Another job is running.")
         job = "sourcebatch_" + uuid.uuid4().hex
         folder = suite_api.job_path(p["person"], job)

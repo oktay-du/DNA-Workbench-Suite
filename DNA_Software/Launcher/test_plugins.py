@@ -71,6 +71,10 @@ class PluginTests(unittest.TestCase):
             self.assertEqual(hub.jobs()[0]["state"], "interrupted")
 
     def test_installation_timeout_keeps_partial_log(self):
+        def run(_command, *, stdout, **_options):
+            stdout.write(b"synthetic progress")
+            raise subprocess.TimeoutExpired("fixture", 3600)
+
         with (
             tempfile.TemporaryDirectory() as folder,
             patch.object(hub, "STATE", Path(folder)),
@@ -79,9 +83,7 @@ class PluginTests(unittest.TestCase):
             patch.object(
                 hub.subprocess,
                 "run",
-                side_effect=subprocess.TimeoutExpired(
-                    "fixture", 3600, output=b"synthetic progress"
-                ),
+                side_effect=run,
             ),
         ):
             outcome = hub.submit({"id": "peddy", "action": "install-tool"})
@@ -93,6 +95,31 @@ class PluginTests(unittest.TestCase):
                 (hub.STATE / f"job-{outcome['job']}.log").read_bytes(),
                 b"synthetic progress",
             )
+
+    def test_installation_keeps_full_log_without_loading_it_into_job_state(self):
+        output = b"synthetic fixture\n" * 4096 + b"completed"
+
+        def run(command, *, stdout, **_options):
+            stdout.write(output)
+            return subprocess.CompletedProcess(command, 0)
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+            patch.object(hub, "ACTIVE", {}),
+            patch.object(hub.POOL, "submit") as submit,
+            patch.object(hub.subprocess, "run", side_effect=run),
+            patch.object(demand, "status", return_value={"ready": True}),
+        ):
+            hub.submit({"id": "peddy", "action": "install-tool"})
+            submit.call_args.args[0]()
+            record = hub.jobs()[0]
+            self.assertEqual(record["state"], "complete")
+            result = record["result"]
+            self.assertTrue(result["installation_truncated"])
+            self.assertEqual(len(result["installation"]), 64 * 1024)
+            self.assertTrue(result["installation"].endswith("completed"))
+            self.assertEqual(Path(result["log"]).read_bytes(), output)
 
     def test_unknown_project_cannot_run(self):
         with self.assertRaises(ValueError):

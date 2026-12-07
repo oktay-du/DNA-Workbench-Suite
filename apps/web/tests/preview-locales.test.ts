@@ -19,3 +19,11 @@ test("German and Turkish specialist controls have local labels", () => {
   expect(previewMessages("de")["Replace"]).toBe("Ersetzen");
   expect(previewMessages("tr")["Create an empty profile"]).toBe("Boş profil oluştur");
 });
+
+
+test("the updater uses local labels across different writing systems", () => {
+  expect(previewMessages("ar")["Application updates"]).toBe("تحديثات التطبيق");
+  expect(previewMessages("zh-Hans")["Install update"]).toBe("安装更新");
+  expect(previewMessages("ja")["Include preview releases"]).toBe("プレビュー版を含める");
+  expect(previewMessages("ru")["Installed version"]).toBe("Установленная версия");
+});

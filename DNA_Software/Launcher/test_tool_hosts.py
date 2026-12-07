@@ -79,6 +79,21 @@ class ToolHostTests(unittest.TestCase):
         )
         self.assertEqual(result["path"], "/brew/bin/bcftools")
 
+    def test_kiri_uses_another_cached_image_when_inspect_output_is_invalid(self):
+        image_id = "sha256:" + "d" * 64
+        route = (["docker", "--host", "local-kiri"], {})
+        valid = json.dumps({"Os": "linux", "Architecture": "amd64", "Id": image_id})
+        responses = [
+            mock.Mock(returncode=0, stdout=stdout) for stdout in ("amd64", "{", valid)
+        ]
+        with (
+            mock.patch.object(system_tools, "kiri_docker", return_value=route),
+            mock.patch.object(system_tools.subprocess, "run", side_effect=responses),
+        ):
+            result = system_tools.kiri_sequence_tool("bcftools")
+        self.assertEqual(result.image, image_id)
+        self.assertEqual(result.platform, "linux/amd64")
+
     def test_kiri_probe_uses_only_the_local_endpoint_and_cached_image(self):
         with (
             mock.patch.object(

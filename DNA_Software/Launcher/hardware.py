@@ -15,14 +15,73 @@ def windows_arm64():
     return machine.lower() in {"arm64", "aarch64"}
 
 
+def _windows_cpu_affinity():
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    get_affinity = kernel.GetProcessAffinityMask
+    mask_type = ctypes.c_size_t
+    get_affinity.argtypes = (
+        ctypes.c_void_p,
+        ctypes.POINTER(mask_type),
+        ctypes.POINTER(mask_type),
+    )
+    process_mask, system_mask = mask_type(), mask_type()
+    if get_affinity(
+        kernel.GetCurrentProcess(),
+        ctypes.byref(process_mask),
+        ctypes.byref(system_mask),
+    ):
+        return process_mask.value.bit_count() or None
+    return None
+
+
+def _linux_cpu_quota(root=Path("/sys/fs/cgroup"), membership=Path("/proc/self/cgroup")):
+    location = root
+    try:
+        group = next(
+            (
+                line[3:]
+                for line in membership.read_text().splitlines()
+                if line.startswith("0::")
+            ),
+            "",
+        )
+        components = Path(group).parts
+        if group.startswith("/") and ".." not in components:
+            location = root.joinpath(*components[1:])
+    except OSError:
+        pass
+    quotas = []
+    for directory in (location, *location.parents):
+        if not directory.is_relative_to(root):
+            break
+        try:
+            quota, period = (directory / "cpu.max").read_text().split()
+            if quota != "max" and int(quota) > 0 and int(period) > 0:
+                quotas.append(max(1, int(quota) // int(period)))
+        except (OSError, ValueError):
+            continue
+    return min(quotas, default=None)
+
+
 def cpu_threads(limit=8):
-    count = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+    process_count = getattr(os, "process_cpu_count", None)
+    count = (process_count or os.cpu_count)() or 1
     if hasattr(os, "sched_getaffinity"):
         try:
             count = min(count, len(os.sched_getaffinity(0)))
         except OSError:
             pass
-    return max(1, min(limit, count - 1))
+    elif os.name == "nt" and process_count is None and count <= 64:
+        count = min(count, _windows_cpu_affinity() or count)
+    budget = max(1, min(limit, count - 1))
+    if platform.system() == "Linux":
+        quota = _linux_cpu_quota()
+        if quota is not None:
+            budget = min(budget, quota)
+    return budget
 
 
 def gpu_vendors():

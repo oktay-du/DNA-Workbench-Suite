@@ -22,6 +22,7 @@ def catalog_stamp():
 
 
 LOCK = threading.Lock()
+PROCESS_LOCK = threading.Lock()
 PROCESSES = {}
 ACTIVE_JOB_STATES = ("Preparing", "Queued", "Running")
 
@@ -181,6 +182,40 @@ def wait_for_job(person, job, cancel):
     return status
 
 
+def _process_snapshot():
+    with PROCESS_LOCK:
+        return tuple(PROCESSES.values())
+
+
+def jobs_running():
+    return any(process.poll() is None for process in _process_snapshot())
+
+
+def _track_worker(folder, process):
+    process.dna_job_folder = folder
+    with PROCESS_LOCK:
+        PROCESSES[folder.name] = process
+
+
+def _reap_finished_workers():
+    for process in _process_snapshot():
+        folder = getattr(process, "dna_job_folder", None)
+        if not isinstance(folder, Path) or process.poll() is None:
+            continue
+        try:
+            _native_job_status(folder)
+            if _active_job(_job_json(folder, "status.json")):
+                continue
+        except FileNotFoundError:
+            if folder.is_dir():
+                continue
+        except (ValueError, OSError):
+            continue
+        with PROCESS_LOCK:
+            if PROCESSES.get(folder.name) is process:
+                PROCESSES.pop(folder.name)
+
+
 def _job_log(path, limit=MAX_JOB_LOG):
     with path.open("rb") as stream:
         size = stream.seek(0, os.SEEK_END)
@@ -320,7 +355,7 @@ def snapshot(pid=None, catalog_token=None):
 def refresh_tick():
     import profile_pipeline
 
-    if any(proc.poll() is None for proc in list(PROCESSES.values())):
+    if jobs_running():
         return
     base = ROOT / "DNA_Software/UserData/Launcher/Refresh"
     for marker in base.glob("*.json"):
@@ -332,6 +367,7 @@ def refresh_tick():
             pid = checked_person(request["person"])
             if not profile_pipeline.refresh_available(pid):
                 continue
+            path = job_path(pid, request["job"])
             if request.get("status") == "running":
                 try:
                     age = (
@@ -342,16 +378,22 @@ def refresh_tick():
                     age = 31
                 if age < 30:
                     continue
-                profile_pipeline.atomic(
-                    marker,
-                    dict(
-                        request,
-                        status="failed",
-                        error="Interrupted renewal. Start again via the button.",
-                    ),
-                )
+                with LOCK:
+                    current = json.loads(marker.read_text(encoding="utf-8"))
+                    if (
+                        current.get("nonce") != request.get("nonce")
+                        or current.get("status") != "running"
+                    ):
+                        continue
+                    if (path / "abbrechen.request").exists():
+                        current.update(status="cancelled")
+                    else:
+                        current.update(
+                            status="failed",
+                            error="Interrupted renewal. Start again via the button.",
+                        )
+                    profile_pipeline.atomic(marker, current)
                 continue
-            path = job_path(pid, request["job"])
             with LOCK:
                 current = json.loads(marker.read_text(encoding="utf-8"))
                 if (
@@ -402,6 +444,7 @@ def start_refresh_service():
     def loop():
         while True:
             try:
+                _reap_finished_workers()
                 refresh_tick()
             except Exception:
                 __import__("logging").getLogger(__name__).exception(
@@ -548,8 +591,9 @@ def start(r, queued_job=None):
         and not queued_job
         and result_cache.eligible(task)
     )
+    result_identity = result_cache.fingerprint(ROOT, pid, task, values)
     if can_reuse:
-        cached = result_cache.lookup(ROOT, pid, task, values)
+        cached = result_cache.lookup(ROOT, pid, task, values, current=result_identity)
         if cached["previous"]:
             return {
                 "job": cached["previous"]["job"],
@@ -561,9 +605,8 @@ def start(r, queued_job=None):
     if not preview and task["id"] in ("family", "visual", "profile_view"):
         raise ValueError("Open this view in the menu.")
     with LOCK:
-        if any(proc.poll() is None for proc in PROCESSES.values()):
+        if jobs_running():
             raise ValueError("An order is already underway; wait for its completion.")
-        result_identity = result_cache.fingerprint(ROOT, pid, task, values)
         if can_reuse:
             cached = result_cache.lookup(
                 ROOT, pid, task, values, current=result_identity
@@ -636,7 +679,7 @@ def start(r, queued_job=None):
             raise
         finally:
             job.log_handle.close()
-        PROCESSES[name] = proc
+        _track_worker(folder, proc)
     return {"job": name, "person": pid, "status": "started", "task": task["id"]}
 
 
@@ -655,7 +698,7 @@ def inspect(r):
         if not security_paths.input_file(file).is_file():
             raise ValueError("File missing:" + str(file))
     with LOCK:
-        if any(proc.poll() is None for proc in PROCESSES.values()):
+        if jobs_running():
             raise ValueError("An order is already underway.")
         name = (
             datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -680,7 +723,7 @@ def inspect(r):
         durable_store.write(folder / "status.json", status)
         try:
             with (folder / "auftrag.log").open("ab") as log:
-                PROCESSES[name] = subprocess.Popen(
+                proc = subprocess.Popen(
                     [sys.executable, str(APP / "engine.py"), "--inspect", str(request)],
                     stdout=log,
                     stderr=log,
@@ -699,6 +742,7 @@ def inspect(r):
                 },
             )
             raise
+        _track_worker(folder, proc)
     return {"job": name, "person": pid, "folder": str(folder), "status": "checking"}
 
 

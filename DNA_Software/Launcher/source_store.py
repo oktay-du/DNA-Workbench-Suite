@@ -20,24 +20,28 @@ def connect(person):
     path = folder(person)
     path.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path / "sources.sqlite", timeout=30)
-    __import__("layout_migration").database(db, ROOT)
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA journal_mode=WAL")
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS batches(id TEXT PRIMARY KEY,provider TEXT NOT NULL,label TEXT NOT NULL,declared_build TEXT,measurement TEXT,note TEXT,created TEXT);
-    CREATE TABLE IF NOT EXISTS blobs(sha256 TEXT PRIMARY KEY,stored_rel TEXT NOT NULL,bytes INTEGER NOT NULL,kind TEXT,detected_build TEXT,members TEXT);
-    CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,batch_id TEXT NOT NULL REFERENCES batches(id),sha256 TEXT NOT NULL REFERENCES blobs(sha256),original_name TEXT,original_path TEXT,index_state TEXT DEFAULT "Non-indexed",call_count INTEGER DEFAULT 0,created TEXT);
-    CREATE INDEX IF NOT EXISTS files_batch ON files(batch_id);
-    CREATE TABLE IF NOT EXISTS calls(file_id TEXT NOT NULL REFERENCES files(id),sample TEXT,build TEXT,chrom TEXT,pos INTEGER,ref TEXT,alt TEXT,gt TEXT,dp TEXT,gq TEXT,filter TEXT,info_dp TEXT);
-    CREATE INDEX IF NOT EXISTS calls_region ON calls(build,chrom,pos);
-    CREATE INDEX IF NOT EXISTS calls_file ON calls(file_id);
-    CREATE TABLE IF NOT EXISTS inspections(sha256 TEXT PRIMARY KEY,payload TEXT NOT NULL,checked TEXT);
-    CREATE TABLE IF NOT EXISTS derived_profile(key TEXT PRIMARY KEY,payload TEXT,updated TEXT);
-    CREATE TABLE IF NOT EXISTS file_tombstones(file_id TEXT PRIMARY KEY,deleted TEXT,operation TEXT);
-    CREATE TABLE IF NOT EXISTS source_metadata(file_id TEXT PRIMARY KEY,payload TEXT,updated TEXT);
-    CREATE TABLE IF NOT EXISTS archive_payloads(parent_sha256 TEXT,file_id TEXT PRIMARY KEY,member TEXT,created TEXT);
-    """)
-    db.commit()
+    try:
+        __import__("layout_migration").database(db, ROOT)
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA journal_mode=WAL")
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS batches(id TEXT PRIMARY KEY,provider TEXT NOT NULL,label TEXT NOT NULL,declared_build TEXT,measurement TEXT,note TEXT,created TEXT);
+        CREATE TABLE IF NOT EXISTS blobs(sha256 TEXT PRIMARY KEY,stored_rel TEXT NOT NULL,bytes INTEGER NOT NULL,kind TEXT,detected_build TEXT,members TEXT);
+        CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,batch_id TEXT NOT NULL REFERENCES batches(id),sha256 TEXT NOT NULL REFERENCES blobs(sha256),original_name TEXT,original_path TEXT,index_state TEXT DEFAULT "Non-indexed",call_count INTEGER DEFAULT 0,created TEXT);
+        CREATE INDEX IF NOT EXISTS files_batch ON files(batch_id);
+        CREATE TABLE IF NOT EXISTS calls(file_id TEXT NOT NULL REFERENCES files(id),sample TEXT,build TEXT,chrom TEXT,pos INTEGER,ref TEXT,alt TEXT,gt TEXT,dp TEXT,gq TEXT,filter TEXT,info_dp TEXT);
+        CREATE INDEX IF NOT EXISTS calls_region ON calls(build,chrom,pos);
+        CREATE INDEX IF NOT EXISTS calls_file ON calls(file_id);
+        CREATE TABLE IF NOT EXISTS inspections(sha256 TEXT PRIMARY KEY,payload TEXT NOT NULL,checked TEXT);
+        CREATE TABLE IF NOT EXISTS derived_profile(key TEXT PRIMARY KEY,payload TEXT,updated TEXT);
+        CREATE TABLE IF NOT EXISTS file_tombstones(file_id TEXT PRIMARY KEY,deleted TEXT,operation TEXT);
+        CREATE TABLE IF NOT EXISTS source_metadata(file_id TEXT PRIMARY KEY,payload TEXT,updated TEXT);
+        CREATE TABLE IF NOT EXISTS archive_payloads(parent_sha256 TEXT,file_id TEXT PRIMARY KEY,member TEXT,created TEXT);
+        """)
+        db.commit()
+    except BaseException:
+        db.close()
+        raise
     return db
 
 
@@ -59,6 +63,7 @@ def classify(name):
         (".fastq", "FASTQ"),
         (".fq", "FASTQ"),
         (".fai", "Index"),
+        (".gzi", "Index"),
         (".tbi", "Index"),
         (".bai", "Index"),
         (".crai", "Index"),
@@ -260,31 +265,33 @@ def import_batch(
     profile_identity.assert_writable(person)
     if storage_mode not in ("move", "copy"):
         raise ValueError("Select Move or Copy import type.")
-    db = connect(person)
     batch = uuid.uuid4().hex
     label = label or "Import " + datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS file_operations(file_id TEXT PRIMARY KEY,source TEXT,target TEXT,requested TEXT,actual TEXT,status TEXT,sha256 TEXT,created TEXT)"
+    managed = (ROOT / "Profiles").resolve()
+    origin = (ROOT / "DNA_Archiv/01_Originaldownloads").resolve()
+    resolved = list(dict.fromkeys(security_paths.input_file(value) for value in files))
+    for src in resolved:
+        if src.is_relative_to(managed) and src.relative_to(managed).parts[0] != person:
+            raise ValueError(
+                "Source belongs to another profile; review the assignment explicitly."
+            )
+        if src.is_relative_to(origin) and src.relative_to(origin).parts[0] != person:
+            raise ValueError(
+                "According to the archive path, the file belongs to another person:"
+                + str(src)
+            )
+    archive = security_paths.contained(profile_dir(person), "Sources")
+    directory = (
+        datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        + "_"
+        + safe_name(version or "version-unknown")
+        + "_"
+        + safe_name(build or "build-unknown")
+        + "_"
+        + batch[:8]
     )
-    db.execute(
-        "INSERT INTO batches VALUES(?,?,?,?,?,?,?)",
-        (batch, provider, label, build, measurement, note, NOW()),
-    )
-    db.commit()
-    archive = (profile_dir(person) / "Sources").resolve()
-    target = (
-        archive
-        / safe_name(provider)
-        / "Imports"
-        / (
-            datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            + "_"
-            + safe_name(version or "version-unknown")
-            + "_"
-            + safe_name(build or "build-unknown")
-            + "_"
-            + batch[:8]
-        )
+    target = security_paths.contained(
+        archive, f"{safe_name(provider)}/Imports/{directory}"
     )
     added = []
     operations = []
@@ -292,14 +299,8 @@ def import_batch(
     # names; preserve matching sidecar stems so common genome viewers find them.
     planned = {}
     sequence = 0
-    resolved = [Path(value).resolve() for value in files]
     for src in resolved:
-        managed = (ROOT / "Profiles").resolve()
-        if src.is_relative_to(managed) and src.relative_to(managed).parts[0] != person:
-            raise ValueError(
-                "Source belongs to another profile; review the assignment explicitly."
-            )
-        if src.suffix.lower() in (".tbi", ".csi", ".bai", ".crai"):
+        if src.suffix.lower() in (".tbi", ".csi", ".bai", ".crai", ".fai", ".gzi"):
             continue
         sequence += 1
         planned[str(src)] = f"{sequence:03d}-" + src.name
@@ -335,23 +336,20 @@ def import_batch(
                 h.update(block)
         return h.hexdigest()
 
+    db = connect(person)
     try:
-        for i, value in enumerate(files, 1):
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS file_operations(file_id TEXT PRIMARY KEY,source TEXT,target TEXT,requested TEXT,actual TEXT,status TEXT,sha256 TEXT,created TEXT)"
+        )
+        db.execute(
+            "INSERT INTO batches VALUES(?,?,?,?,?,?,?)",
+            (batch, provider, label, build, measurement, note, NOW()),
+        )
+        db.commit()
+        for i, src in enumerate(resolved, 1):
             if cancel():
                 raise InterruptedError(
                     "Import aborted. Files already registered remain traceable."
-                )
-            src = Path(value).resolve()
-            if not src.is_file():
-                raise ValueError("File missing:" + str(src))
-            origin = (ROOT / "DNA_Archiv/01_Originaldownloads").resolve()
-            if (
-                src.is_relative_to(origin)
-                and src.relative_to(origin).parts[0] != person
-            ):
-                raise ValueError(
-                    "According to the archive path, the file belongs to another person:"
-                    + str(src)
                 )
             inside = src.is_relative_to(archive)
             before = fingerprint(src)
@@ -360,7 +358,7 @@ def import_batch(
                 "Import "
                 + str(i)
                 + "/"
-                + str(len(files))
+                + str(len(resolved))
                 + ": "
                 + src.name
                 + " · "

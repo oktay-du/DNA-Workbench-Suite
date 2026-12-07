@@ -209,7 +209,7 @@ def _inspect(path, log=lambda x: None):
     z = None
     stream = None
     try:
-        if p.suffix.lower() in (".tbi", ".csi", ".bai", ".crai", ".fai"):
+        if p.suffix.lower() in (".tbi", ".csi", ".bai", ".crai", ".fai", ".gzi"):
             result.update(tokens("", p.name))
             result["format"] = "Index / Hilfsdatei"
             result["color"] = "gray"

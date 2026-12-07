@@ -197,11 +197,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   const panelContext: PanelContext = {
     client, person: selectedPerson, people: () => people, guard: withGuard, t, localize: applyLabels,
     profilesChanged: async (preferred) => {
-      await refreshPeople(preferred ?? selectedPerson());
-      if (preferred) {
-        clearProfileContext();
-        await loadProfileContext();
-      }
+      const changed = await refreshPeople(preferred ?? selectedPerson());
+      if (preferred && !changed) clearProfileContext();
+      if (preferred || changed) await loadProfileContext();
     },
     showJob,
     openWorkflow: workflows.open,
@@ -321,7 +319,8 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   for (const section of specialPanels) loadOnOpen(section.panel, section.load);
 
-  async function refreshPeople(preferredId?: string): Promise<void> {
+  async function refreshPeople(preferredId?: string): Promise<boolean> {
+    const previous = selectedPerson();
     const listed = await client.execute<{ people: Person[]; providers?: string[]; catalog?: { tasks: Workflow[] } }>("workspace.snapshot");
     if (listed.catalog) workflows.setCatalog(listed.catalog.tasks);
     people = listed.people || [];
@@ -330,7 +329,8 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     if (!people.length) {
       personSelect.append(el("option", { value: "", label: "Create a profile first." }));
       applyLabels(personSelect);
-      return;
+      if (previous) clearProfileContext();
+      return Boolean(previous);
     }
     for (const person of people) {
       const label = person.label || person.name || person.id;
@@ -347,6 +347,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       people.find((row) => /example/i.test(row.label || row.name || "")) ||
       people[0];
     personSelect.value = preferred.id;
+    const changed = previous !== preferred.id;
+    if (changed) clearProfileContext();
+    return changed;
   }
 
   async function pickLocalPath(directory: boolean, multiple: boolean, title = "Choose a local path") {
@@ -768,7 +771,6 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       if (!label) throw new Error("Profile name:");
       const created = await client.execute<{ person: string }>("profile.create", { label });
       await refreshPeople(created.person);
-      clearProfileContext();
       profileName.value = "";
       createProfile.open = false;
       await loadProfileContext();
@@ -870,17 +872,14 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     withGuard(async () => {
       const previous = selectedPerson();
       await client.sampleCreate();
-      await refreshPeople(previous);
+      const changed = await refreshPeople(previous);
       const person = selectedPerson();
       if (!person) {
-        if (previous) clearProfileContext();
         showError("Create a profile first.");
         return;
       }
-      if (person !== previous) {
-        clearProfileContext();
-        await loadProfileContext();
-      } else {
+      if (changed) await loadProfileContext();
+      else {
         renderReports(await client.reportMetadata(person));
       }
       answer.textContent = t("Four demo profiles, small files");

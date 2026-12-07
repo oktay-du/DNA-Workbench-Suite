@@ -48,6 +48,56 @@ class ImportModeTests(unittest.TestCase):
         )
         self.assertEqual(len(list(store.ROOT.rglob("*.importing"))), 0)
 
+    def test_duplicate_selection_is_imported_only_once_in_move_mode(self):
+        result = store.import_batch(
+            "P001_Ich",
+            [str(self.source), str(self.source)],
+            "Test",
+            "Synthetic",
+            storage_mode="move",
+            log=lambda _: None,
+        )
+        self.assertEqual(result["files_registered"], 1)
+        self.assertFalse(self.source.exists())
+        self.assertTrue(Path(result["operations"][0]["target"]).exists())
+
+    def test_invalid_later_path_does_not_move_an_earlier_file(self):
+        with self.assertRaises(ValueError):
+            store.import_batch(
+                "P001_Ich",
+                [str(self.source), str(self.root / "missing.txt")],
+                "Test",
+                "Synthetic",
+                storage_mode="move",
+                log=lambda _: None,
+            )
+        self.assertTrue(self.source.is_file())
+        self.assertEqual(store.listing("P001_Ich"), [])
+
+    def test_fasta_indices_keep_the_same_storage_prefix(self):
+        fasta = self.root / "synthetic.fa.gz"
+        fai = self.root / "synthetic.fa.gz.fai"
+        gzi = self.root / "synthetic.fa.gz.gzi"
+        for path, content in [
+            (fasta, b"synthetic FASTA fixture"),
+            (fai, b"fai fixture"),
+            (gzi, b"gzi fixture"),
+        ]:
+            path.write_bytes(content)
+        result = store.import_batch(
+            "P001_Ich",
+            [str(fai), str(gzi), str(fasta)],
+            "Test",
+            "Synthetic",
+            storage_mode="copy",
+            log=lambda _: None,
+        )
+        paths = {
+            Path(op["source"]).name: Path(op["target"]) for op in result["operations"]
+        }
+        self.assertEqual(paths[fai.name], Path(str(paths[fasta.name]) + ".fai"))
+        self.assertEqual(paths[gzi.name], Path(str(paths[fasta.name]) + ".gzi"))
+
     def test_changed_registered_file_keeps_source(self):
         result = self.load("copy")
         Path(result["operations"][0]["target"]).write_text("bad")

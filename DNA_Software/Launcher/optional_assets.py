@@ -3,7 +3,7 @@
 """Guided, rights-reviewed asset staging. Never executes imported files."""
 
 from pathlib import Path
-import datetime, hashlib, json, shutil, urllib.request, uuid
+import datetime, hashlib, json, os, shutil, urllib.request, uuid
 import durable_store, network_io, security_paths
 
 APP = Path(__file__).resolve().parent
@@ -141,6 +141,10 @@ def stage(args):
         return _stage_file(args["mode"], row, src, before, digest, dest)
 
 
+def _file_state(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def _stage_file(mode, row, src, before, digest, dest):
     if dest.exists():
         with dest.open("rb") as stream:
@@ -150,27 +154,43 @@ def _stage_file(mode, row, src, before, digest, dest):
                 )
     elif src != dest:
         temp = dest.with_name(dest.name + "." + uuid.uuid4().hex + ".importing")
+        missing = before.st_size - shutil.disk_usage(dest.parent).free
+        if missing > 0:
+            raise OSError(f"The staging folder needs {missing:,} more free bytes.")
         try:
-            shutil.copyfile(src, temp)
+            with src.open("rb") as incoming, temp.open("xb") as output:
+                shutil.copyfileobj(incoming, output, length=1024 * 1024)
+                output.flush()
+                os.fsync(output.fileno())
             with temp.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
                     raise ValueError("Copied asset failed checksum validation")
-            after = src.stat()
-            if (before.st_size, before.st_mtime_ns) != (
-                after.st_size,
-                after.st_mtime_ns,
-            ):
+            if _file_state(before) != _file_state(src.stat()):
                 raise ValueError("Source changed; no import completed")
             durable_store.publish_new(temp, dest)
         finally:
             temp.unlink(missing_ok=True)
     if mode == "move" and src != dest:
-        after = src.stat()
-        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        if _file_state(before) != _file_state(src.stat()):
             raise ValueError(
                 "Source changed; validated destination retained and source not removed"
             )
+        # Make the verified destination visible after a crash before removing the source.
+        if os.name != "nt":
+            descriptor = os.open(
+                dest.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+            )
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+        receipt = record(row, dest, digest)
+        if _file_state(before) != _file_state(src.stat()):
+            raise ValueError(
+                "Source changed; verified copy kept and source not removed"
+            )
         src.unlink()
+        return receipt
     return record(row, dest, digest)
 
 
@@ -200,6 +220,11 @@ def download(args):
     md5 = hashlib.md5(usedforsecurity=False) if item.get("expected_md5") else None
     size = 0
     expected_size = item.get("expected_bytes")
+    free = shutil.disk_usage(folder).free
+    if expected_size and expected_size > free:
+        raise OSError(
+            f"The download folder needs {expected_size - free:,} more free bytes."
+        )
     try:
         with (
             network_io.open_https(
@@ -211,23 +236,39 @@ def download(args):
             ) as response,
             part.open("xb") as output,
         ):
-            if (
-                getattr(response, "headers", None)
-                and response.headers.get_content_type() == "text/html"
-            ):
+            headers = getattr(response, "headers", {})
+            media_type = (
+                headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            )
+            if media_type in ("text/html", "application/xhtml+xml"):
                 raise ValueError(
                     "The provider returned a web page instead of a download"
                 )
+            raw_length = headers.get("Content-Length", "")
+            advertised = int(raw_length) if raw_length.isdecimal() else None
+            if advertised is not None:
+                if advertised > free:
+                    raise OSError("The download does not fit in the staging folder.")
+                if expected_size and advertised != expected_size:
+                    raise ValueError("Download size differs from the catalog")
             while block := response.read(1024 * 1024):
                 size += len(block)
+                if size > free:
+                    raise OSError("The download does not fit in the staging folder.")
                 if expected_size and size > expected_size:
                     raise ValueError("Download size differs from the catalog")
+                if advertised is not None and size > advertised:
+                    raise ValueError("Download size differs from the provider response")
                 sha256.update(block)
                 if md5 is not None:
                     md5.update(block)
                 output.write(block)
+            output.flush()
+            os.fsync(output.fileno())
         if not size or (expected_size and size != expected_size):
             raise ValueError("Download size differs from the catalog")
+        if advertised is not None and size != advertised:
+            raise ValueError("Download size differs from the provider response")
         digest = sha256.hexdigest()
         if md5 is not None and md5.hexdigest() != item["expected_md5"]:
             raise ValueError("Download checksum differs from the catalog")
