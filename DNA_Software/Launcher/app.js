@@ -337,12 +337,12 @@ function drawPrevious(container, plan, pid, task) {
         t("View result"),
         async () => {
           const name = pick.value;
-          if (name === "multiqc_report.html") {
+          if (multiqcReports.has(name)) {
             $("task-dialog").close();
             qualityView = "report";
             activeJob = job.job;
             activeJobOwner = pid;
-            qualitySelection = { person: pid, job: job.job };
+            qualitySelection = { person: pid, job: job.job, file: name };
             go("quality");
             return;
           }
@@ -416,6 +416,7 @@ let state = null,
   inspection = null,
   activeJob = null,
   activeJobOwner = null,
+  jobDetailRequest = 0,
   jobTimer = null;
 const pendingFiles = new Map();
 const EN = {
@@ -1379,9 +1380,14 @@ function reportFrame(result) {
       result.text;
   return frame;
 }
-function qualityReportFrame(pid, job) {
+const multiqcReports = new Set([
+  "multiqc_report.html",
+  "sarek/multiqc/multiqc_report.html",
+  "qualitaetsbericht/multiqc_report.html",
+]);
+function qualityReportFrame(pid, job, file = "multiqc_report.html") {
   const frame = el("iframe");
-  frame.title = "MultiQC report";
+  frame.title = t("MultiQC report");
   frame.setAttribute("sandbox", "allow-scripts allow-downloads");
   frame.referrerPolicy = "no-referrer";
   frame.src =
@@ -1389,7 +1395,7 @@ function qualityReportFrame(pid, job) {
     encodeURIComponent(pid) +
     "/" +
     encodeURIComponent(job) +
-    "/multiqc_report.html";
+    "/" + file.split("/").map(encodeURIComponent).join("/");
   return frame;
 }
 function latestQualityJob() {
@@ -1438,7 +1444,7 @@ async function qualityPage() {
   }
   document.documentElement.classList.add("quality-lock");
   const card = el("div", "", "quality-report-page");
-  card.append(qualityReportFrame(job.person || currentPerson(), job.job));
+  card.append(qualityReportFrame(job.person || currentPerson(), job.job, job.file));
   $("main").append(card);
 }
 function taskGrid(tasks, destination = $("main")) {
@@ -1897,11 +1903,13 @@ async function jobsPage() {
 }
 async function jobsPageDetail(id, pid) {
   const epoch = renderEpoch;
+  const request = ++jobDetailRequest;
   const previous = document.getElementById("job-detail");
-  if (previous?.dataset.reportKey === pid + "/" + id) return;
+  const reportKey = pid + "/" + id;
+  if (previous?.dataset.reportKey === reportKey) return;
   previous?.remove();
   const result = await api("/suite/job", { person: pid, job: id });
-  if (epoch !== renderEpoch || route !== "jobs") return;
+  if (request !== jobDetailRequest || epoch !== renderEpoch || route !== "jobs") return;
   const c = el("section", "", "card");
   c.id = "job-detail";
   if (result.status?.task === "seqviz_view" && result.status?.status === "Complete")
@@ -1962,10 +1970,20 @@ async function jobsPageDetail(id, pid) {
     d.append(el("summary", t("Command")), el("pre", result.command, "code-block"));
     c.append(d);
   }
-  if (result.status?.task === "multiqc" && result.status?.status === "Complete") {
-    c.dataset.reportKey = pid + "/" + id;
+  const reportFiles = (result.artifacts || []).map(({ name }) => name)
+    .filter((name) => multiqcReports.has(name));
+  if (result.status?.status === "Complete" && reportFiles.length) {
+    c.dataset.reportKey = reportKey;
     const report = el("div", "", "quality-report-page");
-    report.append(qualityReportFrame(pid, id));
+    const showReport = (file) => report.replaceChildren(qualityReportFrame(pid, id, file));
+    if (reportFiles.length > 1) {
+      const file = el("select");
+      file.setAttribute("aria-label", t("Existing result file"));
+      for (const name of reportFiles) file.append(new Option(name, name));
+      file.onchange = () => showReport(file.value);
+      c.append(file);
+    }
+    showReport(reportFiles[0]);
     c.append(report);
   }
   $("main").append(c);

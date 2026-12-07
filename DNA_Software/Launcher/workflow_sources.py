@@ -280,12 +280,25 @@ def latest_quality_folder(root, pid, history):
     for job in history or []:
         if job.get("status") != "Complete" or not job.get("job"):
             continue
-        base = security_paths.job(root, pid, job["job"]) / "Results"
-        if base.is_dir() and any((base / name).is_file() for name in markers):
-            found.append(base)
+        try:
+            folder = security_paths.job(root, pid, job["job"])
+            base = security_paths.contained(folder, "Results")
+            if base.is_dir() and any(
+                security_paths.contained(base, name).is_file() for name in markers
+            ):
+                found.append((base.stat().st_mtime_ns, base))
+        except (OSError, ValueError):
+            continue
     if not found:
         return None
-    return str(max(found, key=lambda path: path.stat().st_mtime))
+    return str(max(found, key=lambda item: item[0])[1])
+
+
+MULTIQC_REPORTS = (
+    "multiqc_report.html",
+    "sarek/multiqc/multiqc_report.html",
+    "qualitaetsbericht/multiqc_report.html",
+)
 
 
 def result_files(root, pid, job):
@@ -312,11 +325,7 @@ def result_files(root, pid, job):
         seen.add(relative)
         rows.append({"name": relative, "bytes": size})
 
-    for name in (
-        "multiqc_report.html",
-        "sarek/multiqc/multiqc_report.html",
-        "qualitaetsbericht/multiqc_report.html",
-    ):
+    for name in MULTIQC_REPORTS:
         add(name)
     for folder, pattern in (
         ("pgs", "*/score/report.html"),

@@ -1,7 +1,7 @@
 """Local family graph and explicit, source-backed Mendelian hypotheses."""
 
 from pathlib import Path
-import collections, sqlite3, re, secrets, sys, webbrowser, threading
+import collections, os, sqlite3, re, secrets, sys, webbrowser, threading
 import portable_json as json
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import source_store
@@ -479,23 +479,25 @@ def compute_calculate(r):
 
 
 def quality_report_file(route):
-    """The finished MultiQC page for one job, and nothing else in that folder."""
-    from urllib.parse import unquote, urlparse
+    """Select only the requested MultiQC artifact in its owned job."""
+    from urllib.parse import unquote, urlsplit
     import security_paths
+    from workflow_sources import MULTIQC_REPORTS
 
-    path = unquote(urlparse(route).path)
-    parts = [part for part in path.split("/") if part]
-    if (
-        len(parts) != 4
-        or parts[0] != "quality-report"
-        or parts[3] != "multiqc_report.html"
-    ):
+    prefix = "/quality-report/"
+    path = unquote(urlsplit(route).path)
+    if not path.startswith(prefix):
         return None
-    base = security_paths.job(ROOT, parts[1], parts[2]) / "Results"
-    file = (base / "multiqc_report.html").resolve()
-    if not file.is_file() or not file.is_relative_to(base.resolve()):
+    parts = path[len(prefix) :].split("/", 2)
+    if len(parts) != 3 or parts[2] not in MULTIQC_REPORTS:
+        return None
+    person, job, artifact = parts
+    folder = security_paths.job(ROOT, person, job)
+    base = security_paths.contained(folder, "Results")
+    report = security_paths.contained(base, artifact)
+    if not report.is_file():
         raise ValueError("Quality report is not available.")
-    return file
+    return report
 
 
 STATIC_WEB_FILES = {
@@ -655,15 +657,30 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         if report is not None:
-            data = report.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Frame-Options", "SAMEORIGIN")
-            self.send_header("Content-Security-Policy", REPORT_CSP)
-            self.end_headers()
-            self.wfile.write(data)
+            try:
+                stream = report.open("rb")
+            except OSError:
+                self.send_error(404)
+                return
+            with stream:
+                remaining = os.fstat(stream.fileno()).st_size
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(remaining))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Frame-Options", "SAMEORIGIN")
+                self.send_header("Content-Security-Policy", REPORT_CSP)
+                self.end_headers()
+                try:
+                    while remaining:
+                        block = stream.read(min(remaining, 128 * 1024))
+                        if not block:
+                            self.close_connection = True
+                            break
+                        self.wfile.write(block)
+                        remaining -= len(block)
+                except OSError:
+                    self.close_connection = True
             return
         if self.path not in [
             "/",

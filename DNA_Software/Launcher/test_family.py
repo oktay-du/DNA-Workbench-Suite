@@ -254,6 +254,15 @@ class FamilyTests(unittest.TestCase):
         folder.mkdir(parents=True)
         page = "<!doctype html><title>MultiQC</title><h1>Whole report</h1>"
         (folder / "multiqc_report.html").write_text(page, encoding="utf-8")
+        nested = folder / "sarek/multiqc/multiqc_report.html"
+        nested.parent.mkdir(parents=True)
+        payload = (
+            b"<!doctype html><title>Selected nested report</title>" + b"x" * 330000
+        )
+        nested.write_bytes(payload)
+        unreviewed = folder / "other/multiqc_report.html"
+        unreviewed.parent.mkdir()
+        unreviewed.write_text("Not a supported producer", encoding="utf-8")
         (folder / "secret.txt").write_text("private", encoding="utf-8")
         server = family.ThreadingHTTPServer(("127.0.0.1", 0), family.Handler)
         server.token = "synthetic-test-token"
@@ -271,6 +280,17 @@ class FamilyTests(unittest.TestCase):
                 self.assertNotIn("allow-same-origin", csp)
                 self.assertIn("connect-src 'none'", csp)
                 self.assertIn("base-uri 'none'", csp)
+            with urllib.request.urlopen(
+                url + "/quality-report/P1/job_fastp/sarek/multiqc/multiqc_report.html"
+            ) as response:
+                self.assertEqual(int(response.headers["Content-Length"]), len(payload))
+                self.assertEqual(response.read(), payload)
+                self.assertEqual(response.headers["Content-Security-Policy"], csp)
+            with self.assertRaises(urllib.error.HTTPError) as other:
+                urllib.request.urlopen(
+                    url + "/quality-report/P1/job_fastp/other/multiqc_report.html"
+                )
+            self.assertEqual(other.exception.code, 404)
             with self.assertRaises(urllib.error.HTTPError) as missing:
                 urllib.request.urlopen(url + "/quality-report/P1/job_fastp/secret.txt")
             self.assertEqual(missing.exception.code, 404)
