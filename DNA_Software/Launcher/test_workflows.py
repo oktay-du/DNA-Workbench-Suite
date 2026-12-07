@@ -1,4 +1,6 @@
 import unittest, tempfile, contextlib, time
+import json
+import os
 from pathlib import Path
 from unittest.mock import patch
 import workflows, source_store, family, suite_api
@@ -110,6 +112,161 @@ class WorkflowTests(unittest.TestCase):
         workflows.OWNER = -1
         with self.assertRaises(ValueError):
             workflows.assert_idle()
+
+    def fixture(self, job="flow_fixture", state="running", steps=()):
+        folder = workflows.path("Child", job)
+        (folder / "Results").mkdir(parents=True)
+        payload = {
+            "job": job,
+            "person": "Child",
+            "recipe": "health",
+            "state": state,
+            "log": [],
+            "created": workflows.now(),
+            "completed": 0,
+            "total": len(steps),
+            "percent": 0,
+            "steps": list(steps),
+        }
+        (folder / "workflow.json").write_text(json.dumps(payload), encoding="utf-8")
+        return folder, payload
+
+    def test_workflow_file_must_match_the_requested_profile_and_job(self):
+        folder, payload = self.fixture()
+        (folder / "workflow.json").write_text(
+            json.dumps(payload | {"person": "Mother"}), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            workflows.read("Child", payload["job"])
+
+    def test_completed_workflow_with_missing_or_corrupt_status_needs_review(self):
+        folder, payload = self.fixture(state="completed")
+        for text in (None, "{", "[]"):
+            if text is not None:
+                (folder / "status.json").write_text(text, encoding="utf-8")
+            self.assertEqual(
+                workflows.read("Child", payload["job"])["state"], "needs_review"
+            )
+
+    def test_history_keeps_valid_records_when_an_entry_disappears_during_sort(self):
+        self.fixture(job="flow_old")
+        self.fixture(job="flow_new")
+        original = Path.stat
+
+        def stat(path, *args, **kwargs):
+            if path.parent.name == "flow_new" and path.name == "workflow.json":
+                raise FileNotFoundError("Synthetic concurrent change")
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, "stat", stat):
+            runs = workflows.overview("Child")["runs"]
+        self.assertEqual([row["job"] for row in runs], ["flow_old"])
+
+    def test_thread_start_failure_clears_workflow_guard_and_records_failure(self):
+        with patch.object(
+            workflows.threading.Thread,
+            "start",
+            side_effect=RuntimeError("Synthetic thread failure"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Synthetic thread failure"):
+                workflows.start("Child", "health")
+        self.assertIsNone(workflows.ACTIVE)
+        self.assertIsNone(workflows.OWNER)
+        self.assertEqual(workflows.overview("Child")["runs"][0]["state"], "failed")
+
+    def test_final_persistence_failure_releases_the_workflow_slot(self):
+        folder, payload = self.fixture()
+        workflows.ACTIVE = ("Child", payload["job"])
+        with patch.object(
+            workflows, "save", side_effect=OSError("Synthetic disk error")
+        ):
+            with self.assertRaisesRegex(OSError, "Synthetic disk error"):
+                workflows.worker(folder, payload)
+        self.assertIsNone(workflows.ACTIVE)
+        self.assertIsNone(workflows.OWNER)
+
+    def test_unexpected_worker_failure_is_visible_in_job_status_and_log(self):
+        folder, payload = self.fixture(steps=[{"task": "synthetic"}])
+        with patch.object(
+            workflows, "task_plan", side_effect=RuntimeError("Synthetic plan error")
+        ):
+            workflows.worker(folder, payload)
+        snapshot = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(snapshot["status"], "Failed")
+        self.assertEqual(snapshot["error"], "Synthetic plan error")
+        self.assertIn(
+            "Synthetic plan error", (folder / "auftrag.log").read_text(encoding="utf-8")
+        )
+
+    def test_workflow_cancel_does_not_write_for_an_inactive_job(self):
+        folder, payload = self.fixture()
+        self.assertEqual(
+            workflows.cancel("Child", payload["job"]), {"requested": False}
+        )
+        self.assertEqual(
+            suite_api.dispatch("cancel", {"person": "Child", "job": payload["job"]}),
+            {"status": "not-running"},
+        )
+        self.assertFalse((folder / "abbrechen.request").exists())
+
+    def test_duplicate_cancellation_keeps_the_original_marker(self):
+        folder, payload = self.fixture()
+        workflows.ACTIVE = ("Child", payload["job"])
+        self.assertTrue(workflows.cancel("Child", payload["job"])["requested"])
+        marker = folder / "abbrechen.request"
+        old = 1_700_000_000_000_000_000
+        os.utime(marker, ns=(old, old))
+        self.assertEqual(
+            suite_api.dispatch("cancel", {"person": "Child", "job": payload["job"]}),
+            {"status": "cancel-requested"},
+        )
+        self.assertEqual(marker.stat().st_mtime_ns, old)
+
+    def test_cancelled_last_child_is_reported_as_cancelled_at_both_levels(self):
+        folder, payload = self.fixture(steps=[{"task": "synthetic"}])
+        workflows.ACTIVE = ("Child", payload["job"])
+        child = suite_api.job_path("Child", "synthetic_child")
+        child.mkdir(parents=True)
+
+        def start(_):
+            workflows.cancel("Child", payload["job"])
+            (child / "status.json").write_text(
+                '{"status":"Cancelled"}', encoding="utf-8"
+            )
+            return {"job": "synthetic_child", "status": "running"}
+
+        ready = {
+            "task": "synthetic",
+            "status": "ready",
+            "missing": [],
+            "inputs": {},
+            "tools": "Synthetic",
+        }
+        with (
+            patch.object(workflows, "task_plan", return_value=ready),
+            patch("on_demand.status", return_value={"ready": True}),
+            patch.object(suite_api, "start", side_effect=start),
+        ):
+            workflows.worker(folder, payload)
+        result = workflows.read("Child", payload["job"])
+        self.assertEqual(result["state"], "cancelled")
+        self.assertEqual(result["steps"][0]["status"], "cancelled")
+
+    def test_success_is_published_after_the_workflow_summary(self):
+        folder, payload = self.fixture(state="completed")
+        written = []
+        with (
+            patch(
+                "profile_pipeline.atomic",
+                side_effect=lambda path, _: written.append(path.name),
+            ),
+            patch("execution_journal.source_state", return_value={}),
+            patch("execution_journal.register"),
+        ):
+            workflows.save(folder, payload)
+        self.assertLess(
+            written.index("workflow-summary.json"), written.index("status.json")
+        )
 
     def test_maternal_paternal_rules_not_copied_into_child_calls(self):
         family.add_link("Mother", "Child", "mother")

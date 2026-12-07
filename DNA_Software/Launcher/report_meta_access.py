@@ -18,7 +18,6 @@ import report_metadata
 SCOPE = "reports.metadata"
 _CACHE = None
 _CACHE_LOCK = threading.Lock()
-_HASH_LIMIT = 65536
 
 
 def _link_token(path):
@@ -34,21 +33,27 @@ def _file_token(path):
     """Stamp one path from lstat. Never follow a link or read a large file."""
     try:
         info = path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
     except OSError:
         return "unreadable"
-    if stat.S_ISLNK(info.st_mode):
+    if (
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
         return _link_token(path)
     if not stat.S_ISREG(info.st_mode):
         return "other"
     if info.st_size > report_metadata.MAX_BYTES:
         return "too_large:" + str(info.st_size) + ":" + str(info.st_mtime_ns)
-    if info.st_size > _HASH_LIMIT:
-        return "file:" + str(info.st_size) + ":" + str(info.st_mtime_ns)
     try:
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open("rb") as stream:
+            content = stream.read(report_metadata.MAX_BYTES + 1)
     except OSError:
         return "unreadable"
-    return "file:" + str(info.st_size) + ":" + digest
+    if len(content) > report_metadata.MAX_BYTES:
+        return "grew:" + str(info.st_size) + ":" + str(info.st_mtime_ns)
+    return "file:" + str(len(content)) + ":" + hashlib.sha256(content).hexdigest()
 
 
 def revision(root, person):
@@ -56,6 +61,8 @@ def revision(root, person):
     if not report_metadata.valid_identifier(person):
         return "invalid"
     root_path = Path(root)
+    if not root_path.is_dir():
+        return "root_missing"
     projects = root_path / "Projects"
     launcher = projects / "Launcher"
     profile = launcher / person
@@ -65,12 +72,7 @@ def revision(root, person):
         ("Launcher", launcher),
         ("profile", profile),
     ):
-        try:
-            linked = path.is_symlink()
-        except OSError:
-            parts.append(label + ":unreadable")
-            return _stamp(parts)
-        if linked:
+        if report_metadata._link(path):
             parts.append(label + ":" + _link_token(path))
             return _stamp(parts)
     if not profile.is_dir():
@@ -86,15 +88,15 @@ def revision(root, person):
         job_path = profile / name
         results = job_path / "Results"
         report = results / "local-analysis-report.json"
-        if job_path.is_symlink():
+        if report_metadata._link(job_path):
             parts.append(name + ":" + _link_token(job_path))
             continue
-        if results.is_symlink():
+        if report_metadata._link(results):
             parts.append(name + "/Results:" + _link_token(results))
             continue
-        if not report.exists() and not report.is_symlink():
-            continue
-        parts.append(name + ":" + _file_token(report))
+        token = _file_token(report)
+        if token is not None:
+            parts.append(name + ":" + token)
     return _stamp(parts)
 
 
@@ -119,18 +121,26 @@ class ReportMetaCache:
         self._lock = threading.Lock()
 
     def cached_read(self, root, person, backend=None):
-        selected = backend or "auto"
+        selected = report_metadata.reader_backend(backend)
         workspace = str(Path(root).resolve())
-        stamp = revision(root, person)
-        key = (workspace, person, SCOPE, stamp, selected)
-        with self._lock:
-            cached = self._items.get(key)
-            if cached is not None:
-                self._touch(key)
-                document = copy.deepcopy(cached)
-                document["cache"] = "hit"
-                return document
-        document = report_metadata.read(root, person, backend=backend)
+        for _ in range(2):
+            stamp = revision(root, person)
+            key = (workspace, person, SCOPE, stamp, selected)
+            with self._lock:
+                cached = self._items.get(key)
+                if cached is not None:
+                    self._touch(key)
+                    document = copy.deepcopy(cached)
+                    document["cache"] = "hit"
+                    return document
+            document = report_metadata.read(root, person, backend=selected)
+            if revision(root, person) == stamp:
+                break
+        else:
+            raise report_metadata.ReportMetaError(
+                "reports_changed",
+                "Local reports changed during reading. Retry the request.",
+            )
         stored = copy.deepcopy(document)
         stored["revision"] = stamp
         stored.pop("cache", None)
@@ -239,6 +249,9 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
     text = str(question or "").strip()
     if not text:
         raise report_metadata.ReportMetaError("empty_question", "Enter a question.")
+    if cancel is not None and cancel.is_set():
+        yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
     document = cached_read(root, person, backend=backend, store=store)
     sources = [
         {
@@ -286,6 +299,9 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
         piece = word if index == 0 else " " + word
         pieces.append(piece)
         yield {"event": "token", "text": piece, "confirmed": False}
+    if cancel is not None and cancel.is_set():
+        yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
     yield {
         "event": "done",
         "person": person,

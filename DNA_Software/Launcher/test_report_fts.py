@@ -2,12 +2,14 @@
 
 import json
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import report_fts
 import report_meta_access
+import report_metadata
 import suite_api
 from command_bus import invoke
 
@@ -142,6 +144,114 @@ class ReportFtsTests(unittest.TestCase):
         self.assertIn(" OR ", query)
         self.assertIn('"vcf_qc"', query)
         self.assertNotIn("which", query)
+
+    def test_index_and_its_companions_do_not_follow_links(self):
+        path = report_fts.db_path(self.root, "Alex")
+        target = self.root / "private-placeholder"
+        target.write_bytes(b"synthetic marker")
+        path.parent.mkdir()
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            link = path.with_name(path.name + suffix)
+            link.symlink_to(target)
+            try:
+                with self.assertRaisesRegex(
+                    report_metadata.ReportMetaError, "Linked report index"
+                ):
+                    report_fts.sync(
+                        self.root, "Alex", backend="python", store=self.store
+                    )
+            finally:
+                link.unlink()
+        path.parent.rmdir()
+        other = self.root / "external-index"
+        other.mkdir()
+        path.parent.symlink_to(other, target_is_directory=True)
+        try:
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "Linked report index"
+            ):
+                report_fts.sync(self.root, "Alex", backend="python", store=self.store)
+            self.assertEqual(list(other.iterdir()), [])
+        finally:
+            path.parent.unlink()
+        self.assertEqual(target.read_bytes(), b"synthetic marker")
+
+    def test_invalid_limit_fails_before_indexing(self):
+        with patch.object(report_meta_access, "cached_read") as reader:
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "Invalid report search limit"
+            ):
+                report_fts.search(self.root, "Alex", "summary", limit="invalid")
+        reader.assert_not_called()
+
+    def test_decomposed_queries_and_filenames_match_the_same_terms(self):
+        write_report(
+            self.root,
+            "Alex",
+            "job_u",
+            "summary",
+            unicodedata.normalize("NFD", "Café.txt"),
+        )
+        for query in ("CAFÉ", unicodedata.normalize("NFD", "Café")):
+            hits = report_fts.search(
+                self.root, "Alex", query, backend="python", store=self.store
+            )["hits"]
+            self.assertEqual([row["job"] for row in hits], ["job_u"])
+        self.assertTrue(
+            report_fts._fts_query(
+                " ".join("_" * n for n in range(2, 15)) + " summary"
+            ).endswith('"summary"')
+        )
+
+    def test_equal_rank_results_have_a_stable_job_order(self):
+        for job in ("job_c", "job_b"):
+            write_report(self.root, "Alex", job, "identical", "common.txt")
+        result = report_fts.search(
+            self.root, "Alex", "identical", backend="python", store=self.store
+        )
+        self.assertEqual([row["job"] for row in result["hits"]], ["job_b", "job_c"])
+
+    def test_excerpt_contains_a_late_matching_artifact(self):
+        folder = self.root / "Projects/Launcher/Alex/job_a/Results"
+        (folder / "local-analysis-report.json").write_text(
+            json.dumps(
+                {
+                    "person": "Alex",
+                    "job": "job_a",
+                    "task": "synthetic",
+                    "artifacts": [
+                        {"name": f"ordinary-{n:03}.txt", "bytes": 2} for n in range(80)
+                    ]
+                    + [{"name": "zzzneedle.txt", "bytes": 2}],
+                }
+            ),
+            encoding="utf-8",
+        )
+        hits = report_fts.search(
+            self.root, "Alex", "zzzneedle", backend="python", store=self.store
+        )["hits"]
+        self.assertIn("zzzneedle", hits[0]["snippet"])
+
+    def test_hits_and_index_revision_share_the_same_transaction(self):
+        actual = report_fts._sync
+        seen = []
+
+        def track(db, *args):
+            seen.append(db.in_transaction)
+            result = actual(db, *args)
+            seen.append(db.in_transaction)
+            return result
+
+        with patch.object(
+            report_fts, "_connect", wraps=report_fts._connect
+        ) as connection:
+            with patch.object(report_fts, "_sync", side_effect=track):
+                result = report_fts.search(
+                    self.root, "Alex", "summary", backend="python", store=self.store
+                )
+        self.assertEqual(seen, [True, True])
+        self.assertEqual(connection.call_count, 1)
+        self.assertEqual(result["hits"][0]["job"], "job_a")
 
 
 if __name__ == "__main__":

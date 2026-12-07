@@ -660,27 +660,33 @@ def _inspect(path, log=lambda x: None):
     return result
 
 
-def check_batch(person, paths, folder, log=lambda x: None):
+def check_batch(person, paths, folder, log=lambda x: None, *, cancel=lambda: False):
+    from contextlib import closing
+
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
     items = []
     import source_store
 
     refs = []
-    db = source_store.connect(person)
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS inspections(sha256 TEXT PRIMARY KEY,payload TEXT NOT NULL,checked TEXT)"
-    )
-    db.commit()
-    for row in db.execute("SELECT payload FROM inspections"):
-        try:
-            r = json.loads(row[0])
-            if r.get("fingerprint") and r.get("color") not in ["red", "black"]:
-                refs.append(r)
-        except (ValueError, KeyError, TypeError) as error:
-            log("Ignored invalid previous inspection: " + str(error))
+    with closing(source_store.connect(person)) as db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS inspections(sha256 TEXT PRIMARY KEY,payload TEXT NOT NULL,checked TEXT)"
+        )
+        db.commit()
+        for row in db.execute("SELECT payload FROM inspections"):
+            try:
+                r = json.loads(row[0])
+                if r.get("fingerprint") and r.get("color") not in ["red", "black"]:
+                    refs.append(r)
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                log("Ignored invalid previous inspection: " + str(error))
     for i, path in enumerate(paths, 1):
+        if cancel():
+            raise InterruptedError("File inspection cancelled.")
         r = inspect(path, log)
+        if cancel():
+            raise InterruptedError("File inspection cancelled.")
         r["check_job"] = out.name
         r["check_folder"] = str(out)
         comparisons = []
@@ -737,7 +743,6 @@ def check_batch(person, paths, folder, log=lambda x: None):
             ),
             encoding="utf-8",
         )
-    db.close()
     summaries = [{k: v for k, v in r.items() if k != "fingerprint"} for r in items]
     (out / "inspection.json").write_text(
         json.dumps(

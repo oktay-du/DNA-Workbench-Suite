@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import portable_json as json
+import result_cache
 import source_store
 
 
@@ -28,15 +29,7 @@ def snapshot(person):
             seal = json.loads(
                 (sf.parent / "result-seal.json").read_text(encoding="utf-8")
             )
-            if any(
-                not (sf.parent / "Results" / x["name"]).is_file()
-                or (
-                    (sf.parent / "Results" / x["name"]).stat().st_size,
-                    (sf.parent / "Results" / x["name"]).stat().st_mtime_ns,
-                )
-                != (x["bytes"], x["mtime_ns"])
-                for x in seal["files"]
-            ):
+            if not result_cache.sealed_outputs_unchanged(sf.parent, seal):
                 continue
             req = json.loads((sf.parent / "inputs.json").read_text(encoding="utf-8"))
             ins = req.get("inputs", {})

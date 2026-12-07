@@ -298,16 +298,23 @@ def path(person, job):
 def read(person, job):
     suite_api.checked_person(person)
     p = path(person, job)
-    data = json.loads((p / "workflow.json").read_text(encoding="utf-8"))
-    try:
-        status = json.loads((p / "status.json").read_text(encoding="utf-8"))
-        if data["state"] == "completed" and status.get("status") != "Complete":
-            data["state"] = "needs_review"
-    except (OSError, ValueError):
-        pass
     with GUARD:
+        data = json.loads((p / "workflow.json").read_text(encoding="utf-8"))
+        if (
+            not isinstance(data, dict)
+            or data.get("person") != person
+            or data.get("job") != job
+        ):
+            raise ValueError("Workflow record does not match its profile and job.")
+        if data.get("state") == "completed":
+            try:
+                status = json.loads((p / "status.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                status = None
+            if not isinstance(status, dict) or status.get("status") != "Complete":
+                data["state"] = "needs_review"
         live = ACTIVE == (person, job)
-    if data["state"] == "running" and not live:
+    if data.get("state") == "running" and not live:
         data["state"] = "interrupted"
         data["notice"] = (
             "App/server stopped. Start again to reuse completed steps; no automatic restart."
@@ -315,24 +322,32 @@ def read(person, job):
     return data
 
 
+def _recent_runs(person):
+    dated = []
+    for item in (root() / "Projects/Launcher" / person).glob("flow_*/workflow.json"):
+        try:
+            dated.append((item.stat().st_mtime_ns, item))
+        except OSError:
+            continue
+    runs = []
+    for _, item in sorted(dated, reverse=True):
+        try:
+            runs.append(read(person, item.parent.name))
+        except (OSError, ValueError):
+            continue
+        if len(runs) == 20:
+            break
+    return runs
+
+
 def overview(person):
     suite_api.checked_person(person)
-    runs = []
-    for f in sorted(
-        (root() / "Projects/Launcher" / person).glob("flow_*/workflow.json"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )[:20]:
-        try:
-            runs.append(read(person, f.parent.name))
-        except (OSError, ValueError):
-            pass
     return {
         "recipes": [
             {"id": k, "title": v[0], "title_de": v[1], "icon": v[2], "steps": v[3]}
             for k, v in RECIPES.items()
         ],
-        "runs": runs,
+        "runs": _recent_runs(person),
         "inheritance": inheritance_latest(person),
     }
 
@@ -407,9 +422,16 @@ def start(person, recipe):
         }
         save(folder, state)
         ACTIVE = (person, job)
-        threading.Thread(
-            target=worker, args=(folder, state), daemon=True, name="SharedWorkflow"
-        ).start()
+        try:
+            threading.Thread(
+                target=worker, args=(folder, state), daemon=True, name="SharedWorkflow"
+            ).start()
+        except RuntimeError as error:
+            ACTIVE = None
+            OWNER = None
+            state.update(state="failed", error=str(error))
+            save(folder, state)
+            raise
     return {"person": person, "job": job}
 
 
@@ -432,6 +454,8 @@ def save(folder, state):
         if state["state"] == "completed"
         else "Cancelled"
         if state["state"] == "cancelled"
+        else "Failed"
+        if state["state"] == "failed"
         else "Eingaben erforderlich",
         "progress": {
             "percent": state["percent"],
@@ -442,7 +466,8 @@ def save(folder, state):
     }
     if terminal:
         status.update(finished=now(), outputs=["workflow-summary.json"])
-    atomic(folder / "status.json", status)
+    if state.get("error"):
+        status["error"] = state["error"]
     if not (folder / "inputs.json").exists():
         import execution_journal
 
@@ -459,6 +484,8 @@ def save(folder, state):
         )
     if terminal:
         atomic(folder / "Results/workflow-summary.json", state)
+    atomic(folder / "status.json", status)
+    if terminal:
         import execution_journal
 
         execution_journal.register(folder)
@@ -470,10 +497,13 @@ def worker(folder, state):
     person = state["person"]
     done = {}
 
-    def log(text):
+    def append_log(text):
         state["log"].append(now() + " " + text)
         state["log"] = state["log"][-150:]
         (folder / "auftrag.log").write_text("\n".join(state["log"]), encoding="utf-8")
+
+    def log(text):
+        append_log(text)
         save(folder, state)
 
     try:
@@ -560,34 +590,50 @@ def worker(folder, state):
                         )
                     log(task + ": " + step["status"])
                 except Exception as error:
-                    step.update(status="needs_attention", error=str(error))
-                    log(task + ": " + str(error))
+                    if (folder / "abbrechen.request").exists():
+                        step["status"] = "cancelled"
+                        log(task + ": cancelled")
+                    else:
+                        step.update(status="needs_attention", error=str(error))
+                        log(task + ": " + str(error))
             done[task] = step["status"]
             state["completed"] = sum(
                 x.get("status") in ("completed", "reused") for x in state["steps"]
             )
             state["percent"] = round(100 * state["completed"] / state["total"])
             save(folder, state)
-        if state["state"] == "running":
-            state["state"] = (
-                "completed"
-                if state["completed"] == state["total"]
-                else "needs_attention"
-            )
     except Exception as error:
-        state.update(state="needs_attention", error=str(error))
-        log(str(error))
+        state.update(state="failed", error=str(error))
+        append_log(str(error))
     finally:
-        save(folder, state)
         with GUARD:
-            ACTIVE = None
-            OWNER = None
+            try:
+                if state["state"] == "running":
+                    state["state"] = (
+                        "cancelled"
+                        if (folder / "abbrechen.request").exists()
+                        else "completed"
+                        if state["completed"] == state["total"]
+                        else "needs_attention"
+                    )
+                save(folder, state)
+            finally:
+                ACTIVE = None
+                OWNER = None
 
 
 def cancel(person, job):
-    read(person, job)
-    (path(person, job) / "abbrechen.request").touch()
-    return {"requested": True}
+    with GUARD:
+        state = read(person, job)
+        if state.get("state") != "running":
+            return {"requested": False}
+        marker = path(person, job) / "abbrechen.request"
+        try:
+            with marker.open("x", encoding="utf-8"):
+                pass
+        except FileExistsError:
+            pass
+        return {"requested": True}
 
 
 def inheritance_latest(person):

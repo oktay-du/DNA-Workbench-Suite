@@ -10,6 +10,7 @@ from pathlib import Path
 import json
 import os
 import re
+import stat
 import subprocess
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -34,7 +35,13 @@ def valid_identifier(value):
 
 
 def _link(path):
-    return path.is_symlink()
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
 
 
 def _file_error(job, code, message):
@@ -111,9 +118,12 @@ def _read_job(profile, job):
     try:
         if report_path.stat().st_size > MAX_BYTES:
             return _file_error(job, "too_large", "Report metadata exceeds 2 MiB")
-        raw = report_path.read_bytes()
+        with report_path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
     except OSError:
         return _file_error(job, "unreadable", "Report metadata could not be read")
+    if len(raw) > MAX_BYTES:
+        return _file_error(job, "too_large", "Report metadata exceeds 2 MiB")
     if raw.startswith(b"\xef\xbb\xbf"):
         raw = raw[3:]
     try:
@@ -225,41 +235,50 @@ def _payload(document):
     }
 
 
-def read(root, person, backend=None):
-    """Read report metadata. `backend` is auto, python, or rust."""
+def reader_backend(backend=None):
     selected = backend or os.environ.get("DNA_REPORT_META_BACKEND", "auto")
     if selected not in {"auto", "python", "rust"}:
         raise ReportMetaError("invalid_backend", "Unknown report metadata backend")
-    python_error = None
-    python_doc = None
-    try:
-        python_doc = collect(root, person)
-    except ReportMetaError as error:
-        python_error = error
+    return selected
+
+
+def read(root, person, backend=None):
+    """Read report metadata. `backend` is auto, python, or rust."""
+    selected = reader_backend(backend)
+    python_doc = collect(root, person)
     if selected == "python":
-        if python_error:
-            raise python_error
         python_doc["backend"] = "python"
         return python_doc
     binary = binary_path()
     if binary is None:
         if selected == "rust":
             raise ReportMetaError("rust_missing", "Rust report reader is not installed")
-        if python_error:
-            raise python_error
         python_doc["backend"] = "python"
         python_doc["fallback"] = "rust_binary_missing"
         return python_doc
-    # This disable covers only the following call. The program is the
-    # workspace dna-report-meta binary, shell is off, and --person is a
-    # managed identifier. See docs/SECURITY_CHECKS.md.
-    # bearer:disable python_lang_os_command_injection
-    completed = subprocess.run(
-        [str(binary), "--root", str(root), "--person", person],
-        capture_output=True,
-        timeout=30,
-        check=False,
-    )
+    try:
+        # This disable covers only the following call. The program is the
+        # workspace dna-report-meta binary, shell is off, and --person is a
+        # managed identifier. See docs/SECURITY_CHECKS.md.
+        # bearer:disable python_lang_os_command_injection
+        completed = subprocess.run(
+            [str(binary), "--root", str(root), "--person", person],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        timed_out = isinstance(error, subprocess.TimeoutExpired)
+        reason = "rust_timeout" if timed_out else "rust_unavailable"
+        if selected == "rust":
+            message = (
+                "Rust report reader timed out"
+                if timed_out
+                else "Rust report reader could not be started"
+            )
+            raise ReportMetaError(reason, message) from error
+        python_doc.update(backend="python-fallback", fallback=reason)
+        return python_doc
     if completed.returncode != 0:
         if selected == "rust":
             raise ReportMetaError(
@@ -268,32 +287,28 @@ def read(root, person, backend=None):
                 or completed.stdout.decode("utf-8", errors="replace")[:400]
                 or "Rust report reader failed",
             )
-        if python_error:
-            raise python_error
         python_doc["backend"] = "python-fallback"
         python_doc["fallback"] = "rust_failed"
         python_doc["rust_exit"] = completed.returncode
         return python_doc
     try:
         rust_doc = json.loads(completed.stdout.decode("utf-8"))
+        if not isinstance(rust_doc, dict):
+            raise ValueError("Expected a JSON object")
     except ValueError as error:
         if selected == "rust":
             raise ReportMetaError(
                 "rust_failed", "Rust report reader returned invalid JSON"
             ) from error
-        if python_error:
-            raise python_error
         python_doc["backend"] = "python-fallback"
         python_doc["fallback"] = "rust_failed"
         return python_doc
-    if python_error or _payload(rust_doc) != _payload(python_doc):
+    if _payload(rust_doc) != _payload(python_doc):
         if selected == "rust":
             raise ReportMetaError(
                 "rust_python_mismatch",
                 "Rust and Python report metadata differ",
             )
-        if python_error:
-            raise python_error
         python_doc["backend"] = "python-fallback"
         python_doc["fallback"] = "rust_mismatch"
         return python_doc

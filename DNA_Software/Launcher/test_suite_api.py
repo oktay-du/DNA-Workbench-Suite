@@ -1,6 +1,6 @@
 import json, tempfile, threading, unittest, urllib.request, urllib.error
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import family, source_store, suite_api, engine, mcp_dna
 
 
@@ -39,6 +39,124 @@ class SuiteTests(unittest.TestCase):
         for name in ["../other", "x/y", "C:\\Windows"]:
             with self.assertRaises(ValueError):
                 suite_api.job_path("P001_Test", name)
+
+    def job_fixture(self, name="synthetic_job", **status):
+        folder = suite_api.job_path("P001_Test", name)
+        (folder / "Results").mkdir(parents=True)
+        (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
+        return folder, {"person": "P001_Test", "job": name}
+
+    def test_large_job_status_is_parsed_whole_and_logs_keep_their_tail(self):
+        status = {"status": "Complete", "details": "x" * 90000}
+        folder, args = self.job_fixture(**status)
+        (folder / "auftrag.log").write_bytes(b"old" + b"x" * 90000 + b"tail")
+        result = suite_api.dispatch("job", args)
+        self.assertEqual(result["status"], status)
+        self.assertTrue(result["log"].endswith("tail"))
+        self.assertEqual(len(result["log"]), suite_api.MAX_JOB_LOG)
+
+    def test_missing_started_values_do_not_break_local_job_sort(self):
+        self.job_fixture("old", started=None)
+        self.job_fixture("new", started="2026-12-01")
+        self.assertEqual(
+            [row["job"] for row in suite_api.jobs("P001_Test")], ["new", "old"]
+        )
+
+    def test_job_list_uses_the_profile_directory_for_legacy_records(self):
+        self.job_fixture("legacy", person="Synthetic_other")
+        rows = suite_api.jobs("P001_Test")
+        self.assertEqual(
+            [(row["job"], row["person"]) for row in rows], [("legacy", "P001_Test")]
+        )
+
+    def test_job_list_ignores_a_linked_job_directory(self):
+        folder, _ = self.job_fixture("owned")
+        linked = folder.with_name("linked")
+        try:
+            linked.symlink_to(folder, target_is_directory=True)
+        except OSError:
+            self.skipTest("Symlink creation is unavailable")
+        self.assertEqual([row["job"] for row in suite_api.jobs("P001_Test")], ["owned"])
+
+    def test_global_jobs_survive_non_object_historical_analysis(self):
+        folder, args = self.job_fixture(task="profile_analyze", status="Complete")
+        (folder / "Results/analysis.json").write_text("[]", encoding="utf-8")
+        row = suite_api.all_jobs()[0]
+        self.assertEqual(row["job"], args["job"])
+        self.assertEqual(row["status"], "Complete")
+
+    def test_global_jobs_keep_other_rows_when_a_job_disappears(self):
+        self.job_fixture("available")
+        self.job_fixture("gone")
+        real_path = suite_api._owned_job_path
+
+        def owned_path(pid, job):
+            if job == "gone":
+                raise FileNotFoundError(job)
+            return real_path(pid, job)
+
+        with patch.object(suite_api, "_owned_job_path", side_effect=owned_path):
+            self.assertEqual(
+                [row["job"] for row in suite_api.all_jobs()], ["available"]
+            )
+
+    def test_global_jobs_do_not_read_a_linked_activity_log(self):
+        folder, _ = self.job_fixture()
+        outside = self.root / "unrelated.log"
+        outside.write_text("Unrelated file", encoding="utf-8")
+        try:
+            (folder / "auftrag.log").symlink_to(outside)
+        except OSError:
+            self.skipTest("Symlink creation is unavailable")
+        self.assertEqual(suite_api.all_jobs()[0]["activity"], "")
+
+    def test_preview_does_not_mark_an_active_inspection_complete_early(self):
+        folder, args = self.job_fixture(status="Running")
+        for name in ("check-request.json", "inspection.json", "000_inspection.json"):
+            (folder / name).write_text("{}", encoding="utf-8")
+        with patch.dict(
+            suite_api.PROCESSES, {args["job"]: Mock(poll=Mock(return_value=None))}
+        ):
+            response = suite_api.dispatch("job", args)
+        self.assertEqual(response["status"]["status"], "Running")
+        self.assertNotIn("checks", response)
+
+    def test_inspection_cancel_is_not_overwritten_by_a_failed_process_exit(self):
+        folder, args = self.job_fixture(
+            status="Cancelled", error="Synthetic cancellation"
+        )
+        for name in ("check-request.json", "inspection.json"):
+            (folder / name).write_text("{}", encoding="utf-8")
+        with patch.dict(
+            suite_api.PROCESSES, {args["job"]: Mock(poll=Mock(return_value=1))}
+        ):
+            response = suite_api.dispatch("job", args)
+        self.assertEqual(response["status"]["status"], "Cancelled")
+        self.assertNotIn("checks", response)
+
+    def test_inspection_process_start_failure_records_a_terminal_job(self):
+        sample = self.root / "dummy.txt"
+        sample.write_text("synthetic text")
+        with patch.object(
+            suite_api.subprocess,
+            "Popen",
+            side_effect=OSError("Synthetic launch failure"),
+        ):
+            with self.assertRaisesRegex(OSError, "Synthetic launch failure"):
+                suite_api.inspect({"person": "P001_Test", "files": [str(sample)]})
+        jobs = suite_api.jobs("P001_Test")
+        self.assertEqual(jobs[0]["status"], "Failed")
+        self.assertEqual(jobs[0]["error"], "Synthetic launch failure")
+
+    def test_stopped_inspection_does_not_begin_reading_files(self):
+        folder = self.root / "synthetic-inspection"
+        with patch.object(suite_api.inspector, "inspect") as inspect:
+            with self.assertRaises(InterruptedError):
+                suite_api.inspector.check_batch(
+                    "P001_Test", ["fixture"], folder, cancel=lambda: True
+                )
+        inspect.assert_not_called()
+        self.assertFalse((folder / "inspection.json").exists())
 
     def test_unknown_workflow_and_inputs_do_not_execute(self):
         with patch.object(
@@ -160,6 +278,13 @@ class SuiteTests(unittest.TestCase):
                 "result-preview",
                 {"person": "P001_Test", "job": "demo", "file": "../inputs.json"},
             )
+
+    def test_preview_cap_is_based_on_the_bytes_actually_read(self):
+        folder, args = self.job_fixture(status="Complete")
+        (folder / "Results/summary.txt").write_text("x" * 524289, encoding="ascii")
+        result = suite_api.dispatch("result-preview", args | {"file": "summary.txt"})
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["text"], "x" * 524288)
 
     def test_import_availability_does_not_start_renewal(self):
         import profile_pipeline

@@ -3074,7 +3074,11 @@ def main():
             status = json.loads(status_file.read_text(encoding="utf-8"))
             try:
                 results = inspector.check_batch(
-                    r["person"], r["files"], folder, lambda s: print(s, flush=True)
+                    r["person"],
+                    r["files"],
+                    folder,
+                    lambda s: print(s, flush=True),
+                    cancel=lambda: (folder / "abbrechen.request").exists(),
                 )
                 results_folder.mkdir(exist_ok=True)
                 shutil.copyfile(
@@ -3116,7 +3120,13 @@ def main():
                 execution_journal.register(folder)
                 return 0
             except Exception as error:
-                status.update(status="Failed", error=str(error), finished=NOW())
+                status.update(
+                    status="Cancelled"
+                    if isinstance(error, InterruptedError)
+                    else "Failed",
+                    error=str(error),
+                    finished=NOW(),
+                )
                 atomic(folder / "status.json", status)
                 atomic(
                     folder / "inputs.json",

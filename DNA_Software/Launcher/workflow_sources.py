@@ -2,7 +2,7 @@ from contextlib import closing
 
 """Conservative, tool-specific source suggestions and reproducible result freshness."""
 from pathlib import Path
-from itertools import chain
+import os
 import fast_gzip as gzip
 import portable_json as json
 import source_store
@@ -289,27 +289,58 @@ def latest_quality_folder(root, pid, history):
 
 
 def result_files(root, pid, job):
-    base = security_paths.job(root, pid, job) / "Results"
+    directory = security_paths.job(root, pid, job)
+    try:
+        base = security_paths.contained(directory, "Results")
+    except ValueError:
+        return []
     rows = []
-    if base.is_dir():
-        reports = chain(
-            (
-                base / "multiqc_report.html",
-                base / "sarek/multiqc/multiqc_report.html",
-                base / "qualitaetsbericht/multiqc_report.html",
-            ),
-            base.glob("pgs/*/score/report.html"),
-            base.glob("pharmcat/*.report.html"),
+    if not base.is_dir():
+        return rows
+    seen = set()
+
+    def add(relative):
+        if relative in seen:
+            return
+        try:
+            path = security_paths.contained(base, relative)
+            if not path.is_file():
+                return
+            size = path.stat().st_size
+        except (OSError, ValueError):
+            return
+        seen.add(relative)
+        rows.append({"name": relative, "bytes": size})
+
+    for name in (
+        "multiqc_report.html",
+        "sarek/multiqc/multiqc_report.html",
+        "qualitaetsbericht/multiqc_report.html",
+    ):
+        add(name)
+    for folder, pattern in (
+        ("pgs", "*/score/report.html"),
+        ("pharmcat", "*.report.html"),
+    ):
+        try:
+            report_folder = security_paths.contained(base, folder)
+        except ValueError:
+            continue
+        for path in sorted(report_folder.glob(pattern)):
+            add(path.relative_to(base).as_posix())
+            if len(rows) == 100:
+                return rows
+    for current, dirs, names in os.walk(base, followlinks=False):
+        parent = Path(current)
+        dirs[:] = sorted(
+            name
+            for name in dirs
+            if not (parent / name).is_symlink() and not (parent / name).is_junction()
         )
-        seen = set()
-        for p in chain(reports, base.rglob("*")):
-            if len(rows) >= 100:
-                break
-            if p not in seen and p.is_file() and p.resolve().is_relative_to(base):
-                seen.add(p)
-                rows.append(
-                    {"name": p.relative_to(base).as_posix(), "bytes": p.stat().st_size}
-                )
+        for name in sorted(names):
+            add((parent / name).relative_to(base).as_posix())
+            if len(rows) == 100:
+                return rows
     return rows
 
 
@@ -350,18 +381,21 @@ def plan(root, pid, task, history, scope_ids=None):
                 )
                 if valid and task in selection.get("preferred_for", []):
                     preferred.add(str(p))
-    import best_assets
-
-    raw_best = best_assets.snapshot(pid)
-    if task in (
+    raw_assets = []
+    prefers_qc = task in (
         "bam_qc",
         "deepvariant",
         "fastq_report",
         "fastq_qc",
         "sarek",
         "helix_export",
-    ):
-        preferred.update(a["path"] for a in raw_best["assets"])
+    )
+    if prefers_qc or {"alignment", "r1", "r2"}.intersection(roles.values()):
+        import best_assets
+
+        raw_assets = best_assets.snapshot(pid)["assets"]
+    if prefers_qc:
+        preferred.update(a["path"] for a in raw_assets)
     # Completed VCF outputs belong to this profile as well. They do not inherit
     # a green QC badge or unsupported point counts from their parent inputs.
     known = {str(Path(x["path"]).resolve()) for x in rows}
@@ -452,11 +486,7 @@ def plan(root, pid, task, history, scope_ids=None):
             and task not in ("inspect", "bam_qc", "fastq_report", "fastq_qc")
             and scope_ids is None
         ):
-            good = [
-                x
-                for x in good
-                if any(a["path"] == x["path"] for a in raw_best["assets"])
-            ]
+            good = [x for x in good if any(a["path"] == x["path"] for a in raw_assets)]
         good = [x for x in good if x["path"] not in used]
         if good:
             best = good[0]
@@ -487,9 +517,9 @@ def plan(root, pid, task, history, scope_ids=None):
                 y["path"] == b["path"]
                 and y["role"] == "r2"
                 and y["qc_job"] == x["qc_job"]
-                for y in raw_best["assets"]
+                for y in raw_assets
             )
-            for x in raw_best["assets"]
+            for x in raw_assets
         )
         if not verified_pair and (
             Path(a["path"]).parent != Path(b["path"]).parent

@@ -77,6 +77,35 @@ class WorkflowSourcesTests(unittest.TestCase):
         )
         self.assertEqual(plan["inputs"]["folder"], str(folder))
 
+    def test_saved_report_inventory_is_stable(self):
+        folder = self.root / "Projects/Launcher/P1/job_fixture/Results"
+        folder.mkdir(parents=True)
+        for filename in ["z.txt", "a.txt", "middle.txt", "multiqc_report.html"]:
+            (folder / filename).write_text("synthetic", encoding="utf-8")
+        self.assertEqual(
+            [row["name"] for row in ws.result_files(self.root, "P1", "job_fixture")],
+            ["multiqc_report.html", "a.txt", "middle.txt", "z.txt"],
+        )
+
+    def test_result_listing_does_not_offer_links_that_preview_refuses(self):
+        folder = self.root / "Projects/Launcher/P1/job_fixture/Results"
+        folder.mkdir(parents=True)
+        within = folder / "summary.txt"
+        within.write_text("synthetic", encoding="utf-8")
+        try:
+            (folder / "multiqc_report.html").symlink_to(within)
+        except OSError:
+            self.skipTest("Symlink creation is unavailable")
+        self.assertEqual(
+            [row["name"] for row in ws.result_files(self.root, "P1", "job_fixture")],
+            ["summary.txt"],
+        )
+
+    def test_workflows_without_raw_reads_do_not_scan_qc_assets(self):
+        with patch("best_assets.snapshot") as scan:
+            self.plan("multiqc")
+        scan.assert_not_called()
+
     def test_compatible_quality_wins_not_size_or_date(self):
         self.file("large_imputed.vcf", 900000, measurement="Imputed")
         best = self.file("measured.vcf", 100)

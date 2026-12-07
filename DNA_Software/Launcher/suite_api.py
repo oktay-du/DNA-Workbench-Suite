@@ -12,6 +12,8 @@ portable_paths.configure()
 APP = Path(__file__).parent
 ROOT = APP.parents[1]
 CAT = lambda: json.loads((APP / "catalog.json").read_text(encoding="utf-8"))
+MAX_JOB_JSON = 2 * 1024 * 1024
+MAX_JOB_LOG = 80000
 
 
 def catalog_stamp():
@@ -82,11 +84,30 @@ def _owned_job_path(pid, job_id):
         import profile_transfer
 
         path = security_paths.contained(profile_transfer.base(), job_id)
-        status = json.loads((path / "status.json").read_text(encoding="utf-8"))
+        status = _job_json(path, "status.json")
         if status.get("person", "") != (pid or ""):
             raise ValueError("Profile operation belongs to a different profile")
         return path
     return security_paths.job(ROOT, pid, job_id)
+
+
+def _job_json(folder, name):
+    path = security_paths.contained(folder, name)
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_JOB_JSON + 1)
+    if len(raw) > MAX_JOB_JSON:
+        raise ValueError("Job metadata exceeds the supported size.")
+    value = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(value, dict):
+        raise ValueError("Job metadata must be an object.")
+    return value
+
+
+def _job_log(path, limit=MAX_JOB_LOG):
+    with path.open("rb") as stream:
+        size = stream.seek(0, os.SEEK_END)
+        stream.seek(max(0, size - limit))
+        return stream.read(limit).decode("utf-8", errors="replace")
 
 
 def _profile_jobs(pid, transfers):
@@ -95,22 +116,25 @@ def _profile_jobs(pid, transfers):
     candidates = []
     for path in base.glob("*/status.json"):
         try:
-            candidates.append((path.stat().st_mtime_ns, path))
-        except OSError:
+            job = security_paths.identifier(path.parent.name)
+            status = security_paths.contained(base, f"{job}/status.json")
+            candidates.append((status.stat().st_mtime_ns, status.parent))
+        except (OSError, ValueError):
             continue  # A job can be removed between directory listing and stat.
     rows = []
-    for _, path in sorted(candidates, key=lambda item: item[0], reverse=True)[:100]:
+    for _, folder in sorted(candidates, reverse=True):
         try:
-            value = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(value, dict):
-                continue
-            value["job"] = path.parent.name
+            value = _job_json(folder, "status.json")
+            value["person"] = pid
+            value["job"] = folder.name
             rows.append(value)
         except (ValueError, OSError):
             continue
+        if len(rows) == 100:
+            break
     return sorted(
         rows + [j for j in transfers if j.get("person") == pid],
-        key=lambda row: row.get("started", ""),
+        key=lambda row: str(row.get("started") or ""),
         reverse=True,
     )
 
@@ -132,12 +156,13 @@ def all_jobs():
         security_paths.identifier(person["id"])
         for row in _profile_jobs(person["id"], transfers):
             row.update(person=person["id"], profile_name=person["label"])
-            base = _owned_job_path(person["id"], row["job"])
+            try:
+                base = _owned_job_path(person["id"], row["job"])
+            except (OSError, ValueError):
+                continue
             progress = row.get("progress")
             try:
-                step = json.loads(
-                    (base / "inspection-status.json").read_text(encoding="utf-8")
-                )
+                step = _job_json(base, "inspection-status.json")
                 if 0 <= step["completed"] <= step["total"] and step["total"] > 0:
                     progress = {
                         "completed": step["completed"],
@@ -149,9 +174,7 @@ def all_jobs():
                 pass
             if row.get("task") == "profile_analyze":
                 try:
-                    historical = json.loads(
-                        (base / "Results/analysis.json").read_text(encoding="utf-8")
-                    )
+                    historical = _job_json(base, "Results/analysis.json")
                     if not historical.get("sources"):
                         row.update(
                             status="Inputs required",
@@ -161,17 +184,14 @@ def all_jobs():
                     pass
             row["progress"] = progress
             try:
-                with (base / "auftrag.log").open("rb") as stream:
-                    stream.seek(max(0, (base / "auftrag.log").stat().st_size - 4096))
-                    lines = stream.read().decode("utf-8", errors="replace").splitlines()
+                log = security_paths.contained(base, "auftrag.log")
+                lines = _job_log(log, limit=4096).splitlines()
                 row["activity"] = next(
                     (line[:500] for line in reversed(lines) if line.strip()), ""
                 )
-            except OSError:
+            except (OSError, ValueError):
                 row["activity"] = ""
             rows.append(row)
-    import profile_transfer
-
     rows += [
         r | {"person_label": "Profile import / backup"}
         for r in transfers
@@ -181,7 +201,7 @@ def all_jobs():
         rows,
         key=lambda x: (
             x.get("status") in ("Running", "Queued", "Preparing"),
-            x.get("started", ""),
+            str(x.get("started") or ""),
         ),
         reverse=True,
     )
@@ -510,6 +530,7 @@ def start(r, queued_job=None):
 
 def inspect(r):
     import batch_intake
+    import durable_store
 
     batch_intake.assert_idle()
     import workflows
@@ -536,29 +557,37 @@ def inspect(r):
         request.write_text(
             json.dumps({"person": pid, "files": files}), encoding="utf-8"
         )
-        (folder / "status.json").write_text(
-            json.dumps(
-                {
-                    "id": name,
-                    "job": name,
-                    "task": "inspection",
-                    "title": "Check files / Check source files",
-                    "person": pid,
-                    "status": "Running",
-                    "started": datetime.datetime.now().isoformat(),
-                }
-            ),
-            encoding="utf-8",
-        )
-        with (folder / "auftrag.log").open("ab") as log:
-            PROCESSES[name] = subprocess.Popen(
-                [sys.executable, str(APP / "engine.py"), "--inspect", str(request)],
-                stdout=log,
-                stderr=log,
-                stdin=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+        status = {
+            "id": name,
+            "job": name,
+            "task": "inspection",
+            "title": "Check files / Check source files",
+            "person": pid,
+            "status": "Running",
+            "started": datetime.datetime.now().isoformat(),
+        }
+        durable_store.write(folder / "status.json", status)
+        try:
+            with (folder / "auftrag.log").open("ab") as log:
+                PROCESSES[name] = subprocess.Popen(
+                    [sys.executable, str(APP / "engine.py"), "--inspect", str(request)],
+                    stdout=log,
+                    stderr=log,
+                    stdin=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+                )
+        except OSError as error:
+            durable_store.write(
+                folder / "status.json",
+                status
+                | {
+                    "status": "Failed",
+                    "finished": datetime.datetime.now().isoformat(),
+                    "error": str(error),
+                },
             )
+            raise
     return {"job": name, "person": pid, "folder": str(folder), "status": "checking"}
 
 
@@ -658,12 +687,12 @@ def dispatch(action, r):
             else 524288
         )
         with path.open("rb") as stream:
-            text = stream.read(limit).decode("utf-8", errors="replace")
+            raw = stream.read(limit + 1)
         return {
             "name": path.name,
             "kind": path.suffix.lower(),
-            "text": text,
-            "truncated": path.stat().st_size > limit,
+            "text": raw[:limit].decode("utf-8", errors="replace"),
+            "truncated": len(raw) > limit,
             "interactive_story": story,
             "interactive_report": report,
         }
@@ -685,6 +714,15 @@ def dispatch(action, r):
         if not path.is_dir():
             raise ValueError("Order not available.")
         if action == "cancel":
+            if r["job"].startswith("flow_"):
+                import workflows
+
+                outcome = workflows.cancel(r["person"], r["job"])
+                return {
+                    "status": "cancel-requested"
+                    if outcome["requested"]
+                    else "not-running"
+                }
             (path / "abbrechen.request").write_text(datetime.datetime.now().isoformat())
             file = path / "status.json"
             if file.is_file():
@@ -711,15 +749,16 @@ def dispatch(action, r):
             ("command.txt", "command"),
             ("startfehler.log", "errors"),
         ]:
-            file = path / name
+            file = security_paths.contained(path, name)
             if file.is_file():
                 if key == "status" and r["job"].startswith("transfer_"):
                     import profile_transfer
 
                     out[key] = profile_transfer.read_status(path)
                 else:
-                    data = file.read_bytes()[-80000:].decode("utf-8", errors="replace")
-                    out[key] = json.loads(data) if name.endswith(".json") else data
+                    out[key] = (
+                        _job_json(path, name) if key == "status" else _job_log(file)
+                    )
         out["folder"] = str(path / "Results")
         import workflow_sources
 
@@ -730,23 +769,35 @@ def dispatch(action, r):
         )
         if (path / "check-request.json").is_file():
             proc = PROCESSES.get(r["job"])
-            if (path / "inspection.json").is_file() and not out["status"].get(
-                "manual_review"
-            ):
-                out["checks"] = [
-                    {
-                        k: v
-                        for k, v in json.loads(p.read_text(encoding="utf-8")).items()
-                        if k not in ("fingerprint", "header")
-                    }
-                    for p in sorted(path.glob("*_inspection.json"))
-                ]
+            status = out.setdefault("status", {})
+            exit_code = proc.poll() if proc is not None else None
+            if status.get("status") == "Running":
+                if exit_code not in (None, 0):
+                    status.update(
+                        status="Failed",
+                        error=f"Inspection process exited with code {exit_code}.",
+                    )
+                elif (proc is None or exit_code == 0) and (
+                    security_paths.contained(
+                        path, "Results/check-summary.json"
+                    ).is_file()
+                    and security_paths.contained(path, "inputs.json").is_file()
+                ):
+                    status["status"] = "Complete"
+            if status.get("status") == "Complete" and not status.get("manual_review"):
+                out["checks"] = []
+                for item in sorted(path.glob("*_inspection.json")):
+                    try:
+                        data = _job_json(path, item.name)
+                    except (OSError, ValueError):
+                        continue
+                    out["checks"].append(
+                        {
+                            k: v
+                            for k, v in data.items()
+                            if k not in ("fingerprint", "header")
+                        }
+                    )
                 out["checked_folder"] = str(path)
-                out["status"]["status"] = "Complete"
-                (path / "status.json").write_text(
-                    json.dumps(out["status"], ensure_ascii=False), encoding="utf-8"
-                )
-            elif proc is not None and proc.poll() is not None:
-                out["status"]["status"] = "Failed"
         return out
     raise ValueError("Unbekannte Suite-Aktion.")

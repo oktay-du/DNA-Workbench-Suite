@@ -1,5 +1,6 @@
-import unittest, tempfile, json
+import unittest, tempfile, json, os
 from pathlib import Path
+from unittest.mock import patch
 import result_cache as rc
 
 
@@ -108,6 +109,109 @@ class ResultCacheTests(unittest.TestCase):
     def test_actions_not_reused(self):
         self.task["id"] = "import"
         self.assertEqual(self.lookup()["status"], "action")
+
+    def test_same_size_source_edit_with_restored_timestamp_is_not_reused(self):
+        path = Path(self.values["a"])
+        changed = path.stat()
+        path.write_text("x")
+        os.utime(path, ns=(changed.st_atime_ns, changed.st_mtime_ns))
+        self.assertFalse(self.lookup()["verified"])
+
+    def test_same_size_output_edit_with_restored_timestamp_is_not_reused(self):
+        path = self.folder / "Results/report.txt"
+        changed = path.stat()
+        path.write_text("edited")
+        os.utime(path, ns=(changed.st_atime_ns, changed.st_mtime_ns))
+        self.assertFalse(self.lookup()["verified"])
+
+    def test_added_output_is_not_attributed_to_the_old_analysis(self):
+        (self.folder / "Results/added.txt").write_text("added")
+        self.assertFalse(self.lookup()["verified"])
+
+    def test_result_reuses_legacy_inventory_with_matching_safe_outputs(self):
+        path = self.folder / "Results/report.txt"
+        info = path.stat()
+        self.assertTrue(
+            rc.sealed_outputs_unchanged(
+                self.folder,
+                {
+                    "schema": 1,
+                    "files": [
+                        {
+                            "name": "report.txt",
+                            "bytes": info.st_size,
+                            "mtime_ns": info.st_mtime_ns,
+                        }
+                    ],
+                },
+            )
+        )
+
+    def test_duplicate_manifest_paths_cannot_be_verified(self):
+        path = self.folder / "result-seal.json"
+        data = json.loads(path.read_bytes())
+        data["files"] *= 2
+        path.write_text(json.dumps(data))
+        self.assertFalse(self.lookup()["verified"])
+
+    def test_malformed_status_record_does_not_hide_valid_cached_job(self):
+        broken = self.folder.parent / "broken"
+        broken.mkdir()
+        (broken / "status.json").write_text("[]")
+        self.assertTrue(self.lookup()["verified"])
+
+    def test_unmanaged_folder_is_ignored_when_discovering_cached_jobs(self):
+        folder = self.folder.parent / "unmanaged.job"
+        folder.mkdir()
+        (folder / "status.json").write_text(
+            json.dumps(dict(self.history[0], finished="2026-12-05")), encoding="utf-8"
+        )
+        self.assertTrue(self.lookup()["verified"])
+
+    def test_new_seal_cannot_verify_a_small_output_without_its_hash(self):
+        path = self.folder / "result-seal.json"
+        data = json.loads(path.read_bytes())
+        data["files"][0].pop("sha256")
+        path.write_text(json.dumps(data))
+        self.assertFalse(self.lookup()["verified"])
+
+    def test_oversized_cache_metadata_cannot_be_reused(self):
+        with patch.object(rc, "METADATA_LIMIT", 256):
+            self.assertFalse(self.lookup()["verified"])
+
+    def test_recheck_that_cannot_finish_is_not_treated_as_an_exact_match(self):
+        state = rc.fingerprint(self.root, "P1", self.task, self.values)
+        with patch.object(
+            rc, "fingerprint", side_effect=[state, state | {"complete": False}]
+        ):
+            self.assertFalse(self.lookup()["verified"])
+
+    def test_folder_scan_with_too_many_empty_directories_is_incomplete(self):
+        reference = self.root / "reference"
+        reference.mkdir()
+        for name in ("a", "b", "c"):
+            (reference / name).mkdir()
+        fields = [{"key": "index", "kind": "folder"}]
+        with patch.object(rc, "MAX_INVENTORY", 2):
+            state = rc.fingerprint(
+                self.root,
+                "P1",
+                self.task | {"fields": fields},
+                {"index": str(reference)},
+            )
+        self.assertFalse(state["complete"])
+
+    def test_linked_output_cannot_be_reused_when_sealing_ordinary_files(self):
+        target = self.root / "external.txt"
+        target.write_text("synthetic local marker")
+        link = self.folder / "Results/link.txt"
+        try:
+            link.symlink_to(target)
+        except OSError:
+            self.skipTest("Symlink creation is unavailable")
+        rc.seal(self.folder)
+        self.assertFalse(self.lookup()["verified"])
+        self.assertEqual(target.read_text(), "synthetic local marker")
 
 
 if __name__ == "__main__":

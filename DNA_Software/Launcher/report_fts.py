@@ -6,16 +6,18 @@ Queries always open only that profile's database, so hits cannot cross profiles.
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 import re
 import sqlite3
 import time
+import unicodedata
 
 import report_meta_access
 import report_metadata
 
 _TOKEN = re.compile(r"[\w]{2,}", re.UNICODE)
+_INDEX_FORMAT = "2"
 _STOP = {
     "the",
     "and",
@@ -76,23 +78,45 @@ def db_path(root, person):
     return _profile_dir(root, person) / ".dna" / "report-fts.sqlite"
 
 
+def _index_path(root, person):
+    path = db_path(root, person)
+    profile = path.parent.parent
+    for candidate in (
+        profile.parent.parent,
+        profile.parent,
+        profile,
+        path.parent,
+        path,
+        *(
+            path.with_name(path.name + suffix)
+            for suffix in ("-journal", "-wal", "-shm")
+        ),
+    ):
+        if report_metadata._link(candidate):
+            raise report_metadata.ReportMetaError(
+                "index_link", "Linked report index paths are not supported."
+            )
+    return path
+
+
+@contextmanager
 def _connect(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=20)
-    db.row_factory = sqlite3.Row
-    # DELETE journal avoids lingering -wal/-shm handles on Windows test cleanup.
-    db.execute("PRAGMA journal_mode=DELETE")
-    db.execute("PRAGMA synchronous=NORMAL")
-    db.execute(
-        """
+    with closing(sqlite3.connect(path, timeout=20)) as db, db:
+        db.row_factory = sqlite3.Row
+        # A search and the index revision it reports must share a transaction.
+        db.execute("PRAGMA synchronous=NORMAL")
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            """
         CREATE TABLE IF NOT EXISTS meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         )
         """
-    )
-    db.execute(
-        """
+        )
+        db.execute(
+            """
         CREATE VIRTUAL TABLE IF NOT EXISTS report_fts USING fts5(
             job UNINDEXED,
             task UNINDEXED,
@@ -100,15 +124,16 @@ def _connect(path):
             tokenize = 'porter unicode61'
         )
         """
-    )
-    return db
+        )
+        yield db
 
 
 def _fts_query(raw):
     tokens = []
-    for token in _TOKEN.findall(str(raw or "").casefold()):
-        cleaned = token.replace('"', "")
-        if len(cleaned) < 2 or cleaned in _STOP:
+    normalized = unicodedata.normalize("NFC", str(raw or "")).lower()
+    for match in _TOKEN.finditer(normalized):
+        cleaned = match.group()
+        if cleaned in _STOP or not any(letter.isalnum() for letter in cleaned):
             continue
         if cleaned not in tokens:
             tokens.append(cleaned)
@@ -136,7 +161,7 @@ def _document_rows(document):
         completed = report.get("completed")
         if completed:
             parts.append("completed " + str(completed))
-        body = "\n".join(parts)
+        body = unicodedata.normalize("NFC", "\n".join(parts))
         rows.append({"job": job, "task": task, "body": body})
     return rows
 
@@ -146,48 +171,50 @@ def sync(root, person, backend=None, store=None):
     document = report_meta_access.cached_read(
         root, person, backend=backend, store=store
     )
-    path = db_path(root, person)
+    path = _index_path(root, person)
+    with _connect(path) as db:
+        return _sync(db, path, person, document)
+
+
+def _sync(db, path, person, document):
     revision = str(document.get("revision") or "")
-    with closing(_connect(path)) as db:
-        current = db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()
-        if current and current["value"] == revision:
-            return {
-                "person": person,
-                "revision": revision,
-                "indexed": int(
-                    db.execute("SELECT count(*) AS n FROM report_fts").fetchone()["n"]
-                ),
-                "changed": False,
-                "path": str(path),
-            }
-        db.execute("DELETE FROM report_fts")
-        rows = _document_rows(document)
-        db.executemany(
-            "INSERT INTO report_fts(job, task, body) VALUES (?, ?, ?)",
-            [(row["job"], row["task"], row["body"]) for row in rows],
-        )
-        db.execute(
-            "INSERT INTO meta(key, value) VALUES('revision', ?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (revision,),
-        )
-        db.commit()
+    index_stamp = _INDEX_FORMAT + ":" + revision
+    current = db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()
+    if current and current["value"] == index_stamp:
         return {
             "person": person,
             "revision": revision,
-            "indexed": len(rows),
-            "changed": True,
+            "indexed": int(
+                db.execute("SELECT count(*) AS n FROM report_fts").fetchone()["n"]
+            ),
+            "changed": False,
             "path": str(path),
         }
+    db.execute("DELETE FROM report_fts")
+    rows = _document_rows(document)
+    db.executemany(
+        "INSERT INTO report_fts(job, task, body) VALUES (?, ?, ?)",
+        [(row["job"], row["task"], row["body"]) for row in rows],
+    )
+    db.execute(
+        "INSERT INTO meta(key, value) VALUES('revision', ?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (index_stamp,),
+    )
+    return {
+        "person": person,
+        "revision": revision,
+        "indexed": len(rows),
+        "changed": True,
+        "path": str(path),
+    }
 
 
 def _unlink_retry(path):
-    if not path.is_file():
-        return
     last = None
     for _ in range(8):
         try:
-            path.unlink()
+            path.unlink(missing_ok=True)
             return
         except OSError as error:
             last = error
@@ -198,13 +225,9 @@ def _unlink_retry(path):
 
 def drop(root, person):
     """Remove the profile's FTS database entirely."""
-    path = db_path(root, person)
-    if path.is_file():
-        with closing(_connect(path)) as db:
-            db.execute("DELETE FROM report_fts")
-            db.execute("DELETE FROM meta")
-            db.commit()
-        _unlink_retry(path)
+    path = _index_path(root, person)
+    _unlink_retry(path)
+    _unlink_retry(Path(str(path) + "-journal"))
     _unlink_retry(Path(str(path) + "-wal"))
     _unlink_retry(Path(str(path) + "-shm"))
     return {"person": person, "removed": True, "path": str(path)}
@@ -217,27 +240,37 @@ def search(root, person, query, limit=8, backend=None, store=None):
     text = str(query or "").strip()
     if not text:
         raise report_metadata.ReportMetaError("empty_query", "Enter a search query.")
-    info = sync(root, person, backend=backend, store=store)
+    try:
+        count = max(1, min(int(limit), 20))
+    except (ValueError, TypeError, OverflowError) as error:
+        raise report_metadata.ReportMetaError(
+            "invalid_limit", "Invalid report search limit."
+        ) from error
+    document = report_meta_access.cached_read(
+        root, person, backend=backend, store=store
+    )
+    path = _index_path(root, person)
     match = _fts_query(text)
     hits = []
-    if match:
-        with closing(_connect(db_path(root, person))) as db:
+    with _connect(path) as db:
+        info = _sync(db, path, person, document)
+        if match:
             for row in db.execute(
                 """
-                SELECT job, task, body, bm25(report_fts) AS rank
+                SELECT job, task, snippet(report_fts, 2, '', '', ' … ', 24) AS excerpt, bm25(report_fts) AS rank
                 FROM report_fts
                 WHERE report_fts MATCH ?
-                ORDER BY rank
+                ORDER BY rank, job
                 LIMIT ?
                 """,
-                (match, max(1, min(int(limit), 20))),
+                (match, count),
             ):
                 hits.append(
                     {
                         "person": person,
                         "job": row["job"],
                         "task": row["task"],
-                        "snippet": row["body"][:240],
+                        "snippet": row["excerpt"][:240],
                         "score": float(row["rank"]),
                     }
                 )

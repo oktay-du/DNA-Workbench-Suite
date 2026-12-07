@@ -3,11 +3,16 @@ import durable_store, security_sql, security_paths
 """Checksummed profile folders, explicit conflict review and source-preserving restore."""
 from pathlib import Path, PurePosixPath
 import sys, os, uuid, hashlib, sqlite3, shutil, secrets, datetime, subprocess, contextlib
+import threading
 import portable_json as json
 import family, source_store, person_profile, profile_identity, profile_documents
 
 ROOT = source_store.ROOT
 APP = Path(__file__).parent
+_WORKERS = {}
+_WORKER_LOCK = threading.Lock()
+_ACTIVE_STATUS = {"Running", "Queued", "Preparing"}
+_MAX_RECOVERY_RESULT = 8 * 1024 * 1024
 TABLES = (
     "batches",
     "blobs",
@@ -956,44 +961,56 @@ def submit(kind, args):
     person = args.get("person", "")
     stamp = profile_identity.now()
     atomic(folder / "request.json", {"kind": kind, "args": args})
-    atomic(
-        folder / "status.json",
-        {
-            "job": id,
-            "id": id,
-            "person": person,
-            "task": "profile_" + kind,
-            "title": {
-                "export": "Export profile backup",
-                "check": "Check profile backup",
-                "import": "Import profile backup",
-                "documents": "Import and index documents",
-                "scan_results": "Index existing analysis results",
-                "reindex": "Reindex document",
-                "publish": "Publish local analysis reports",
-                "process": "OCR and translate report",
-                "manager_apply": "Manage profile files",
-                "manager_restore": "Restore profile files",
-            }[kind],
-            "status": "Running",
-            "started": stamp,
-            "transfer": True,
-        },
-    )
-    with (folder / "auftrag.log").open("ab") as log:
-        subprocess.Popen(
-            [
-                sys.executable,
-                str(APP / "profile_transfer.py"),
-                "--worker",
-                str(folder / "request.json"),
-            ],
-            stdout=log,
-            stderr=log,
-            stdin=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+    status = {
+        "job": id,
+        "id": id,
+        "person": person,
+        "task": "profile_" + kind,
+        "title": {
+            "export": "Export profile backup",
+            "check": "Check profile backup",
+            "import": "Import profile backup",
+            "documents": "Import and index documents",
+            "scan_results": "Index existing analysis results",
+            "reindex": "Reindex document",
+            "publish": "Publish local analysis reports",
+            "process": "OCR and translate report",
+            "manager_apply": "Manage profile files",
+            "manager_restore": "Restore profile files",
+        }[kind],
+        "status": "Running",
+        "started": stamp,
+        "transfer": True,
+    }
+    atomic(folder / "status.json", status)
+    try:
+        with (folder / "auftrag.log").open("ab") as log:
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    str(APP / "profile_transfer.py"),
+                    "--worker",
+                    str(folder / "request.json"),
+                ],
+                stdout=log,
+                stderr=log,
+                stdin=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+            )
+        with _WORKER_LOCK:
+            _WORKERS[folder] = proc
+    except OSError as error:
+        atomic(
+            folder / "status.json",
+            status
+            | {
+                "status": "Failed",
+                "error": str(error),
+                "finished": profile_identity.now(),
+            },
         )
+        raise
     return {"job": id, "person": person, "status": "started", "transfer": True}
 
 
@@ -1008,11 +1025,24 @@ def jobs():
 
 
 def read_status(folder):
-    status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
-    if status.get("status") in ("Running", "Queued", "Preparing"):
+    status_file = security_paths.contained(folder, "status.json")
+    folder = status_file.parent
+    status = json.loads(status_file.read_text(encoding="utf-8-sig"))
+    if not isinstance(status, dict):
+        raise ValueError("Invalid profile transfer status.")
+    with _WORKER_LOCK:
+        proc = _WORKERS.get(folder)
+        exit_code = proc.poll() if proc is not None else None
+    if status.get("status") in _ACTIVE_STATUS:
         try:
             result = security_paths.contained(folder, "Results/result.json")
-            finished = result.stat().st_mtime if result.is_file() else None
+            with result.open("rb") as stream:
+                raw = stream.read(_MAX_RECOVERY_RESULT + 1)
+                if len(raw) > _MAX_RECOVERY_RESULT or not isinstance(
+                    json.loads(raw), dict
+                ):
+                    raise ValueError("Invalid profile transfer result.")
+                finished = os.fstat(stream.fileno()).st_mtime
         except (OSError, ValueError):
             finished = None
         if finished is not None:
@@ -1025,6 +1055,23 @@ def read_status(folder):
                     finished, tz=datetime.timezone.utc
                 ).isoformat(),
             )
+        elif exit_code is not None:
+            # Read again after poll: a terminal status may have been written
+            # between the original read and the worker's exit.
+            final = json.loads(status_file.read_text(encoding="utf-8-sig"))
+            if not isinstance(final, dict):
+                raise ValueError("Invalid profile transfer status.")
+            if final.get("status") in _ACTIVE_STATUS:
+                final.update(
+                    status="Failed",
+                    error=f"Profile transfer exited before completing (code {exit_code}).",
+                    finished=profile_identity.now(),
+                )
+                atomic(status_file, final)
+            status = final
+    if exit_code is not None:
+        with _WORKER_LOCK:
+            _WORKERS.pop(folder, None)
     return status
 
 
@@ -1041,6 +1088,8 @@ def worker(request):
         atomic(folder / "status.json", status)
 
     try:
+        if cancel():
+            raise InterruptedError("Profile transfer cancelled before starting.")
         if r["kind"] == "manager_apply":
             import profile_files
 

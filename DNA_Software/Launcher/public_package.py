@@ -625,6 +625,7 @@ def package():
         "requirements-dev.txt",
         "requirements-security.txt",
         "NuGet.Config",
+        ".cargo/config.toml",
         ".github/dependabot.yml",
         ".github/PULL_REQUEST_TEMPLATE.md",
         ".github/workflows/codeql.yml",

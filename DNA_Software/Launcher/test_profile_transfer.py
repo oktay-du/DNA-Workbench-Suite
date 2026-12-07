@@ -2,7 +2,7 @@ import importlib
 import os
 import unittest, tempfile, contextlib, sqlite3, json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import family, source_store, suite_api, person_profile, profile_identity, profile_transfer, profile_documents
 
 
@@ -54,6 +54,53 @@ class ProfileTransferTests(unittest.TestCase):
             self.assertEqual(
                 json.loads((folder / "status.json").read_text())["status"], "Running"
             )
+
+    def test_failed_transfer_launch_does_not_leave_a_running_job(self):
+        with self.workspace("launch-failed"):
+            with patch.object(
+                profile_transfer.subprocess,
+                "Popen",
+                side_effect=OSError("Synthetic failure"),
+            ):
+                with self.assertRaisesRegex(OSError, "Synthetic failure"):
+                    profile_transfer.submit("export", {"person": "Synthetic"})
+            status = profile_transfer.jobs()[0]
+        self.assertEqual(status["status"], "Failed")
+        self.assertEqual(status["error"], "Synthetic failure")
+
+    def test_exited_transfer_without_result_is_persisted_as_failed(self):
+        with self.workspace("unexpected-exit"):
+            worker = Mock(poll=Mock(return_value=7))
+            with patch.object(
+                profile_transfer.subprocess, "Popen", return_value=worker
+            ):
+                submitted = profile_transfer.submit("export", {"person": "Synthetic"})
+            path = profile_transfer.base() / submitted["job"]
+            result = profile_transfer.read_status(path)
+            self.assertNotIn(path, profile_transfer._WORKERS)
+            self.assertEqual(
+                json.loads((path / "status.json").read_bytes())["status"], "Failed"
+            )
+        self.assertIn("code 7", result["error"])
+
+    def test_truncated_result_does_not_recover_an_unfinished_transfer_as_complete(self):
+        profile_transfer.atomic(self.base / "status.json", {"status": "Running"})
+        results = self.base / "Results"
+        results.mkdir()
+        (results / "result.json").write_text("{", encoding="utf-8")
+        self.assertEqual(profile_transfer.read_status(self.base)["status"], "Running")
+
+    def test_previously_cancelled_transfer_does_not_call_file_manager(self):
+        request = self.base / "request.json"
+        profile_transfer.atomic(
+            request, {"kind": "manager_apply", "args": {"person": "Synthetic"}}
+        )
+        profile_transfer.atomic(self.base / "status.json", {"status": "Running"})
+        (self.base / "abbrechen.request").touch()
+        with patch("profile_files.apply") as apply:
+            profile_transfer.worker(request)
+        apply.assert_not_called()
+        self.assertEqual(profile_transfer.read_status(self.base)["status"], "Cancelled")
 
     @contextlib.contextmanager
     def workspace(self, name):

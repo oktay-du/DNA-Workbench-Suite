@@ -1,7 +1,7 @@
 """Exact, selection-scoped reuse of completed analyses. Never runs tools on lookup."""
 
 from pathlib import Path
-import hashlib, json, stat
+import hashlib, json, os, stat
 import security_paths
 
 # Imports, activation, exports and service launches are actions, never cached tests.
@@ -14,10 +14,74 @@ ACTIONS = {
     "export",
     "report",
 }
+MAX_INVENTORY = 20000
+HASH_LIMIT = 1024 * 1024
+METADATA_LIMIT = 8 * 1024 * 1024
 
 
 def eligible(task):
     return task.get("kind") == "analysis" and task["id"] not in ACTIONS
+
+
+def _stamp(metadata):
+    return metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns, metadata.st_ino
+
+
+def _file_state(path):
+    before = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Cached inputs and outputs must be regular files")
+    data = {"bytes": before.st_size, "mtime_ns": before.st_mtime_ns}
+    if before.st_size <= HASH_LIMIT:
+        with path.open("rb") as stream:
+            content = stream.read(HASH_LIMIT + 1)
+        if len(content) != before.st_size or _stamp(before) != _stamp(
+            path.stat(follow_symlinks=False)
+        ):
+            raise ValueError("Cached file changed during inspection")
+        data["sha256"] = hashlib.sha256(content).hexdigest()
+    return data
+
+
+def _tree(folder):
+    """List regular files without traversing links or unbounded directory trees."""
+    files, pending = [], [folder]
+    count = 0
+    complete = True
+    while pending:
+        try:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > MAX_INVENTORY:
+                        return sorted(files), False
+                    path = Path(entry.path)
+                    try:
+                        if entry.is_symlink() or path.is_junction():
+                            complete = False
+                        elif entry.is_dir(follow_symlinks=False):
+                            pending.append(path)
+                        elif entry.is_file(follow_symlinks=False):
+                            files.append(path)
+                        else:
+                            complete = False
+                    except OSError:
+                        complete = False
+        except OSError:
+            complete = False
+    return sorted(files), complete
+
+
+def _metadata(folder, name):
+    path = security_paths.contained(folder, name)
+    with path.open("rb") as stream:
+        raw = stream.read(METADATA_LIMIT + 1)
+    if len(raw) > METADATA_LIMIT:
+        raise ValueError("Cache metadata exceeds the supported size")
+    value = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(value, dict):
+        raise ValueError("Cache metadata must be an object")
+    return value
 
 
 def fingerprint(root, person, task, values):
@@ -26,18 +90,10 @@ def fingerprint(root, person, task, values):
 
     def file(p, field):
         nonlocal complete
-        p = security_paths.local_path(p)
         try:
-            s = p.stat()
-            files.append(
-                {
-                    "field": field,
-                    "path": str(p),
-                    "bytes": s.st_size,
-                    "mtime_ns": s.st_mtime_ns,
-                }
-            )
-        except OSError:
+            p = security_paths.local_path(p)
+            files.append({"field": field, "path": str(p), **_file_state(p)})
+        except (OSError, ValueError):
             complete = False
             files.append({"field": field, "path": str(p), "missing": True})
 
@@ -52,23 +108,15 @@ def fingerprint(root, person, task, values):
             if f["kind"] == "file":
                 file(p, f["key"])
             else:
-                folder = security_paths.local_path(p)
-                if not folder.is_dir():
+                try:
+                    folder = security_paths.local_path(p)
+                except (OSError, ValueError):
                     complete = False
-                    file(p, f["key"])
                     continue
-                # Metadata inventory includes reference panels and every directory input.
-                count = 0
-                for item in sorted(folder.rglob("*")):
-                    if item.is_symlink():
-                        complete = False
-                        continue
-                    if item.is_file():
-                        count += 1
-                        if count > 20000:
-                            complete = False
-                            break
-                        file(item, f["key"])
+                tree, scanned = _tree(folder)
+                complete = complete and scanned
+                for item in tree:
+                    file(item, f["key"])
     # Workflows with implicit profile inputs need the actual source state, not name/age.
     if task["id"] in (
         "profile_analyze",
@@ -138,7 +186,7 @@ def fingerprint(root, person, task, values):
         }
     data = {
         "context": context,
-        "schema": 1,
+        "schema": 2,
         "person": person,
         "task": task["id"],
         "inputs": values,
@@ -163,15 +211,53 @@ def outputs_unchanged(folder, expected):
     for name, item in expected.items():
         path = security_paths.contained(folder / "Results", name.replace("\\", "/"))
         try:
-            metadata = path.stat()
-        except OSError:
+            actual = _file_state(path)
+        except (OSError, ValueError):
             return False
-        if not stat.S_ISREG(metadata.st_mode) or (
-            metadata.st_size,
-            metadata.st_mtime_ns,
-        ) != (item["bytes"], item["mtime_ns"]):
+        if any(
+            key not in item or item[key] != actual.get(key)
+            for key in ("bytes", "mtime_ns")
+        ):
+            return False
+        if "sha256" in item and item["sha256"] != actual.get("sha256"):
             return False
     return True
+
+
+def sealed_outputs_unchanged(folder, seal):
+    if (
+        not isinstance(seal, dict)
+        or seal.get("schema") not in (1, 2)
+        or seal.get("complete") is False
+    ):
+        return False
+    items = seal.get("files")
+    if (
+        not isinstance(items, list)
+        or not items
+        or not all(
+            isinstance(item, dict) and isinstance(item.get("name"), str)
+            for item in items
+        )
+    ):
+        return False
+    expected = {item["name"].replace("\\", "/"): item for item in items}
+    if seal["schema"] == 2 and (
+        seal.get("complete") is not True
+        or any(
+            not isinstance(item.get("bytes"), int)
+            or (item["bytes"] <= HASH_LIMIT and not isinstance(item.get("sha256"), str))
+            for item in items
+        )
+    ):
+        return False
+    if len(expected) != len(items) or not outputs_unchanged(folder, expected):
+        return False
+    base = Path(folder) / "Results"
+    paths, complete = _tree(base)
+    return complete and set(expected) == {
+        path.relative_to(base).as_posix() for path in paths
+    }
 
 
 def lookup(root, person, task, values, history):
@@ -195,11 +281,13 @@ def lookup(root, person, task, values, history):
     from workflow_sources import result_files
 
     known = {j["job"]: j for j in history}
-    for path in security_paths.profile_jobs(root, person).glob("*/status.json"):
+    base = security_paths.profile_jobs(root, person)
+    for path in base.glob("*/status.json"):
         try:
-            row = json.loads(path.read_text(encoding="utf-8-sig"))
+            job_id = security_paths.identifier(path.parent.name)
+            row = _metadata(base, f"{job_id}/status.json")
             if row.get("task") == task["id"]:
-                known.setdefault(path.parent.name, dict(row, job=path.parent.name))
+                known.setdefault(job_id, dict(row, job=job_id))
         except (ValueError, OSError):
             pass
     history = list(known.values())
@@ -212,7 +300,7 @@ def lookup(root, person, task, values, history):
             continue
         folder = security_paths.job(root, person, job["job"])
         try:
-            req = json.loads((folder / "inputs.json").read_text(encoding="utf-8-sig"))
+            req = _metadata(folder, "inputs.json")
             saved = req.get("result_identity")
             if (
                 not saved
@@ -221,15 +309,15 @@ def lookup(root, person, task, values, history):
                 or not current["complete"]
             ):
                 continue
-            # Restat original inputs; incomplete or modified output sets are not reusable.
-            if fingerprint(root, person, task, req["inputs"])["key"] != saved["key"]:
+            seal = _metadata(folder, "result-seal.json")
+            if not sealed_outputs_unchanged(folder, seal):
                 continue
-            seal = json.loads((folder / "result-seal.json").read_text(encoding="utf-8"))
             outputs = result_files(root, person, job["job"])
-            expected = {x["name"]: x for x in seal["files"]}
-            if not outputs_unchanged(folder, expected):
+            # Recheck after the output scan in case an input changed in the meantime.
+            original = fingerprint(root, person, task, req["inputs"])
+            if not original["complete"] or original["key"] != saved["key"]:
                 continue
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         result.update(
             previous=dict(job, artifacts=outputs), status="completed", verified=True
@@ -239,19 +327,25 @@ def lookup(root, person, task, values, history):
 
 
 def seal(folder):
+    import durable_store
+
     folder = Path(folder)
+    target = security_paths.contained(folder, "result-seal.json")
     rows = []
-    for p in sorted((folder / "Results").rglob("*")):
-        if p.is_file() and not p.is_symlink():
-            s = p.stat()
-            rows.append(
-                {
-                    "name": str(p.relative_to(folder / "Results")),
-                    "bytes": s.st_size,
-                    "mtime_ns": s.st_mtime_ns,
-                }
-            )
-    target = folder / "result-seal.json"
-    temp = target.with_suffix(".tmp")
-    temp.write_text(json.dumps({"schema": 1, "files": rows}), encoding="utf-8")
-    temp.replace(target)
+    try:
+        safe_base = security_paths.contained(folder, "Results")
+    except ValueError:
+        complete = False
+    else:
+        paths, complete = _tree(safe_base)
+        for path in paths:
+            try:
+                rows.append(
+                    {
+                        "name": path.relative_to(safe_base).as_posix(),
+                        **_file_state(path),
+                    }
+                )
+            except (OSError, ValueError):
+                complete = False
+    durable_store.write(target, {"schema": 2, "complete": complete, "files": rows})

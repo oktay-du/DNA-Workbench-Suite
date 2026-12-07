@@ -53,6 +53,90 @@ class ReportMetaAccessTests(unittest.TestCase):
         self.assertEqual(reader.call_count, 1)
         self.assertEqual(first["backend"], "python")
 
+    def test_environment_reader_switch_does_not_reuse_the_previous_backend(self):
+        with patch.dict(os.environ, {"DNA_REPORT_META_BACKEND": "python"}):
+            first = self.store.cached_read(self.root, "Alex")
+        with patch.dict(os.environ, {"DNA_REPORT_META_BACKEND": "rust"}):
+            with patch.object(report_metadata, "binary_path", return_value=None):
+                with self.assertRaisesRegex(
+                    report_metadata.ReportMetaError, "Rust report reader"
+                ):
+                    self.store.cached_read(self.root, "Alex")
+        self.assertEqual(first["backend"], "python")
+
+    def test_same_size_large_edit_with_restored_timestamp_changes_revision(self):
+        report = (
+            self.root
+            / "Projects/Launcher/Alex/job_a/Results/local-analysis-report.json"
+        )
+        raw = report.read_bytes()
+        raw += b" " * 70_000
+        report.write_bytes(raw)
+        before = self.store.cached_read(self.root, "Alex", backend="python")
+        times = report.stat()
+        report.write_bytes(raw.replace(b"vcf_qc", b"qc_new"))
+        os.utime(report, ns=(times.st_atime_ns, times.st_mtime_ns))
+        after = self.store.cached_read(self.root, "Alex", backend="python")
+        self.assertNotEqual(before["revision"], after["revision"])
+        self.assertEqual(after["reports"][0]["task"], "qc_new")
+
+    def test_removed_workspace_cannot_reuse_an_empty_cache_entry(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        self.store.cached_read(empty, "Alex", backend="python")
+        empty.rmdir()
+        with self.assertRaisesRegex(report_metadata.ReportMetaError, "Workspace root"):
+            self.store.cached_read(empty, "Alex", backend="python")
+
+    def test_reader_retries_once_if_reports_change_mid_read(self):
+        actual = report_metadata.read
+        calls = []
+
+        def read(root, person, backend=None):
+            value = actual(root, person, backend)
+            calls.append(value)
+            if len(calls) == 1:
+                write_report(self.root, "Alex", "job_a", "updated")
+            return value
+
+        with patch.object(report_metadata, "read", side_effect=read):
+            result = self.store.cached_read(self.root, "Alex", backend="python")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result["reports"][0]["task"], "updated")
+
+    def test_continuous_changes_do_not_cache_an_inconsistent_revision(self):
+        with patch.object(
+            report_meta_access, "revision", side_effect=["a", "b", "b", "c"]
+        ):
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "changed during reading"
+            ):
+                self.store.cached_read(self.root, "Alex", backend="python")
+        self.assertEqual(
+            self.store.cached_read(self.root, "Alex", backend="python")["cache"], "miss"
+        )
+
+    def test_precancelled_stream_does_not_read_metadata(self):
+        stop = threading.Event()
+        stop.set()
+        with patch.object(report_meta_access, "cached_read") as reader:
+            result = report_meta_access.stream(
+                self.root, "Alex", "Report?", cancel=stop
+            )
+        reader.assert_not_called()
+        self.assertEqual([row["event"] for row in result], ["cancelled"])
+
+    def test_cancelling_after_the_last_token_does_not_emit_done(self):
+        stop = threading.Event()
+        stream = report_meta_access.stream_events(
+            self.root, "Alex", "Report?", backend="python", cancel=stop
+        )
+        for event in stream:
+            if event.get("text", "").endswith("not a confirmed fact."):
+                stop.set()
+                break
+        self.assertEqual([row["event"] for row in stream], ["cancelled"])
+
     def test_changed_report_replaces_the_cached_document(self):
         first = self.store.cached_read(self.root, "Alex", backend="python")
         write_report(self.root, "Alex", "job_a", "pharmcat")
@@ -135,20 +219,20 @@ class ReportMetaAccessTests(unittest.TestCase):
             / "local-analysis-report.json"
         )
         report.write_bytes(b"x" * (report_metadata.MAX_BYTES + 1))
-        original = Path.read_bytes
+        original = Path.open
 
-        def guarded(self):
+        def guarded(self, *args, **kwargs):
             if self.stat().st_size > report_metadata.MAX_BYTES:
                 raise AssertionError("read")
-            return original(self)
+            return original(self, *args, **kwargs)
 
-        with patch.object(Path, "read_bytes", guarded):
+        with patch.object(Path, "open", guarded):
             stamped = report_meta_access.revision(self.root, "Alex")
         self.assertTrue(stamped)
         report.write_text(
             '{"person":"Alex","task":"vcf_qc","job":"job_a"}', encoding="utf-8"
         )
-        with patch.object(Path, "read_bytes", side_effect=OSError("denied")):
+        with patch.object(Path, "open", side_effect=OSError("denied")):
             self.assertTrue(report_meta_access.revision(self.root, "Alex"))
 
     def test_profile_symlink_is_not_followed(self):

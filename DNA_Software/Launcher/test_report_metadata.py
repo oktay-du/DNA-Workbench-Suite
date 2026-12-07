@@ -124,6 +124,119 @@ class ReportMetadataTests(unittest.TestCase):
         self.assertEqual(document["fallback"], "rust_binary_missing")
         self.assertEqual(len(document["reports"]), 2)
 
+    def test_invalid_profile_never_reaches_the_native_reader(self):
+        with patch.object(report_metadata, "binary_path") as binary:
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "Invalid managed"
+            ):
+                report_metadata.read(self.root, "CON", backend="rust")
+        binary.assert_not_called()
+
+    def test_missing_workspace_never_reaches_the_native_reader(self):
+        with patch.object(report_metadata, "binary_path") as binary:
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "Workspace root"
+            ):
+                report_metadata.read(self.root / "absent", "Alex", backend="auto")
+        binary.assert_not_called()
+
+    def test_native_timeout_uses_python_or_reports_the_strict_error(self):
+        with (
+            patch.object(
+                report_metadata, "binary_path", return_value=self.root / "reader"
+            ),
+            patch.object(
+                report_metadata.subprocess,
+                "run",
+                side_effect=subprocess.TimeoutExpired(["reader"], 30),
+            ),
+        ):
+            self.assertEqual(
+                report_metadata.read(self.root, "Alex", backend="auto")["fallback"],
+                "rust_timeout",
+            )
+            with self.assertRaisesRegex(report_metadata.ReportMetaError, "timed out"):
+                report_metadata.read(self.root, "Alex", backend="rust")
+
+    def test_unlaunchable_native_reader_uses_python(self):
+        with (
+            patch.object(
+                report_metadata, "binary_path", return_value=self.root / "reader"
+            ),
+            patch.object(
+                report_metadata.subprocess,
+                "run",
+                side_effect=PermissionError("Cannot start test reader"),
+            ),
+        ):
+            result = report_metadata.read(self.root, "Alex", backend="auto")
+            self.assertEqual(result["fallback"], "rust_unavailable")
+            self.assertTrue(result["reports"])
+
+    def test_native_json_requires_an_object(self):
+        completed = subprocess.CompletedProcess(["reader"], 0, b"[]", b"")
+        with (
+            patch.object(
+                report_metadata, "binary_path", return_value=self.root / "reader"
+            ),
+            patch.object(report_metadata.subprocess, "run", return_value=completed),
+        ):
+            self.assertEqual(
+                report_metadata.read(self.root, "Alex", backend="auto")["fallback"],
+                "rust_failed",
+            )
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "invalid JSON"
+            ):
+                report_metadata.read(self.root, "Alex", backend="rust")
+
+    def test_report_growth_is_bounded_after_the_size_check(self):
+        import io
+
+        class GrowingFile(io.BytesIO):
+            def read(self, count=-1):
+                if count != report_metadata.MAX_BYTES + 1:
+                    raise AssertionError("The reader must use a bounded read")
+                return super().read(count)
+
+        with patch.object(
+            Path,
+            "open",
+            return_value=GrowingFile(b"x" * (report_metadata.MAX_BYTES + 1)),
+        ):
+            row = report_metadata._read_job(
+                self.root / "Projects/Launcher/Alex", "job_a"
+            )
+        self.assertEqual(row["code"], "too_large")
+
+    @unittest.skipUnless(os.name == "nt", "Windows directory junction")
+    def test_windows_profile_junction_is_rejected(self):
+        profiles = self.root / "Projects/Launcher"
+        alias = profiles / "Alias"
+        subprocess.run(
+            ["cmd.exe", "/d", "/c", "mklink", "/J", str(alias), str(profiles / "Alex")],
+            check=True,
+            capture_output=True,
+        )
+        try:
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "symbolic link"
+            ):
+                report_metadata.collect(self.root, "Alias")
+            binary = report_metadata.binary_path()
+            if binary:
+                completed = subprocess.run(
+                    [str(binary), "--root", str(self.root), "--person", "Alias"],
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(completed.returncode, 4)
+                self.assertEqual(
+                    json.loads(completed.stdout)["error"], "profile_symlink"
+                )
+        finally:
+            alias.rmdir()
+
     def test_rust_mismatch_falls_back_and_strict_mode_raises(self):
         payload = json.dumps(
             {"schema": 1, "person": "Alex", "reports": [], "errors": []}

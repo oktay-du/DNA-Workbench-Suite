@@ -4,6 +4,7 @@
 use serde::Serialize;
 use serde_json::Value;
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
@@ -138,8 +139,17 @@ fn read_job(profile: &Path, person: &str, job: &str) -> Result<Option<Report>, F
             "Report metadata exceeds 2 MiB",
         ));
     }
-    let bytes = fs::read(&report_path)
+    let mut bytes = Vec::new();
+    fs::File::open(&report_path)
+        .and_then(|file| file.take(MAX_BYTES + 1).read_to_end(&mut bytes))
         .map_err(|_| file_error(job, "unreadable", "Report metadata could not be read"))?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(file_error(
+            job,
+            "too_large",
+            "Report metadata exceeds 2 MiB",
+        ));
+    }
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
     let value: Value = serde_json::from_slice(bytes)
         .map_err(|_| file_error(job, "invalid_json", "Report metadata is not valid JSON"))?;
@@ -291,7 +301,17 @@ fn file_error(job: &str, code: &str, message: &str) -> FileError {
 
 fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path)
-        .map(|meta| meta.file_type().is_symlink())
+        .map(|meta| {
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+                if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                    return true;
+                }
+            }
+            meta.file_type().is_symlink()
+        })
         .unwrap_or(false)
 }
 

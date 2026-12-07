@@ -128,6 +128,7 @@ namespace DnaWorkbench
         [STAThread]
         public static void Main(string[] args)
         {
+            bool bootstrapOnly = args.Contains("--bootstrap-check");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException += delegate (object s, System.Threading.ThreadExceptionEventArgs e)
@@ -142,24 +143,32 @@ namespace DnaWorkbench
             {
                 if (!created)
                 {
-                    MessageBox.Show("DNA Workbench already runs for this app folder.", "DNA Workbench");
+                    if (bootstrapOnly)
+                        Environment.ExitCode = 1;
+                    else
+                        MessageBox.Show("DNA Workbench already runs for this app folder.", "DNA Workbench");
                     return;
                 }
                 try
                 {
                     PortableEnvironment.Configure();
                     BootstrapPayload.Ensure();
-                    if (args.Contains("--bootstrap-check"))
+                    if (bootstrapOnly)
                     {
                         File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bootstrap-check.txt"), "Core payload extracted successfully; no services started.");
                         return;
                     }
                     Start(args);
                 }
-                catch (Exception e) { ShowCrash(e); }
+                catch (Exception e)
+                {
+                    if (bootstrapOnly)
+                        Environment.ExitCode = 1;
+                    ShowCrash(e, !bootstrapOnly);
+                }
             }
         }
-        static void ShowCrash(Exception error)
+        static void ShowCrash(Exception error, bool showDialog = true)
         {
             string type = error.GetType().Name;
             try
@@ -171,7 +180,8 @@ namespace DnaWorkbench
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-            MessageBox.Show("The app encountered an error (" + type + "). A minimal crash record was saved locally; nothing was uploaded. After restarting, open Feedback & bugs and choose optional diagnostics to prepare a report. No DNA, exception message or paths are included in the crash record.", "DNA Workbench · crash report", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (showDialog)
+                MessageBox.Show("The app encountered an error (" + type + "). A minimal crash record was saved locally; nothing was uploaded. After restarting, open Feedback & bugs and choose optional diagnostics to prepare a report. No DNA, exception message or paths are included in the crash record.", "DNA Workbench · crash report", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static void Start(string[] args)
