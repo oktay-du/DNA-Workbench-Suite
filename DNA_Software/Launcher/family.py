@@ -73,20 +73,50 @@ def snapshot():
     return {"people": people, "links": links, "routes": routes}
 
 
-def add_link(a, b, kind, note="", db=None):
+def _reachable(start, edges):
+    seen = set()
+    pending = [start]
+    while pending:
+        node = pending.pop()
+        if node not in seen:
+            seen.add(node)
+            pending.extend(edges.get(node, ()))
+    return seen
+
+
+def add_link(a, b, kind, note="", db=None, *, preserve_note=False):
     import profile_identity
 
-    profile_identity.assert_writable(a)
-    profile_identity.assert_writable(b)
     if a == b:
         raise ValueError("A person cannot be linked to himself.")
     if kind not in PARENTS | SIBLINGS | STEP | HALF | {"partner"}:
         raise ValueError("An invalid relationship.")
     with nullcontext(db) if db is not None else connect() as db:
-        ids = {r[0] for r in db.execute("SELECT id FROM people")}
-        if a not in ids or b not in ids:
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        profile_identity.assert_writable(a)
+        profile_identity.assert_writable(b)
+        if (
+            db.execute(
+                "SELECT count(*) FROM people WHERE id IN (?,?)", (a, b)
+            ).fetchone()[0]
+            != 2
+        ):
             raise ValueError("Profile missing.")
         links = [dict(r) for r in db.execute("SELECT * FROM links")]
+        if any((l["a"], l["b"], l["kind"]) == (a, b, kind) for l in links):
+            if not preserve_note:
+                db.execute(
+                    "UPDATE links SET note=? WHERE a=? AND b=? AND kind=?",
+                    (note[:2000], a, b, kind),
+                )
+            return
+        parents = collections.defaultdict(set)
+        children = collections.defaultdict(set)
+        for l in links:
+            if l["kind"] in PARENTS:
+                parents[l["b"]].add(l["a"])
+                children[l["a"]].add(l["b"])
         for l in links:
             if {l["a"], l["b"]} == {a, b} and (
                 (kind in STEP and l["kind"] in PARENTS | SIBLINGS | HALF)
@@ -100,23 +130,8 @@ def add_link(a, b, kind, note="", db=None):
                 raise ValueError(
                     "These people are already linked as parents and children."
                 )
-            # Check ancestry in both directions, not just a direct parent link.
-            for start, end in [(a, b), (b, a)]:
-                todo = [start]
-                seen = set()
-                while todo:
-                    x = todo.pop()
-                    if x == end:
-                        raise ValueError(
-                            "Sibling association contradicts existing ancestry."
-                        )
-                    if x not in seen:
-                        seen.add(x)
-                        todo += [
-                            l["a"]
-                            for l in links
-                            if l["b"] == x and l["kind"] in PARENTS
-                        ]
+            if b in _reachable(a, parents) or a in _reachable(b, parents):
+                raise ValueError("Sibling association contradicts existing ancestry.")
         if kind in PARENTS:
             if any(
                 l["kind"] in SIBLINGS | HALF and {l["a"], l["b"]} == {a, b}
@@ -137,24 +152,82 @@ def add_link(a, b, kind, note="", db=None):
                 l["b"] == b and l["kind"] == kind and l["a"] != a for l in links
             ):
                 raise ValueError("This biological parental role is already proven.")
-            parents = collections.defaultdict(set)
-            for l in links:
-                if l["kind"] in PARENTS:
-                    parents[l["b"]].add(l["a"])
             if len(parents[b] - {a}) >= 2:
                 raise ValueError("Already linked two biological parents.")
-            todo = [a]
-            seen = set()
-            while todo:
-                x = todo.pop()
-                if x == b:
-                    raise ValueError("This connection would create an ancestor cycle.")
-                if x not in seen:
-                    seen.add(x)
-                    todo += list(parents[x])
-        db.execute(
-            "INSERT OR REPLACE INTO links VALUES(?,?,?,?)", (a, b, kind, note[:2000])
+            ancestors = _reachable(a, parents)
+            if b in ancestors:
+                raise ValueError("This connection would create an ancestor cycle.")
+            descendants = _reachable(b, children)
+            if any(
+                l["kind"] in SIBLINGS | HALF
+                and (
+                    (l["a"] in ancestors and l["b"] in descendants)
+                    or (l["b"] in ancestors and l["a"] in descendants)
+                )
+                for l in links
+            ):
+                raise ValueError(
+                    "This parent assignment contradicts documented siblings."
+                )
+        db.execute("INSERT INTO links VALUES(?,?,?,?)", (a, b, kind, note[:2000]))
+
+
+def _route_supported(route, links):
+    try:
+        path = json.loads(route["path"])
+    except (TypeError, ValueError, RecursionError):
+        return False
+    if (
+        not isinstance(path, list)
+        or not 2 <= len(path) <= 4
+        or not all(isinstance(step, str) for step in path)
+        or path[0] != route["anchor"]
+        or path[-1] != route["target"]
+    ):
+        return False
+    relation = route["relation"]
+    anchor, target = path[0], path[-1]
+    if relation in SIBLINGS | HALF | STEP:
+        return len(path) == 2 and (target, anchor, relation) in links
+    if len(path) < 3 or route["side"] not in ("mother", "father"):
+        return False
+    parent = path[1]
+    if (parent, anchor, route["side"]) not in links:
+        return False
+    if relation in ("aunt", "uncle"):
+        role = "sister" if relation == "aunt" else "brother"
+        return len(path) == 3 and (target, parent, role) in links
+    if relation == "cousin" and len(path) == 4:
+        bridge = path[2]
+        return any(
+            (bridge, parent, sibling) in links and (bridge, target, role) in links
+            for sibling, role in (
+                ("brother", "father"),
+                ("sister", "mother"),
+                ("sibling", "parent"),
+            )
         )
+    return False
+
+
+def remove_link(a, b, kind):
+    import profile_identity
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        profile_identity.assert_writable(a)
+        profile_identity.assert_writable(b)
+        deleted = db.execute(
+            "DELETE FROM links WHERE a=? AND b=? AND kind=?", (a, b, kind)
+        )
+        if deleted.rowcount and kind != "partner":
+            after = {tuple(row) for row in db.execute("SELECT a,b,kind FROM links")}
+            before = after | {(a, b, kind)}
+            for route in db.execute("SELECT * FROM routes").fetchall():
+                if _route_supported(route, before) and not _route_supported(
+                    route, after
+                ):
+                    db.execute("DELETE FROM routes WHERE id=?", (route["id"],))
 
 
 def placeholder(label):
@@ -168,7 +241,12 @@ def placeholder(label):
 
 
 def bind_profile(person, source):
+    import profile_identity
+
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        profile_identity.assert_writable(person)
+        profile_identity.assert_writable(source)
         if not db.execute(
             "SELECT 1 FROM people WHERE id=? AND synthetic=1", (person,)
         ).fetchone():
@@ -177,7 +255,15 @@ def bind_profile(person, source):
             "SELECT 1 FROM people WHERE id=? AND synthetic=0", (source,)
         ).fetchone():
             raise ValueError("Select a DNA source profile.")
-        db.execute("INSERT OR REPLACE INTO bindings VALUES(?,?)", (person, source))
+        if db.execute(
+            "SELECT 1 FROM bindings WHERE source_person=? AND person<>?",
+            (source, person),
+        ).fetchone():
+            raise ValueError("This DNA source is already assigned to another profile.")
+        db.execute(
+            "INSERT INTO bindings VALUES(?,?) ON CONFLICT(person) DO UPDATE SET source_person=excluded.source_person",
+            (person, source),
+        )
 
 
 def add_route(r):
@@ -191,6 +277,7 @@ def add_route(r):
     if side not in ["mother", "father", "unknown"]:
         raise ValueError("Select the family page.")
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         ids = {x[0] for x in db.execute("SELECT id FROM people")}
         if anchor not in ids or target not in ids or anchor == target:
             raise ValueError("Select two different profiles.")
@@ -214,12 +301,11 @@ def add_route(r):
                 raise ValueError("Every step requires a different person.")
         else:
             path = [anchor, target]
-    with connect() as db:
         note = str(r.get("note", ""))[:2000]
         if relation in SIBLINGS | HALF | STEP:
-            add_link(target, anchor, relation, note, db)
+            add_link(target, anchor, relation, note, db, preserve_note=True)
         else:
-            add_link(parent, anchor, side, note, db)
+            add_link(parent, anchor, side, note, db, preserve_note=True)
             sibling = bridge if relation == "cousin" else target
             sibling_role = (
                 r.get("sibling_role", "sibling")
@@ -230,7 +316,7 @@ def add_route(r):
             )
             if sibling_role not in SIBLINGS:
                 raise ValueError("Select role of the intermediate profile.")
-            add_link(sibling, parent, sibling_role, note, db)
+            add_link(sibling, parent, sibling_role, note, db, preserve_note=True)
             if relation == "cousin":
                 add_link(
                     bridge,
@@ -242,29 +328,40 @@ def add_route(r):
                     else "parent",
                     note,
                     db,
+                    preserve_note=True,
                 )
-        db.execute(
-            "INSERT INTO routes VALUES(?,?,?,?,?,?,?)",
-            (
-                secrets.token_hex(8),
-                anchor,
-                target,
-                relation,
-                side,
-                json.dumps(path),
-                note,
-            ),
-        )
+        serialized = json.dumps(path)
+        previous = db.execute(
+            "SELECT id FROM routes WHERE anchor=? AND target=? AND relation=? AND side=? AND path=?",
+            (anchor, target, relation, side, serialized),
+        ).fetchone()
+        if previous:
+            db.execute("UPDATE routes SET note=? WHERE id=?", (note, previous["id"]))
+        else:
+            db.execute(
+                "INSERT INTO routes VALUES(?,?,?,?,?,?,?)",
+                (
+                    secrets.token_hex(8),
+                    anchor,
+                    target,
+                    relation,
+                    side,
+                    serialized,
+                    note,
+                ),
+            )
     return {"path": path}
 
 
 def lineage(person, role):
+    by_child = collections.defaultdict(list)
     with connect() as db:
-        links = [dict(r) for r in db.execute("SELECT * FROM links")]
+        for parent, child in db.execute("SELECT a,b FROM links WHERE kind=?", (role,)):
+            by_child[child].append(parent)
     out = [person]
     seen = {person}
     while True:
-        candidates = [l["a"] for l in links if l["b"] == out[-1] and l["kind"] == role]
+        candidates = by_child.get(out[-1], ())
         if len(candidates) != 1 or candidates[0] in seen:
             break
         out += candidates
@@ -782,17 +879,7 @@ class Handler(BaseHTTPRequestHandler):
                 add_link(r["a"], r["b"], r["kind"], r.get("note", ""))
                 out = {"ok": True}
             elif self.path == "/unlink":
-                with connect() as db:
-                    db.execute(
-                        "DELETE FROM links WHERE a=? AND b=? AND kind=?",
-                        (r["a"], r["b"], r["kind"]),
-                    )
-                    for route in db.execute("SELECT id,path FROM routes").fetchall():
-                        path = json.loads(route["path"])
-                        if any(
-                            {a, b} == {r["a"], r["b"]} for a, b in zip(path, path[1:])
-                        ):
-                            db.execute("DELETE FROM routes WHERE id=?", (route["id"],))
+                remove_link(r["a"], r["b"], r["kind"])
                 out = {"ok": True}
             elif self.path == "/hypothesis":
                 out = {"id": placeholder(r["label"])}

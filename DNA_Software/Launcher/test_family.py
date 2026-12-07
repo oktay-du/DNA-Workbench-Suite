@@ -43,6 +43,78 @@ class FamilyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             family.add_link("b", "c", "mother")
 
+    def test_concurrent_assignments_cannot_save_two_mothers(self):
+        import concurrent.futures, threading
+
+        start = threading.Barrier(3)
+
+        def assign(parent):
+            start.wait(timeout=5)
+            try:
+                family.add_link(parent, "d", "mother")
+            except ValueError:
+                return False
+            return True
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            self.assertEqual(sum(pool.map(assign, ("a", "b", "c"))), 1)
+        self.assertEqual(len(family.lineage("d", "mother")), 2)
+
+    def test_parent_link_does_not_make_a_sibling_an_indirect_ancestor(self):
+        family.add_link("a", "b", "halfsister")
+        family.add_link("a", "c", "mother")
+        with self.assertRaisesRegex(ValueError, "contradicts documented siblings"):
+            family.add_link("c", "b", "father")
+        self.assertEqual(family.lineage("b", "father"), ["b"])
+
+    def test_repeated_route_keeps_documented_edges_and_unrelated_removals(self):
+        from command_bus import execute
+
+        family.add_link("b", "a", "father", "Documented parent")
+        family.add_link("c", "b", "partner")
+        route = {
+            "anchor": "a",
+            "target": "d",
+            "relation": "cousin",
+            "side": "father",
+            "parent": "b",
+            "bridge": "c",
+            "sibling_role": "brother",
+        }
+        family.add_route(route | {"note": "Working entry"})
+        before = family.snapshot()["routes"][0]["id"]
+        family.add_route(route | {"note": "Reviewed entry"})
+        routes = family.snapshot()["routes"]
+        self.assertEqual(
+            [(row["id"], row["note"]) for row in routes], [(before, "Reviewed entry")]
+        )
+        with family.connect() as db:
+            self.assertEqual(
+                db.execute(
+                    "SELECT note FROM links WHERE a='b' AND b='a' AND kind='father'"
+                ).fetchone()[0],
+                "Documented parent",
+            )
+        execute("family.unlink", {"a": "c", "b": "b", "kind": "partner"})
+        execute("family.unlink", {"a": "c", "b": "b", "kind": "sister"})
+        self.assertEqual(len(family.snapshot()["routes"]), 1)
+        execute("family.unlink", {"a": "c", "b": "b", "kind": "brother"})
+        self.assertEqual(family.snapshot()["routes"], [])
+
+    def test_binding_cannot_silently_move_an_existing_source(self):
+        first = family.placeholder("First example")
+        second = family.placeholder("Second example")
+        family.bind_profile(first, "a")
+        with self.assertRaisesRegex(ValueError, "already assigned"):
+            family.bind_profile(second, "a")
+        family.bind_profile(first, "b")
+        family.bind_profile(second, "a")
+        with family.connect() as db:
+            self.assertEqual(
+                dict(db.execute("SELECT person,source_person FROM bindings")),
+                {first: "b", second: "a"},
+            )
+
     def test_distribution(self):
         self.assertEqual(
             family.distribution(["A", "G"], ["A", "G"]),

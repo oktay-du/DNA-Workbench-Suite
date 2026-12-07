@@ -139,7 +139,7 @@
     },
     {
       "path": "DNA_Software/Launcher/family.py",
-      "sha256": "505062d44e94a9f4cbf857be7f792cc326c84b394a9686f6b430ac07aef541cd"
+      "sha256": "28295379c975d6383d36248c50d3b47f6abac9e716e3bcd8472322fc9174805e"
     },
     {
       "path": "DNA_Software/Launcher/family.html",
@@ -207,7 +207,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
-      "sha256": "2aad3c20a266397eeb410f3370e3039af27230bb182a5361c794ec9d9dbf1438"
+      "sha256": "f5a5faf718275f2a3198f752031b07a8bb738aa45527308e02b6eeb521912d9c"
     },
     {
       "path": "DNA_Software/Launcher/test_family_verification.py",
@@ -919,7 +919,7 @@
     },
     {
       "path": "DNA_Software/Launcher/command_bus.py",
-      "sha256": "e5422d58deb13891666e9629ba4e96d329e6c7b3fc3fa04fd3ac71ab815d70c7"
+      "sha256": "c69d0d377324399d5b600aa2d0981ffb6b5d589d860bada7046637312ca99e1f"
     },
     {
       "path": "DNA_Software/Launcher/agent_control.py",

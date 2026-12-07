@@ -1817,19 +1817,7 @@ def invoke(handler, args):
             family.add_link(args["a"], args["b"], args["kind"], args.get("note", ""))
             return {"ok": True}
         if action == "unlink":
-            with family.connect() as db:
-                db.execute(
-                    "DELETE FROM links WHERE a=? AND b=? AND kind=?",
-                    (args["a"], args["b"], args["kind"]),
-                )
-                for route in db.execute("SELECT id,path FROM routes").fetchall():
-                    if any(
-                        {a, b} == {args["a"], args["b"]}
-                        for a, b in zip(
-                            json.loads(route["path"]), json.loads(route["path"])[1:]
-                        )
-                    ):
-                        db.execute("DELETE FROM routes WHERE id=?", (route["id"],))
+            family.remove_link(args["a"], args["b"], args["kind"])
             return {"ok": True}
         if action == "hypothesis":
             return {"id": family.placeholder(args["label"])}
