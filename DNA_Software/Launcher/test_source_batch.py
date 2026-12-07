@@ -97,6 +97,35 @@ class SourceBatchTests(unittest.TestCase):
                 }
             )
 
+    def test_unavailable_selected_source_is_reported_as_skipped(self):
+        a = self.source("one.vcf")
+        b = self.source(
+            "two.vcf", payload=Path(a["path"]).read_bytes().replace(b"rs10", b"rs11")
+        )
+        Path(b["path"]).unlink()
+        preview = source_batch.preview(
+            {
+                "person": "P1",
+                "task": "vcf_qc",
+                "source_ids": [a["id"], b["id"]],
+            }
+        )
+        self.assertEqual(preview["compatible_runs"], 1)
+        self.assertEqual(preview["selected_files"], 2)
+        self.assertEqual(preview["skipped_source_ids"], [b["id"]])
+
+    def test_exited_analysis_with_running_status_does_not_hang_batch(self):
+        from unittest.mock import Mock
+
+        folder = suite_api.job_path("P1", "job_fixture")
+        folder.mkdir(parents=True)
+        (folder / "status.json").write_text('{"status":"Running"}', encoding="utf-8")
+        with patch.object(
+            suite_api, "PROCESSES", {"job_fixture": Mock(poll=Mock(return_value=1))}
+        ):
+            with self.assertRaisesRegex(RuntimeError, "without a final status"):
+                source_batch._child_status("P1", "job_fixture", folder / "cancel")
+
     def test_unknown_comparison_pairing_not_automated(self):
         self.assertFalse(source_batch.groups("P1", "identity")["batch_supported"])
         with self.assertRaises(ValueError):

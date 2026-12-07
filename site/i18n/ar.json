@@ -58,5 +58,6 @@
   "t59": "منتقي اللغة DNA Workbench مع العلامات وأسماء اللغات في البرامج النصية الخاصة بها",
   "t60": "لغات الواجهة المتاحة",
   "t61": "Buy Me a Coffee رمز الاستجابة السريعة للتبرع",
-  "t62": "شغّل Sarek وPGS Catalog Calculator وRFMix وEnsembl VEP وOpenCRAVAT وغيرها من مسارات العمل الاختيارية محليًا. على Windows x64، يمكن لـ DeepVariant استخدام NVIDIA CUDA عبر Docker Desktop."
+  "t62": "شغّل Sarek وPGS Catalog Calculator وRFMix وEnsembl VEP وOpenCRAVAT وغيرها من مسارات العمل الاختيارية محليًا. على Windows x64، يمكن لـ DeepVariant استخدام NVIDIA CUDA عبر Docker Desktop.",
+  "platformPriority": "Windows x64 ‏(AMD64، معالجات AMD وIntel) هو المنصة الأساسية لسطح المكتب. حزم Linux وmacOS وARM إصدارات تجريبية للتوافق. راجع ملاحظات الإصدار لمعرفة الاختبارات التي أُجريت."
 }

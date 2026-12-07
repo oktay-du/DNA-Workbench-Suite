@@ -156,6 +156,31 @@ class LocalizationTests(unittest.TestCase):
                     self.assertGreaterEqual(len(dictionary), 3000)
         self.assertEqual(localization.dictionary("../project_info"), {})
 
+    def test_all_website_languages_cover_the_landing_page(self):
+        import re
+
+        site = Path(__file__).resolve().parents[2] / "site"
+        page = (site / "index.html").read_text(encoding="utf-8")
+        names = set(
+            re.findall(r'<option\b[^>]*\blang="[^"]+"[^>]*\bvalue="([^"]+)"', page)
+        )
+        self.assertEqual(names, set(localization.languages()))
+        keys = set(re.findall(r'data-i18n(?:-[a-z-]+)?="([^"]+)"', page))
+        for language in sorted(names - {"en"}):
+            with self.subTest(language=language):
+                entries = json.loads(
+                    (site / "i18n" / (language + ".json")).read_bytes()
+                )
+                self.assertEqual(
+                    sorted(
+                        key
+                        for key in keys
+                        if not isinstance(entries.get(key), str)
+                        or not entries[key].strip()
+                    ),
+                    [],
+                )
+
     def test_legacy_paths_are_rebased_only_inside_the_workspace(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

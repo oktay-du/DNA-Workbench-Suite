@@ -853,54 +853,63 @@ def calculate(r):
     return execution_journal.execute("family.calculate", r, compute_calculate)
 
 
-if __name__ == "__main__":
+def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.token = secrets.token_hex(24)
     import agent_control
 
-    agent_control.publish(server, gui="--headless" not in sys.argv)
-    import suite_api
-
-    suite_api.start_refresh_service()
-    import hardware
-    import local_ai
-
-    hardware.detect_in_background()
-    local_ai.prepare_runtime()
-    import runtime_security
-
-    runtime_security.start_in_background()
-    if "--embedded" in sys.argv:
-        path = Path(sys.argv[sys.argv.index("--embedded") + 1])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temp = path.with_suffix(".tmp")
-        temp.write_text(
-            json.dumps(
-                {
-                    "url": "http://127.0.0.1:" + str(server.server_port),
-                    "pid": __import__("os").getpid(),
-                }
-            ),
-            encoding="utf-8",
-        )
-        temp.replace(path)
-
-        def monitor_owner():
-            try:
-                for line in sys.stdin:
-                    pass
-            finally:
-                server.shutdown()
-
-        threading.Thread(target=monitor_owner, daemon=True).start()
-    elif "--headless" not in sys.argv:
-        webbrowser.open(
-            "http://127.0.0.1:"
-            + str(server.server_port)
-            + ("/visual" if "--visual" in sys.argv else "/")
-        )
+    published = False
     try:
+        agent_control.publish(server, gui="--headless" not in sys.argv)
+        published = True
+        import suite_api
+
+        suite_api.start_refresh_service()
+        import hardware
+        import local_ai
+
+        hardware.detect_in_background()
+        local_ai.prepare_runtime()
+        import runtime_security
+
+        runtime_security.start_in_background()
+        if "--embedded" in sys.argv:
+            path = Path(sys.argv[sys.argv.index("--embedded") + 1])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp = path.with_suffix(".tmp")
+            temp.write_text(
+                json.dumps(
+                    {
+                        "url": "http://127.0.0.1:" + str(server.server_port),
+                        "pid": __import__("os").getpid(),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            temp.replace(path)
+
+            def monitor_owner():
+                try:
+                    for line in sys.stdin:
+                        pass
+                finally:
+                    server.shutdown()
+
+            threading.Thread(target=monitor_owner, daemon=True).start()
+        elif "--headless" not in sys.argv:
+            webbrowser.open(
+                "http://127.0.0.1:"
+                + str(server.server_port)
+                + ("/visual" if "--visual" in sys.argv else "/")
+            )
         server.serve_forever()
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
     finally:
         server.server_close()
-        agent_control.unpublish()
+        if published:
+            agent_control.unpublish()
+
+
+if __name__ == "__main__":
+    main()

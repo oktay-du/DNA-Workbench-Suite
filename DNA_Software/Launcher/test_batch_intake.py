@@ -96,6 +96,45 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(batch["total"], 1)
         self.assertEqual(batch["phase"], "review")
 
+    def test_database_failure_releases_batch_slot_and_records_the_error(self):
+        selected = self.file("fixture.txt")
+        with patch.object(
+            s, "connect", side_effect=OSError("Synthetic database failure")
+        ):
+            failed = self.scan([selected])
+        self.assertEqual(failed["phase"], "failed")
+        self.assertEqual(failed["error"], "Synthetic database failure")
+        self.assertIsNone(b.OWNER)
+        self.assertEqual(self.scan([selected])["phase"], "review")
+
+    def test_worker_launch_failure_does_not_leave_batch_busy(self):
+        selected = self.file("fixture.txt")
+        with patch.object(b.threading, "Thread", side_effect=RuntimeError("No worker")):
+            with self.assertRaisesRegex(RuntimeError, "No worker"):
+                b.start({"person": "A", "files": [str(selected)]})
+        self.assertIsNone(b.ACTIVE)
+        self.assertEqual(suite_api.jobs("A")[0]["status"], "Failed")
+
+    def test_accept_requires_a_checked_destination_and_unique_file_rows(self):
+        batch = self.scan([self.file("fixture.txt")])
+        item = batch["items"][0]["id"]
+        review = {
+            "person": "A",
+            "job": batch["job"],
+            "confirmed": True,
+            "storage_mode": "copy",
+            "follow_tools": False,
+        }
+        target = {"id": item, "person": "B", "provider": "Unknown"}
+        with self.assertRaisesRegex(ValueError, "Review the destination"):
+            b.accept(review | {"items": [target]})
+        b.assign({"person": "A", "job": batch["job"], "item": item, "destination": "B"})
+        with self.assertRaisesRegex(ValueError, "only once"):
+            b.accept(review | {"items": [target, target]})
+        result = self.wait(b.accept(review | {"items": [target]}))
+        self.assertEqual(result["phase"], "completed")
+        self.assertEqual(len(s.listing("B")), 1)
+
     def test_recursive_folder_mixed_types_and_filter(self):
         a = self.file("reads/sample_R1_001.fastq", "@read\nACGT\n+\nIIII\n")
         self.file("reports/note.txt")

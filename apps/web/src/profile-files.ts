@@ -36,8 +36,10 @@ export function profileFiles(context: PanelContext) {
   const nameField = labeledInput("New name", name);
   const replacementFields = el("div", { className: "workflow-inputs" });
   const choose = actionButton("Choose files", () => void context.guard(async () => {
+    const generation = profileGeneration;
+    const selection = revision;
     const picked = await context.pick(false, false);
-    if (typeof picked === "string") {
+    if (generation === profileGeneration && selection === revision && typeof picked === "string") {
       replacement.value = picked;
       clearReview();
       syncOptions();
@@ -64,18 +66,22 @@ export function profileFiles(context: PanelContext) {
   const next = actionButton("Continue", () => { page += 1; renderRows(); });
   const preview = actionButton("Review changes", () => void context.guard(requestPreview));
   const exportFiles = actionButton("Export", () => void context.guard(async () => {
+    const generation = profileGeneration;
+    const person = context.person();
     const result = await context.client.execute<{ files: string[] }>("profile.files.export_paths", {
-      person: context.person(), ids: [...selected],
+      person, ids: [...selected],
     });
-    context.openWorkflow("export", { files: result.files });
+    if (currentProfile(person, generation)) context.openWorkflow("export", { files: result.files });
   }));
   const rerun = actionButton("Rerun", () => void context.guard(async () => {
     const entry = inventory?.entries.find((item) => selected.has(item.id));
     if (!entry?.job || !entry.task) return;
+    const generation = profileGeneration;
+    const person = context.person();
     const job = await context.client.execute<{ status?: { inputs?: Record<string, string | string[]> } }>(
-      "job.read", { person: context.person(), job: entry.job },
+      "job.read", { person, job: entry.job },
     );
-    context.openWorkflow(entry.task, job.status?.inputs ?? {}, true);
+    if (currentProfile(person, generation)) context.openWorkflow(entry.task, job.status?.inputs ?? {}, true);
   }));
   fields.append(
     el("div", { className: "actions" }, [refresh, search]), status, empty, rows,
@@ -163,10 +169,12 @@ export function profileFiles(context: PanelContext) {
         if (!window.confirm(`${context.t("Restore")} · ${item.names.join(", ")}?`)) return;
         void context.guard(async () => {
           clearReview();
+          const generation = profileGeneration;
           const person = context.person();
           const result = await context.client.execute<{ job: string }>("profile.files.restore", {
             person, operation: item.operation,
           });
+          if (!currentProfile(person, generation)) return;
           restore.disabled = true;
           void refreshAfterJob(person, result.job);
           await context.showJob(result.job);
@@ -199,9 +207,13 @@ export function profileFiles(context: PanelContext) {
     renderTrash();
   }
 
+  function currentProfile(person: string, generation: number): boolean {
+    return profileGeneration === generation && context.person() === person;
+  }
+
   async function refreshAfterJob(person: string, job: string): Promise<void> {
     const generation = profileGeneration;
-    const active = () => profileGeneration === generation && context.person() === person;
+    const active = () => currentProfile(person, generation);
     try {
       for (let attempt = 0; attempt < 20 && active(); attempt += 1) {
         if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 750));
@@ -233,8 +245,10 @@ export function profileFiles(context: PanelContext) {
     const apply = actionButton("Apply reviewed changes", () => {
       if (!confirmation.checked || activePlan !== plan || context.person() !== person) return;
       void context.guard(async () => {
+        const generation = profileGeneration;
         clearReview();
         const result = await context.client.execute<{ job: string }>("profile.files.apply", { person, token: plan.token });
+        if (!currentProfile(person, generation)) return;
         selected.clear();
         resetEditFields();
         renderRows();

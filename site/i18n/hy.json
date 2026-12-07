@@ -58,5 +58,6 @@
   "t59": "DNA Workbench լեզվի ընտրիչ՝ դրոշներով և լեզուների անուններով իրենց սեփական սցենարներով",
   "t60": "Հասանելի ինտերֆեյսի լեզուներ",
   "t61": "Buy Me a Coffee նվիրատվության QR կոդը",
-  "t62": "Գործարկեք Sarek-ը, PGS Catalog Calculator-ը, RFMix-ը, Ensembl VEP-ը, OpenCRAVAT-ը և այլ ընտրովի աշխատանքային հոսքեր ձեր համակարգչում։ Windows x64-ում DeepVariant-ը կարող է Docker Desktop-ի միջոցով օգտագործել NVIDIA CUDA-ն։"
+  "t62": "Գործարկեք Sarek-ը, PGS Catalog Calculator-ը, RFMix-ը, Ensembl VEP-ը, OpenCRAVAT-ը և այլ ընտրովի աշխատանքային հոսքեր ձեր համակարգչում։ Windows x64-ում DeepVariant-ը կարող է Docker Desktop-ի միջոցով օգտագործել NVIDIA CUDA-ն։",
+  "platformPriority": "Windows x64-ը (AMD64, AMD և Intel պրոցեսորներ) հիմնական աշխատասեղանային հարթակն է։ Linux-ի, macOS-ի և ARM-ի փաթեթները համատեղելիության նախնական տարբերակներ են։ Կատարված փորձարկումները նշված են թողարկման նշումներում։"
 }

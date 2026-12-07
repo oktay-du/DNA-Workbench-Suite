@@ -287,6 +287,9 @@ def stream_events(
                 pieces.append(piece)
                 yield {"event": "token", "text": piece, "confirmed": False}
     except Exception as error:
+        if cancel is not None and cancel.is_set():
+            yield {"event": "cancelled", "person": person, "confirmed": False}
+            return
         yield {
             "event": "error",
             "person": person,

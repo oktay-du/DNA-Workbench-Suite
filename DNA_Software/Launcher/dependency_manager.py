@@ -742,10 +742,13 @@ def update_status():
 
 
 def assert_workspace_idle():
-    import batch_intake, plugin_hub, suite_api, workflows
+    import batch_intake, plugin_hub, profile_transfer, source_batch, suite_api, workflows
 
     batch_intake.assert_idle()
+    source_batch.assert_idle()
     workflows.assert_idle()
+    if profile_transfer.has_active_worker():
+        raise RuntimeError("Wait for profile transfers before installing an update.")
     with suite_api.LOCK:
         if any(process.poll() is None for process in suite_api.PROCESSES.values()):
             raise RuntimeError("Wait for running jobs before installing an update.")
@@ -831,7 +834,12 @@ def install_reviewed_update(include_preview, target, confirmed, review_id=None):
             with UPDATE_GUARD:
                 UPDATE_JOB.update(phase="installed")
 
-    threading.Thread(target=run, name="launcher-update").start()
+    try:
+        threading.Thread(target=run, name="launcher-update").start()
+    except RuntimeError as error:
+        with UPDATE_GUARD:
+            UPDATE_JOB.update(phase="failed", error=str(error))
+        raise
     return update_status()
 
 

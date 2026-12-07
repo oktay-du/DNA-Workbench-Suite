@@ -58,5 +58,6 @@
   "t59": "DNA Workbench luqadda doorta oo leh calammo iyo magacyo luqadeed oo ku jira qoraallo iyaga u gaar ah",
   "t60": "Luqadaha is-dhexgalka ee la heli karo",
   "t61": "Buy Me a Coffee deeqda QR code",
-  "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT iyo hababka kale ee ikhtiyaariga ah ku socodsii kombiyuutarkaaga. Windows x64, DeepVariant wuxuu NVIDIA CUDA ku adeegsan karaa Docker Desktop."
+  "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT iyo hababka kale ee ikhtiyaariga ah ku socodsii kombiyuutarkaaga. Windows x64, DeepVariant wuxuu NVIDIA CUDA ku adeegsan karaa Docker Desktop.",
+  "platformPriority": "Windows x64 (AMD64, farsameeyayaasha AMD iyo Intel) waa madasha ugu weyn ee kombiyuutarka. Xirmooyinka Linux, macOS iyo ARM waa noocyo hordhac ah oo lagu hubinayo iswaafajinta. Eeg qoraallada sii-deynta si aad u aragto tijaabooyinka la sameeyay."
 }

@@ -5,7 +5,9 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::Manager;
-use url::Url;
+
+const MAX_CONTROL_BYTES: u64 = 16 * 1024;
+const MAX_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Debug, Serialize)]
 struct ControlInfo {
@@ -34,8 +36,8 @@ struct InternalControl {
 
 fn candidate_control_paths() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    if let Ok(explicit) = std::env::var("DNA_CONTROL") {
-        paths.push(PathBuf::from(explicit));
+    if let Some(explicit) = std::env::var_os("DNA_CONTROL") {
+        return vec![PathBuf::from(explicit)];
     }
     if let Ok(cwd) = std::env::current_dir() {
         paths.push(cwd.join("DNA_Software/UserData/Launcher/control.json"));
@@ -54,44 +56,35 @@ fn candidate_control_paths() -> Vec<PathBuf> {
 }
 
 fn parse_loopback_http(raw: &str) -> Result<String, String> {
-    let parsed = Url::parse(raw).map_err(|error| error.to_string())?;
-    if parsed.scheme() != "http" {
-        return Err("control endpoint must be loopback HTTP".into());
+    let authority = raw
+        .strip_prefix("http://127.0.0.1:")
+        .ok_or("control endpoint must be loopback HTTP with an explicit port")?;
+    let port = authority.strip_suffix('/').unwrap_or(authority);
+    if port.is_empty() || !port.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("control endpoint must contain only a loopback host and port".into());
     }
-    if parsed.username() != "" || parsed.password().is_some() {
-        return Err("control endpoint must not include credentials".into());
-    }
-    let host = parsed.host_str().unwrap_or("");
-    if host != "127.0.0.1" {
-        return Err("control endpoint must be loopback HTTP".into());
-    }
-    // url::Url::port() hides scheme defaults (e.g. :80). Require an explicit
-    // ":port" in the raw authority, matching Python urlsplit().port behavior.
-    let port = match parsed.port() {
-        Some(port) => port,
-        None => {
-            let default_port = parsed
-                .port_or_known_default()
-                .ok_or_else(|| "control endpoint must include an explicit port".to_string())?;
-            let marker = format!(":{default_port}");
-            if !raw.contains(&marker) {
-                return Err("control endpoint must include an explicit port".into());
-            }
-            default_port
-        }
-    };
-    if parsed.path() != "/" && parsed.path() != "" {
-        return Err("control endpoint path must be empty".into());
-    }
-    if parsed.query().is_some() || parsed.fragment().is_some() {
-        return Err("control endpoint must not include query or fragment".into());
+    let port = port.parse::<u16>().map_err(|_| "Invalid local port")?;
+    if port == 0 {
+        return Err("Invalid local port".into());
     }
     Ok(format!("http://127.0.0.1:{port}"))
 }
 
+fn read_json(input: impl Read, limit: u64) -> Result<Value, String> {
+    let mut data = Vec::new();
+    input
+        .take(limit + 1)
+        .read_to_end(&mut data)
+        .map_err(|error| error.to_string())?;
+    if data.len() as u64 > limit {
+        return Err("Local workspace JSON exceeded the supported size".into());
+    }
+    serde_json::from_slice(&data).map_err(|error| error.to_string())
+}
+
 fn load_control(path: &Path) -> Result<InternalControl, String> {
-    let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let value: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+    let file = fs::File::open(path).map_err(|error| error.to_string())?;
+    let value = read_json(file, MAX_CONTROL_BYTES)?;
     let url = parse_loopback_http(
         value
             .get("url")
@@ -103,8 +96,8 @@ fn load_control(path: &Path) -> Result<InternalControl, String> {
         .and_then(Value::as_str)
         .ok_or_else(|| "control.json missing token".to_string())?
         .to_string();
-    if token.is_empty() {
-        return Err("control.json missing token".into());
+    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err("control.json missing or invalid token".into());
     }
     let instance = value
         .get("instance")
@@ -196,25 +189,38 @@ fn execute_blocking(command: String, arguments: Value) -> Result<Value, String> 
         .post(&endpoint)
         .set("Content-Type", "application/json")
         .set("X-DNA-Token", &control.token)
-        .send_json(body)
-        .map_err(|error| error.to_string())?;
-    let status = response.status();
-    // With redirects(0), ureq 2 returns 3xx as a normal Response, not Error::Status.
+        .send_json(body);
+    let response = match response {
+        Ok(response) | Err(ureq::Error::Status(_, response)) => response,
+        Err(error) => return Err(error.to_string()),
+    };
+    command_reply(response.status(), response.into_reader())
+}
+
+fn command_reply(status: u16, body: impl Read) -> Result<Value, String> {
     if (300..400).contains(&status) {
         return Err("Local control never follows redirects".into());
     }
+    let response_error = format!("Local control returned HTTP {status}");
+    let payload = match read_json(body, MAX_RESPONSE_BYTES) {
+        Ok(payload) => payload,
+        Err(_) if status != 200 => return Err(response_error),
+        Err(error) => return Err(error),
+    };
+    let error = payload
+        .get("error")
+        .and_then(Value::as_str)
+        .filter(|error| !error.is_empty());
     if status != 200 {
-        return Err(format!("Local control returned HTTP {status}"));
+        return Err(error.unwrap_or(&response_error).to_string());
     }
-    let payload: Value = response.into_json().map_err(|error| error.to_string())?;
-    if payload.get("error").is_some() {
-        return Err(payload
-            .get("error")
-            .and_then(Value::as_str)
-            .unwrap_or("Command failed")
-            .to_string());
+    if payload.get("ok").and_then(Value::as_bool) == Some(false) || error.is_some() {
+        return Err(error.unwrap_or("Command failed").to_string());
     }
-    Ok(payload.get("result").cloned().unwrap_or(Value::Null))
+    payload
+        .get("result")
+        .cloned()
+        .ok_or("Invalid local workspace response".into())
 }
 
 #[tauri::command]
@@ -237,7 +243,7 @@ async fn suite_report_stream(
         let response = match response {
             Ok(response) => response,
             Err(ureq::Error::Status(400, response)) => {
-                let payload: Value = response.into_json().map_err(|error| error.to_string())?;
+                let payload = read_json(response.into_reader(), MAX_RESPONSE_BYTES)?;
                 if payload.get("code").and_then(Value::as_str) == Some("UNKNOWN_ENDPOINT") {
                     return Err("REPORT_STREAM_UNSUPPORTED".into());
                 }
@@ -270,6 +276,9 @@ async fn suite_report_stream(
             }
             if count > MAX_EVENT_BYTES || line.last() != Some(&b'\n') {
                 return Err("Local report stream sent an invalid event".into());
+            }
+            if line.iter().all(|byte| byte.is_ascii_whitespace()) {
+                continue;
             }
             let event = serde_json::from_slice(&line).map_err(|error| error.to_string())?;
             events.send(event).map_err(|error| error.to_string())?;
@@ -323,6 +332,24 @@ mod tests {
         assert!(parse_loopback_http("http://127.0.0.1:9/?x=1").is_err());
         assert!(parse_loopback_http("http://localhost:9").is_err());
         assert!(parse_loopback_http("http://127.0.0.1").is_err());
+    }
+
+    #[test]
+    fn command_reply_preserves_the_service_error() {
+        let body = &br#"{"ok":false,"error":"Select a review first."}"#[..];
+        assert_eq!(
+            command_reply(400, body).unwrap_err(),
+            "Select a review first."
+        );
+        assert_eq!(
+            command_reply(200, &br#"{"ok":false,"result":null}"#[..]).unwrap_err(),
+            "Command failed"
+        );
+        assert!(command_reply(200, &b"{}"[..]).is_err());
+        assert_eq!(
+            command_reply(200, &br#"{"result":null}"#[..]).unwrap(),
+            Value::Null
+        );
     }
 
     #[test]

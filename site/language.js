@@ -3,6 +3,7 @@
   if (!picker) return;
 
   const options = new Map(Array.from(picker.options, (option) => [option.value, option]));
+  const localeIds = new Map(Array.from(options.keys(), (id) => [id.toLowerCase(), id]));
   const status = document.getElementById("language-status");
   const messages = [];
   for (const [selector, attribute] of [
@@ -23,7 +24,7 @@
 
   const english = Object.fromEntries(messages.map(({ key, english }) => [key, english]));
   let current = "en";
-  let request = 0;
+  let pending;
 
   function savedLanguage() {
     try {
@@ -43,19 +44,22 @@
 
   async function setLanguage(language, remember) {
     if (!options.has(language)) return;
-    const version = ++request;
+    pending?.abort();
+    const attempt = new AbortController();
+    pending = attempt;
     status.hidden = true;
     try {
       let copy = english;
       if (language !== "en") {
-        const response = await fetch(new URL(`i18n/${language}.json`, document.baseURI));
+        const path = new URL(`i18n/${language}.json`, document.baseURI);
+        const response = await fetch(path, { signal: attempt.signal });
         if (!response.ok) throw new Error("Missing translation");
         copy = await response.json();
         if (messages.some(({ key }) => typeof copy[key] !== "string" || !copy[key].trim())) {
           throw new Error("Incomplete translation");
         }
       }
-      if (version !== request) return;
+      if (pending !== attempt) return;
 
       for (const { element, attribute, key } of messages) {
         if (attribute) element.setAttribute(attribute, copy[key]);
@@ -65,22 +69,30 @@
       document.documentElement.dir = options.get(language).dir;
       picker.value = language;
       current = language;
-      if (remember) {
-        saveLanguage(language);
-        const url = new URL(location.href);
-        url.searchParams.set("lang", language);
-        history.replaceState(null, "", url);
-      }
     } catch {
-      if (version === request) {
+      if (pending === attempt) {
         picker.value = current;
         status.hidden = false;
+      }
+      return;
+    } finally {
+      if (pending === attempt) pending = undefined;
+    }
+    if (remember) {
+      saveLanguage(language);
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set("lang", language);
+        history.replaceState(history.state, "", url);
+      } catch {
+        // The translation is already visible even if URL changes are blocked.
       }
     }
   }
 
   picker.addEventListener("change", () => setLanguage(picker.value, true));
   const query = new URLSearchParams(location.search).get("lang");
-  const initial = query === null ? savedLanguage() : query;
-  if (options.has(initial)) setLanguage(initial, query !== null);
+  const linked = localeIds.get(query?.toLowerCase());
+  const initial = linked ?? localeIds.get(savedLanguage()?.toLowerCase());
+  if (initial) setLanguage(initial, Boolean(linked));
 })();

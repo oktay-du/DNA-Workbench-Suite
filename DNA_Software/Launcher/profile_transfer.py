@@ -1014,6 +1014,11 @@ def submit(kind, args):
     return {"job": id, "person": person, "status": "started", "transfer": True}
 
 
+def has_active_worker():
+    with _WORKER_LOCK:
+        return any(worker.poll() is None for worker in _WORKERS.values())
+
+
 def jobs():
     rows = []
     for p in base().glob("transfer_*/status.json"):
@@ -1038,14 +1043,21 @@ def read_status(folder):
             result = security_paths.contained(folder, "Results/result.json")
             with result.open("rb") as stream:
                 raw = stream.read(_MAX_RECOVERY_RESULT + 1)
-                if len(raw) > _MAX_RECOVERY_RESULT or not isinstance(
-                    json.loads(raw), dict
-                ):
+                if len(raw) > _MAX_RECOVERY_RESULT:
+                    raise ValueError("Invalid profile transfer result.")
+                recovered = json.loads(raw)
+                if not isinstance(recovered, dict):
                     raise ValueError("Invalid profile transfer result.")
                 finished = os.fstat(stream.fileno()).st_mtime
         except (OSError, ValueError):
             finished = None
         if finished is not None:
+            # An import can assign a different profile ID. Preserve it even
+            # when recovery is needed because the terminal status was lost.
+            if status.get("task") == "profile_import":
+                target = recovered.get("person")
+                if isinstance(target, str) and target:
+                    status["target_person"] = target
             # The worker publishes this file only after the operation succeeds.
             # Older builds could lose the final status write to a Windows reader.
             status.update(
@@ -1083,9 +1095,17 @@ def worker(request):
     cancel = lambda: (folder / "abbrechen.request").exists()
 
     def log(text):
-        print(text, flush=True)
+        # Live progress is best effort. The worker still publishes its final
+        # result and terminal status if a reader briefly locks either output.
+        try:
+            print(text, flush=True)
+        except OSError:
+            pass
         status["activity"] = str(text)[:500]
-        atomic(folder / "status.json", status)
+        try:
+            atomic(folder / "status.json", status)
+        except OSError:
+            pass
 
     try:
         if cancel():
@@ -1152,7 +1172,10 @@ def worker(request):
             error=str(e),
             finished=profile_identity.now(),
         )
-        print(str(e), flush=True)
+        try:
+            print(str(e), flush=True)
+        except OSError:
+            pass
     atomic(folder / "status.json", status)
 
 

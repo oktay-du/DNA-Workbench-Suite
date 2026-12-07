@@ -1,7 +1,7 @@
 """Public release staging from an explicit allowlist. No personal workspace exports."""
 
 from pathlib import Path
-import hashlib, json, os, platform, plistlib, subprocess, sys, zipfile, urllib.parse
+import hashlib, json, os, platform, plistlib, shutil, subprocess, sys, zipfile, urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = Path(__file__).parent
@@ -322,6 +322,27 @@ def prepare(arch="x64"):
     return str(dest)
 
 
+def stage_appimage_payload(destination):
+    """Seal the files copied into this AppImage, independent of earlier builds."""
+    import public_package
+
+    manifest = destination / "DNA_Software/Launcher/release-integrity.json"
+    staged = []
+    for source, name in public_package.entries(native=True):
+        target = destination / name
+        if target == manifest:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        staged.append((target, name))
+    manifest.write_bytes(public_package.integrity_manifest(staged))
+
+
+def _file_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def install_appimage_payload(source, destination):
     """Refresh only checksum-allowlisted application files; preserve runtime data."""
     import security_paths
@@ -334,55 +355,77 @@ def install_appimage_payload(source, destination):
     marker = security_paths.contained(
         destination, "DNA_Software/UserData/Launcher/appimage-payload.sha256"
     )
-    if (
-        marker.is_file()
-        and marker.read_text() == digest
-        and (destination / "DNA_Software/Launcher/dna_cli.py").is_file()
-    ):
-        return str(destination)
     manifest = json.loads(manifest_bytes)
     entries = manifest["files"] + [
         {"path": "DNA_Software/Launcher/release-integrity.json", "sha256": digest}
     ]
     validated = []
+    existing = set()
     for row in entries:
         name = row["path"]
+        if name in existing:
+            raise ValueError("AppImage contains a duplicate destination")
+        existing.add(name)
         if not (
             name.startswith(
-                ("DNA_Software/Launcher/", "DNA_Software/Start/", "Samples/")
+                (
+                    "DNA_Software/Launcher/",
+                    "DNA_Software/Start/",
+                    "Samples/",
+                    "crates/dna-core/",
+                    "crates/dna-cli/",
+                )
             )
-            or name in ("DNA.cmd", "requirements-desktop.txt")
+            or name
+            in (
+                "DNA.cmd",
+                "requirements-desktop.txt",
+                "Cargo.lock",
+                "Cargo.toml",
+                "apps/web/dist/assets/main.js",
+                "apps/web/dist/assets/main.css",
+                "apps/web/dist/assets/dist-js.js",
+                "bin/dna-report-meta",
+                "bin/dna-workbench",
+            )
         ):
             raise ValueError("AppImage update contains an unmanaged destination")
         src = security_paths.contained(source, name)
         target = security_paths.contained(destination, name)
-        data = src.read_bytes()
-        if hashlib.sha256(data).hexdigest() != row["sha256"]:
-            raise ValueError("AppImage payload checksum mismatch")
-        validated.append((src, target, name, data))
-    for src, target, name, data in validated:
-        if target.is_file() and target.read_bytes() == data:
+        expected = row["sha256"]
+        if target.is_file() and _file_digest(target) == expected:
             continue
+        if _file_digest(src) != expected:
+            raise ValueError("AppImage payload checksum mismatch")
+        validated.append((src, target, name, expected))
+    for src, target, name, expected in validated:
         if target.is_file():
             backup = security_paths.contained(
                 destination, "DNA_Software/Backups/AppImage/" + digest[:16] + "/" + name
             )
             backup.parent.mkdir(parents=True, exist_ok=True)
             if not backup.exists():
-                backup.write_bytes(target.read_bytes())
+                shutil.copyfile(target, backup)
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=".appimage-update-", dir=target.parent)
         try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(data)
+            with os.fdopen(fd, "w+b") as stream, src.open("rb") as incoming:
+                shutil.copyfileobj(incoming, stream, length=1024**2)
                 stream.flush()
+                stream.seek(0)
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                    raise ValueError("AppImage payload checksum mismatch")
                 os.fsync(stream.fileno())
             os.chmod(temporary, 0o755 if src.stat().st_mode & 0o111 else 0o644)
             os.replace(temporary, target)
         finally:
             Path(temporary).unlink(missing_ok=True)
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(digest)
+    if (
+        not marker.is_file()
+        or marker.read_text(encoding="ascii", errors="replace") != digest
+    ):
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(digest, encoding="ascii")
     return str(destination)
 
 

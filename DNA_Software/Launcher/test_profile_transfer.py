@@ -102,6 +102,45 @@ class ProfileTransferTests(unittest.TestCase):
         apply.assert_not_called()
         self.assertEqual(profile_transfer.read_status(self.base)["status"], "Cancelled")
 
+    def test_recovered_import_reports_the_assigned_profile(self):
+        profile_transfer.atomic(
+            self.base / "status.json",
+            {"status": "Running", "task": "profile_import", "person": "Original"},
+        )
+        profile_transfer.atomic(
+            self.base / "Results" / "result.json", {"person": "Imported"}
+        )
+        result = profile_transfer.read_status(self.base)
+        self.assertEqual(result["status"], "Complete")
+        self.assertEqual(result["target_person"], "Imported")
+
+    def test_transfer_progress_write_does_not_discard_a_completed_operation(self):
+        request = self.base / "request.json"
+        profile_transfer.atomic(request, {"kind": "export", "args": {"person": "Demo"}})
+        profile_transfer.atomic(self.base / "status.json", {"status": "Running"})
+        write = profile_transfer.atomic
+
+        def transient(path, value):
+            if value.get("activity") == "Copying" and path.name == "status.json":
+                raise PermissionError("Synthetic sharing violation")
+            write(path, value)
+
+        def export(person, destination, log, cancel):
+            log("Copying")
+            return {"person": person}
+
+        with (
+            patch.object(profile_transfer, "atomic", side_effect=transient),
+            patch.object(profile_transfer, "export_profile", side_effect=export),
+        ):
+            profile_transfer.worker(request)
+        result = profile_transfer.read_status(self.base)
+        self.assertEqual(result["status"], "Complete")
+        self.assertEqual(
+            json.loads((self.base / "Results" / "result.json").read_bytes()),
+            {"person": "Demo"},
+        )
+
     @contextlib.contextmanager
     def workspace(self, name):
         root = self.base / name

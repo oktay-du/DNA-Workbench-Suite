@@ -58,5 +58,6 @@
   "t59": "Bộ chọn ngôn ngữ DNA Workbench có cờ và tên ngôn ngữ trong tập lệnh riêng",
   "t60": "Ngôn ngữ giao diện có sẵn",
   "t61": "Mã QR quyên góp Buy Me a Coffee",
-  "t62": "Chạy Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT và các quy trình tùy chọn khác trên máy của bạn. Trên Windows x64, DeepVariant có thể dùng NVIDIA CUDA qua Docker Desktop."
+  "t62": "Chạy Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT và các quy trình tùy chọn khác trên máy của bạn. Trên Windows x64, DeepVariant có thể dùng NVIDIA CUDA qua Docker Desktop.",
+  "platformPriority": "Windows x64 (AMD64, bộ xử lý AMD và Intel) là nền tảng máy tính để bàn chính. Các gói Linux, macOS và ARM là bản xem trước để kiểm tra khả năng tương thích. Xem ghi chú phát hành để biết những thử nghiệm đã thực hiện."
 }

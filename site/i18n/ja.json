@@ -58,5 +58,6 @@
   "t59": "独自のスクリプト内にフラグと言語名を含む DNA Workbench 言語ピッカー",
   "t60": "利用可能なインターフェース言語",
   "t61": "Buy Me a Coffee寄付QRコード",
-  "t62": "Sarek、PGS Catalog Calculator、RFMix、Ensembl VEP、OpenCRAVAT などのオプションのワークフローをローカルで実行できます。Windows x64 では、DeepVariant が Docker Desktop 経由で NVIDIA CUDA を利用できます。"
+  "t62": "Sarek、PGS Catalog Calculator、RFMix、Ensembl VEP、OpenCRAVAT などのオプションのワークフローをローカルで実行できます。Windows x64 では、DeepVariant が Docker Desktop 経由で NVIDIA CUDA を利用できます。",
+  "platformPriority": "Windows x64（AMD64、AMD および Intel のプロセッサ）が主なデスクトップ対象です。Linux、macOS、ARM 向けパッケージは互換性確認用のプレビュー版です。実施済みのテストはリリースノートをご確認ください。"
 }

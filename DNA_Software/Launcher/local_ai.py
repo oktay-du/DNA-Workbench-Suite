@@ -16,6 +16,7 @@ BASE = ROOT / "DNA_Software/Windows/LocalAI"
 STATE = ROOT / "DNA_Software/UserData/Launcher/AI"
 MANIFEST = json.loads((APP / "ai-packages.json").read_text(encoding="utf-8"))
 GUARD = threading.Lock()
+START_CANCELLED = threading.Event()
 INSTALL_GUARD = threading.Lock()
 SERVER = None
 PORT = None
@@ -241,10 +242,14 @@ def terminate(process):
 
 def stop():
     global SERVER
+    START_CANCELLED.set()
     with GUARD:
-        if SERVER is not None:
-            terminate(SERVER)
-            SERVER = None
+        try:
+            if SERVER is not None:
+                terminate(SERVER)
+                SERVER = None
+        finally:
+            START_CANCELLED.clear()
 
 
 atexit.register(stop)
@@ -253,6 +258,8 @@ atexit.register(stop)
 def start():
     global SERVER, PORT, KEY
     with GUARD:
+        if START_CANCELLED.is_set():
+            raise InterruptedError("Local AI startup cancelled.")
         if SERVER is not None and SERVER.poll() is None:
             return
         if not ready():
@@ -271,6 +278,8 @@ def start():
             ),
             "cpu",
         ):
+            if START_CANCELLED.is_set():
+                raise InterruptedError("Local AI startup cancelled.")
             binary = local_ai_runtime.executable(BASE, backend)
             if binary is None:
                 continue
@@ -283,7 +292,7 @@ def start():
                 SERVER = start_server(binary, device)
                 return
             except (OSError, ValueError, subprocess.SubprocessError):
-                if backend == "cpu":
+                if backend == "cpu" or START_CANCELLED.is_set():
                     raise
         raise ValueError("Local model runtime is unavailable")
 
@@ -311,6 +320,8 @@ def start_server(binary, device):
         "auto" if device else "0",
         "--no-webui",
     ]
+    if START_CANCELLED.is_set():
+        raise InterruptedError("Local AI startup cancelled.")
     with (STATE / "runtime.log").open("ab") as log:
         process = subprocess.Popen(
             command,
@@ -324,6 +335,8 @@ def start_server(binary, device):
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
+            if START_CANCELLED.is_set():
+                raise InterruptedError("Local AI startup cancelled.")
             if process.poll() is not None:
                 raise ValueError(
                     "Local AI could not start; see " + str(STATE / "runtime.log")
@@ -340,7 +353,7 @@ def start_server(binary, device):
                         return process
             except (OSError, ValueError):
                 pass
-            time.sleep(0.25)
+            START_CANCELLED.wait(0.25)
         raise ValueError("Local model startup timed out")
     except BaseException:
         terminate(process)

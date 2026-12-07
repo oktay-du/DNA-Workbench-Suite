@@ -58,5 +58,6 @@
   "t59": "DNA Workbench ቋንቋ መራጭ ባንዲራዎች እና የቋንቋ ስሞች በራሳቸው ስክሪፕቶች",
   "t60": "የሚገኙ የበይነገጽ ቋንቋዎች",
   "t61": "Buy Me a Coffee ልገሳ QR ኮድ",
-  "t62": "Sarek፣ PGS Catalog Calculator፣ RFMix፣ Ensembl VEP፣ OpenCRAVAT እና ሌሎች አማራጭ የሥራ ሂደቶችን በኮምፒውተርዎ ላይ ያሂዱ። በWindows x64፣ DeepVariant በDocker Desktop በኩል NVIDIA CUDAን መጠቀም ይችላል።"
+  "t62": "Sarek፣ PGS Catalog Calculator፣ RFMix፣ Ensembl VEP፣ OpenCRAVAT እና ሌሎች አማራጭ የሥራ ሂደቶችን በኮምፒውተርዎ ላይ ያሂዱ። በWindows x64፣ DeepVariant በDocker Desktop በኩል NVIDIA CUDAን መጠቀም ይችላል።",
+  "platformPriority": "Windows x64 (AMD64፣ AMD እና Intel ፕሮሰሰሮች) ዋናው የዴስክቶፕ መድረክ ነው። የLinux፣ macOS እና ARM ጥቅሎች የተኳኋኝነት ቅድመ ስሪቶች ናቸው፤ የተካሄዱትን ሙከራዎች በስሪት ማስታወሻዎች ይመልከቱ።"
 }

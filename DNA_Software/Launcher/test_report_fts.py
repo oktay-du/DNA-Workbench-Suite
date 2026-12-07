@@ -101,6 +101,22 @@ class ReportFtsTests(unittest.TestCase):
         self.assertEqual(empty["hits"], [])
         self.assertEqual(empty["indexed"], 0)
 
+    def test_unchanged_index_search_needs_no_write_transaction(self):
+        import sqlite3
+        from contextlib import closing
+
+        report_fts.sync(self.root, "Alex", backend="python", store=self.store)
+        path = report_fts.db_path(self.root, "Alex")
+        with closing(sqlite3.connect(path)) as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            with patch.object(
+                report_fts, "_connect", side_effect=AssertionError("Unexpected writer")
+            ):
+                result = report_fts.search(
+                    self.root, "Alex", "vcf_qc", backend="python", store=self.store
+                )
+        self.assertEqual(result["hits"][0]["job"], "job_a")
+
     def test_drop_removes_profile_database(self):
         report_fts.sync(self.root, "Alex", backend="python", store=self.store)
         path = report_fts.db_path(self.root, "Alex")

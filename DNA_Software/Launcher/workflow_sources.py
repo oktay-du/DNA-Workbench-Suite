@@ -80,7 +80,7 @@ def metadata(path):
         return out
     if kind == "VCF":
         try:
-            op = gzip.open if p.name.endswith((".gz", ".bgz")) else open
+            op = gzip.open if p.name.lower().endswith((".gz", ".bgz")) else open
             with op(p, "rt", encoding="utf-8-sig", errors="replace") as stream:
                 # Bounded read: never scan a whole genome in the dialog.
                 text = stream.read(262144)

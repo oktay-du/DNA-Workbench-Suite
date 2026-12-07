@@ -124,6 +124,60 @@ class ToolInputTests(unittest.TestCase):
         )
         self.assertFalse(r["accepted"])
 
+    def test_classic_import_accepts_checked_folder_and_unknown_build(self):
+        folder = self.root / "Projects/Launcher/P1/finished_check"
+        folder.mkdir(parents=True)
+        (folder / "inspection.json").write_text("[]", encoding="utf-8")
+        result = ui.prepare(
+            {
+                "person": "P1",
+                "task": "import",
+                "inputs": {
+                    "files": str(self.vcf),
+                    "provider": "Fixture",
+                    "declared_build": "Unknown",
+                    "measurement": "Measured",
+                    "storage_mode": "Kopieren",
+                    "checked_folder": str(folder),
+                },
+            }
+        )
+        self.assertTrue(result["accepted"], result)
+        self.assertEqual(result["inputs"]["files"], [str(self.vcf)])
+
+    def test_classic_import_rejects_another_profiles_inspection(self):
+        folder = self.root / "Projects/Launcher/OTHER/finished_check"
+        folder.mkdir(parents=True)
+        (folder / "inspection.json").write_text("[]", encoding="utf-8")
+        result = ui.prepare(
+            {
+                "person": "P1",
+                "task": "import",
+                "inputs": {"checked_folder": str(folder)},
+            }
+        )
+        self.assertIn("checked_folder", [error["field"] for error in result["errors"]])
+
+    def test_tool_gate_rejects_a_folder_from_another_profile(self):
+        folder = self.root / "Profiles/OTHER/Reports"
+        folder.mkdir(parents=True)
+        result = ui.prepare(
+            {"person": "P1", "task": "multiqc", "inputs": {"folder": str(folder)}}
+        )
+        self.assertEqual([error["field"] for error in result["errors"]], ["folder"])
+
+    def test_single_file_rejects_a_selection_list(self):
+        result = ui.prepare(
+            {
+                "person": "P1",
+                "task": "vcf_qc",
+                "inputs": {"vcf": [str(self.vcf)]},
+                "phase": "sources",
+            }
+        )
+        self.assertFalse(result["accepted"])
+        self.assertEqual([error["field"] for error in result["errors"]], ["vcf"])
+
     def test_cli_job_gate_rejects_archive_before_creating_job(self):
         import zipfile
 

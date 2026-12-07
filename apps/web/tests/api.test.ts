@@ -91,6 +91,27 @@ describe("SuiteClient", () => {
     }
   });
 
+  test("validates events from the desktop bridge and legacy fallback", async () => {
+    const mismatched = { event: "done", sources: [{ person: "DEMO_Robin", job: "1", task: "summary" }] };
+    const fromBridge = new SuiteClient({
+      transport: async () => { throw new Error("No legacy transport expected"); },
+      reportTransport: async (_args, emit) => { emit(mismatched); emit({ event: "done" }); },
+    });
+    const fromLegacy = new SuiteClient({ transport: async () => ({ events: [mismatched] }) });
+    for (const client of [fromBridge, fromLegacy]) {
+      const events: string[] = [];
+      await expect(client.streamReport("DEMO_Alex", "hello", (event) => events.push(event.event)))
+        .rejects.toThrow("Invalid local report event");
+      expect(events).toEqual([]);
+    }
+  });
+
+  test("rejects an invalid legacy stream envelope", async () => {
+    const client = new SuiteClient({ transport: async () => ({ events: "invalid" }) });
+    await expect(client.streamReport("DEMO_Alex", "hello", () => {}))
+      .rejects.toThrow("Invalid local report stream");
+  });
+
   test("delivers an incremental report event before the response closes", async () => {
     const encoder = new TextEncoder();
     let body: ReadableStreamDefaultController<Uint8Array>;

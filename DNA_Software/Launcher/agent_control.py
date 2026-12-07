@@ -1,6 +1,9 @@
 """Authenticated loopback discovery and an acknowledged desktop UI event queue."""
 
-import collections, datetime, os, threading, time, uuid
+import collections, datetime, os, tempfile, threading, time, uuid
+from contextlib import ExitStack
+
+import durable_store
 import portable_json as json
 import suite_api
 
@@ -11,6 +14,7 @@ INSTANCE = ""
 OWNER = ""
 LAST_SEEN = 0
 SNAPSHOT = {}
+_PUBLICATION = None
 
 
 def control_path():
@@ -18,8 +22,25 @@ def control_path():
 
 
 def publish(server, gui=True):
-    global GUI, INSTANCE, OWNER, LAST_SEEN, SNAPSHOT
+    global _PUBLICATION
     path = control_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    message = "A local DNA Workbench service is already running for this folder. Use it or stop the headless service before starting another instance."
+    with LOCK, ExitStack() as publication:
+        if _PUBLICATION is not None:
+            raise RuntimeError(message)
+        try:
+            publication.enter_context(
+                durable_store.exclusive_file(path.with_name("control.lock"))
+            )
+        except BlockingIOError as error:
+            raise RuntimeError(message) from error
+        _publish(server, gui, path, message)
+        _PUBLICATION = publication.pop_all()
+
+
+def _publish(server, gui, path, duplicate_message):
+    global GUI, INSTANCE, OWNER, LAST_SEEN, SNAPSHOT
     if path.exists():
         from agent_client import Client, ClientError
 
@@ -28,43 +49,57 @@ def publish(server, gui=True):
         except (ClientError, ValueError, OSError):
             pass
         else:
-            raise RuntimeError(
-                "A local DNA Workbench service is already running for this folder. Use it or stop the headless service before starting another instance."
+            raise RuntimeError(duplicate_message)
+    instance = uuid.uuid4().hex
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix="control.",
+            suffix=".tmp",
+            delete=False,
+        ) as temp:
+            temp_path = path.with_name(os.path.basename(temp.name))
+            temp.write(
+                json.dumps(
+                    {
+                        "url": "http://127.0.0.1:" + str(server.server_port),
+                        "token": server.token,
+                        "instance": instance,
+                        "pid": os.getpid(),
+                        "gui": gui,
+                    }
+                )
             )
+        temp_path.replace(path)
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
     GUI = gui
-    INSTANCE = uuid.uuid4().hex
+    INSTANCE = server.agent_instance = instance
     OWNER = ""
     LAST_SEEN = 0
     SNAPSHOT = {}
-    server.agent_instance = INSTANCE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(
-        json.dumps(
-            {
-                "url": "http://127.0.0.1:" + str(server.server_port),
-                "token": server.token,
-                "instance": INSTANCE,
-                "pid": os.getpid(),
-                "gui": gui,
-            }
-        ),
-        encoding="utf-8",
-    )
-    try:
-        os.chmod(temp, 0o600)
-    except OSError:
-        pass
-    temp.replace(path)
+    EVENTS.clear()
 
 
 def unpublish():
-    path = control_path()
-    try:
-        if json.loads(path.read_text(encoding="utf-8")).get("instance") == INSTANCE:
-            path.unlink()
-    except (OSError, ValueError):
-        pass
+    global _PUBLICATION
+    with LOCK:
+        if _PUBLICATION is None:
+            return
+        try:
+            path = control_path()
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(record, dict) and record.get("instance") == INSTANCE:
+                path.unlink()
+        except (OSError, ValueError):
+            pass
+        finally:
+            _PUBLICATION.close()
+            _PUBLICATION = None
 
 
 def state():
@@ -99,8 +134,13 @@ def enqueue(payload):
             "payload": payload,
             "created": datetime.datetime.now().astimezone().isoformat(),
         }
-        while len(EVENTS) > 250:
-            EVENTS.popitem(last=False)
+        if len(EVENTS) > 250:
+            oldest_finished = next(
+                event_id
+                for event_id, event in EVENTS.items()
+                if event["status"] != "pending"
+            )
+            del EVENTS[oldest_finished]
         return {
             "event_id": id,
             "status": "queued",
@@ -111,15 +151,19 @@ def enqueue(payload):
 
 def poll(r):
     global OWNER, LAST_SEEN, SNAPSHOT
+    if not isinstance(r, dict):
+        raise ValueError("Invalid GUI poll")
     client = r.get("client", "")
     if not isinstance(client, str) or not 1 <= len(client) <= 80:
         raise ValueError("Invalid UI client")
     with LOCK:
         if OWNER and OWNER != client and time.monotonic() - LAST_SEEN < 10:
             return {"owner": False, "events": []}
+        if OWNER != client:
+            SNAPSHOT = {}
         OWNER = client
         LAST_SEEN = time.monotonic()
-        view = r.get("view", {})
+        view = r.get("view")
         if isinstance(view, dict):
             SNAPSHOT = {
                 k: v
@@ -141,13 +185,18 @@ def poll(r):
 
 
 def ack(r):
-    global SNAPSHOT
+    global LAST_SEEN, SNAPSHOT
+    if not isinstance(r, dict) or not isinstance(r.get("event_id"), str):
+        raise ValueError("Invalid GUI acknowledgement")
     with LOCK:
-        if r.get("client") != OWNER:
+        if not OWNER or r.get("client") != OWNER:
             raise ValueError("Not the active GUI client")
-        event = EVENTS.get(r.get("event_id"))
+        event = EVENTS.get(r["event_id"])
         if not event:
             raise ValueError("Unknown GUI event")
+        LAST_SEEN = time.monotonic()
+        if event["status"] != "pending":
+            return {"event_id": event["event_id"], "status": event["status"]}
         event.update(
             status="applied" if r.get("ok") is True else "failed",
             detail=str(r.get("detail", ""))[:1000],

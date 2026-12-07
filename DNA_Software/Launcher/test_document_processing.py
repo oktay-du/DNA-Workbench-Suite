@@ -71,7 +71,7 @@ class DocumentProcessingTests(unittest.TestCase):
         with patch.object(
             document_processing,
             "translate",
-            side_effect=lambda text, source, target: (
+            side_effect=lambda text, source, target, **kwargs: (
                 "Translated to " + target + ": " + text
             ),
         ):
@@ -93,6 +93,54 @@ class DocumentProcessingTests(unittest.TestCase):
                 if h["kind"].startswith("machine_translation")
             )
         )
+
+    def test_translation_reuses_one_model_for_multiple_pages(self):
+        with patch.object(
+            document_processing,
+            "_translation_model",
+            side_effect=lambda a, b: str.upper,
+        ) as load:
+            models = {}
+            self.assertEqual(
+                document_processing.translate("first", "en", "de", models=models),
+                "FIRST",
+            )
+            self.assertEqual(
+                document_processing.translate("second", "en", "de", models=models),
+                "SECOND",
+            )
+        load.assert_called_once_with("en", "de")
+
+    def test_german_translation_reuses_the_english_pivot(self):
+        with patch.object(
+            document_processing,
+            "translate",
+            side_effect=lambda text, src, dest, **kwargs: f"{src}>{dest}: {text}",
+        ) as translate:
+            result = document_processing.process(
+                {"person": "TEST", "document": self.doc["id"], "source_language": "fr"},
+                log=lambda _: None,
+            )
+        self.assertEqual(
+            [(call.args[1], call.args[2]) for call in translate.call_args_list],
+            [
+                ("fr", "en"),
+                ("en", "de"),
+            ],
+        )
+        output = Path(result["generated"][-1]["path"]).read_text(encoding="utf-8")
+        self.assertIn("en>de: fr>en: Lactose", output)
+
+    def test_pdf_text_path_rejects_long_documents_instead_of_truncating(self):
+        from pypdf import PdfWriter
+
+        path = self.root / "hundred-and-one.pdf"
+        writer = PdfWriter()
+        for _ in range(101):
+            writer.add_blank_page(width=300, height=300)
+        writer.write(path)
+        with self.assertRaisesRegex(ValueError, "100 pages"):
+            document_processing.pdf_pages(path)
 
     def test_modified_original_blocks_processing(self):
         row = profile_documents.listing("TEST")[0]

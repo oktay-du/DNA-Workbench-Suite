@@ -1,7 +1,6 @@
 """One explicit tool run over selected provider/version source groups."""
 
 import datetime, threading, time, uuid
-import portable_json as json
 import source_store, suite_api, workflow_sources, tool_inputs
 
 GUARD = threading.RLock()
@@ -17,12 +16,23 @@ def assert_idle():
             )
 
 
+def _task(task):
+    spec = next((item for item in suite_api.CAT()["tasks"] if item["id"] == task), None)
+    if spec is None:
+        raise ValueError("Unknown source batch tool.")
+    return spec
+
+
+def _batch_supported(roles):
+    # Pair/comparison semantics cannot be guessed from provider checkboxes.
+    return len(roles) == 1 or set(roles) == {"r1", "r2"}
+
+
 def groups(person, task):
     suite_api.checked_person(person)
-    next(t for t in suite_api.CAT()["tasks"] if t["id"] == task)
+    _task(task)
     roles = workflow_sources.ROLES.get(task, {})
-    # Pair/comparison semantics cannot be guessed from provider checkboxes.
-    enabled = len(roles) == 1 or set(roles) == {"r1", "r2"}
+    enabled = _batch_supported(roles)
     rows = source_store.listing(person)
     result = {}
     for r in rows:
@@ -53,7 +63,12 @@ def groups(person, task):
                 "sha256": r["sha256"],
             }
         )
-        meta = dict(r, **workflow_sources.metadata(r["path"]))
+        if not enabled:
+            continue
+        try:
+            meta = dict(r, **workflow_sources.metadata(r["path"]))
+        except (ValueError, OSError):
+            continue
         if any(
             workflow_sources.compatible(meta, role, task) for role in roles.values()
         ):
@@ -68,9 +83,9 @@ def groups(person, task):
 def preview(r):
     person = suite_api.checked_person(r["person"])
     task = r["task"]
-    spec = next(t for t in suite_api.CAT()["tasks"] if t["id"] == task)
+    spec = _task(task)
     roles = workflow_sources.ROLES.get(task, {})
-    if not groups(person, task)["batch_supported"]:
+    if not _batch_supported(roles):
         raise ValueError(
             "This tool needs explicit comparison/input roles; choose its individual files rather than a provider batch."
         )
@@ -100,10 +115,13 @@ def preview(r):
         key, role = next(iter(roles.items()))
         f = next(f for f in spec["fields"] if f["key"] == key)
         for row in rows:
-            meta = dict(row, **workflow_sources.metadata(row["path"]))
-            if row["sha256"] in seen or not workflow_sources.compatible(
-                meta, role, task
-            ):
+            if not row["available"] or row["sha256"] in seen:
+                continue
+            try:
+                meta = dict(row, **workflow_sources.metadata(row["path"]))
+            except (ValueError, OSError):
+                continue
+            if not workflow_sources.compatible(meta, role, task):
                 continue
             seen.add(row["sha256"])
             values = dict(plan["inputs"])
@@ -144,8 +162,11 @@ def preview(r):
                 }
             )
     else:
-        for group in {x["batch_id"] for x in rows}:
-            subset = [x for x in rows if x["batch_id"] == group]
+        subsets = {}
+        for row in rows:
+            if row["available"]:
+                subsets.setdefault(row["batch_id"], []).append(row)
+        for subset in subsets.values():
             p = workflow_sources.plan(
                 suite_api.ROOT, person, task, [], scope_ids={x["id"] for x in subset}
             )
@@ -181,10 +202,14 @@ def preview(r):
                     "errors": gate["errors"],
                 }
             )
-    for run in runs:
-        if run["accepted"] and phase == "ready":
-            run["previous"] = __import__("result_cache").lookup(
-                suite_api.ROOT, person, spec, run["inputs"], suite_api.jobs(person)
+    accepted_runs = [run for run in runs if run["accepted"]]
+    if accepted_runs and phase == "ready":
+        import result_cache
+
+        history = suite_api.jobs(person)
+        for run in accepted_runs:
+            run["previous"] = result_cache.lookup(
+                suite_api.ROOT, person, spec, run["inputs"], history
             )["previous"]
     return {
         "person": person,
@@ -228,7 +253,13 @@ def start(r):
         )
         save(folder, p)
         ACTIVE = (p["person"], job)
-    threading.Thread(target=worker, args=(folder, p), daemon=True).start()
+        try:
+            threading.Thread(target=worker, args=(folder, p), daemon=True).start()
+        except RuntimeError as error:
+            ACTIVE = None
+            p.update(state="failed", error=str(error))
+            save(folder, p)
+            raise
     return {"person": p["person"], "job": job}
 
 
@@ -244,6 +275,22 @@ def save(folder, p):
             "inputs": {"tool": p["task"], "runs": p["runs"]},
         },
     )
+    try:
+        (folder / "auftrag.log").write_text(
+            "\n".join(p["log"][-150:]), encoding="utf-8"
+        )
+    except OSError:
+        pass  # The structured progress is still in source-batch.json.
+    outcomes = {
+        "running": "Running",
+        "completed": "Complete",
+        "cancelled": "Cancelled",
+        "failed": "Failed",
+        "needs_attention": "Eingaben erforderlich",
+    }
+    terminal = p["state"] != "running"
+    if terminal:
+        atomic(folder / "Results/source-batch-summary.json", p)
     atomic(
         folder / "status.json",
         {
@@ -252,15 +299,13 @@ def save(folder, p):
             "task": "source_batch",
             "title": "Selected-source research · " + p["task"],
             "kind": "analysis",
-            "status": "Running"
-            if p["state"] == "running"
-            else "Complete"
-            if p["state"] == "completed"
-            else "Eingaben erforderlich",
+            "status": outcomes[p["state"]],
             "started": p["created"],
-            "finished": None
-            if p["state"] == "running"
-            else datetime.datetime.now().astimezone().isoformat(),
+            "finished": datetime.datetime.now().astimezone().isoformat()
+            if terminal
+            else None,
+            "outputs": ["source-batch-summary.json"] if terminal else [],
+            **({"error": p["error"]} if p.get("error") else {}),
             "progress": {
                 "completed": p["completed"],
                 "total": p["total"],
@@ -269,14 +314,31 @@ def save(folder, p):
             },
         },
     )
-    (folder / "auftrag.log").write_text("\n".join(p["log"][-150:]), encoding="utf-8")
-    if p["state"] != "running":
-        atomic(folder / "Results/source-batch-summary.json", p)
+
+
+def _child_status(person, job, cancel):
+    child_folder = suite_api.job_path(person, job)
+    process = suite_api.PROCESSES.get(job)
+    active = ("Running", "Queued", "Preparing")
+    while True:
+        status = suite_api._job_json(child_folder, "status.json")
+        if status.get("status") not in active:
+            return status
+        if process is None or process.poll() is not None:
+            # A worker can finish between opening its status file and poll().
+            status = suite_api._job_json(child_folder, "status.json")
+            if status.get("status") in active:
+                raise RuntimeError("Source analysis exited without a final status.")
+            return status
+        if cancel.exists():
+            (child_folder / "abbrechen.request").touch()
+        time.sleep(0.4)
 
 
 def worker(folder, p):
     global ACTIVE, OWNER
     OWNER = threading.get_ident()
+    cancel = folder / "abbrechen.request"
 
     def log(s):
         p["log"].append(s)
@@ -286,7 +348,7 @@ def worker(folder, p):
         import on_demand
 
         for run in p["runs"]:
-            if (folder / "abbrechen.request").exists():
+            if cancel.exists():
                 p["state"] = "cancelled"
                 break
             try:
@@ -310,24 +372,12 @@ def worker(folder, p):
                     {"person": p["person"], "task": p["task"], "inputs": run["inputs"]}
                 )
                 run["job"] = child["job"]
-                while True:
-                    status = json.loads(
-                        (
-                            suite_api.job_path(p["person"], child["job"])
-                            / "status.json"
-                        ).read_text(encoding="utf-8")
-                    )
-                    if status["status"] not in ("Running", "Queued", "Preparing"):
-                        break
-                    if (folder / "abbrechen.request").exists():
-                        (
-                            suite_api.job_path(p["person"], child["job"])
-                            / "abbrechen.request"
-                        ).touch()
-                    time.sleep(0.4)
+                status = _child_status(p["person"], child["job"], cancel)
                 run["status"] = (
                     "completed" if status["status"] == "Complete" else "needs_attention"
                 )
+                if status.get("error"):
+                    run["error"] = status["error"]
                 log(run["status"])
             except Exception as e:
                 run.update(status="needs_attention", error=str(e))
@@ -335,6 +385,8 @@ def worker(folder, p):
             finally:
                 p["completed"] += 1
                 save(folder, p)
+        if cancel.exists():
+            p["state"] = "cancelled"
         if p["state"] == "running":
             import research_synthesis
 
@@ -349,10 +401,12 @@ def worker(folder, p):
         p.update(state="needs_attention", error=str(e))
         log(str(e))
     finally:
-        save(folder, p)
-        with GUARD:
-            ACTIVE = None
-            OWNER = None
+        try:
+            save(folder, p)
+        finally:
+            with GUARD:
+                ACTIVE = None
+                OWNER = None
 
 
 def dispatch(action, r):
@@ -367,6 +421,9 @@ def dispatch(action, r):
         job = r["job"]
         if not __import__("re").fullmatch("sourcebatch_[a-f0-9]{32}", job):
             raise ValueError("Invalid source batch ID")
-        (suite_api.job_path(person, job) / "abbrechen.request").touch()
+        with GUARD:
+            if ACTIVE != (person, job):
+                return {"requested": False}
+            (suite_api.job_path(person, job) / "abbrechen.request").touch()
         return {"requested": True}
     raise ValueError("Unknown source batch command")

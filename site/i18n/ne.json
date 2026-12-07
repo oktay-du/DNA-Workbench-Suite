@@ -58,5 +58,6 @@
   "t59": "DNA Workbench भाषा चयनकर्ता झण्डा र भाषा नामहरू आफ्नै लिपिहरूमा",
   "t60": "उपलब्ध इन्टरफेस भाषाहरू",
   "t61": "Buy Me a Coffee दान QR कोड",
-  "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT र अन्य वैकल्पिक कार्यप्रवाह आफ्नै कम्प्युटरमा चलाउनुहोस्। Windows x64 मा DeepVariant ले Docker Desktop मार्फत NVIDIA CUDA प्रयोग गर्न सक्छ।"
+  "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT र अन्य वैकल्पिक कार्यप्रवाह आफ्नै कम्प्युटरमा चलाउनुहोस्। Windows x64 मा DeepVariant ले Docker Desktop मार्फत NVIDIA CUDA प्रयोग गर्न सक्छ।",
+  "platformPriority": "Windows x64 (AMD64, AMD र Intel प्रोसेसर) मुख्य डेस्कटप प्लेटफर्म हो। Linux, macOS र ARM का प्याकेजहरू अनुकूलता जाँचका पूर्वावलोकन संस्करण हुन्। गरिएका परीक्षणहरूको विवरण रिलिज नोटमा हेर्नुहोस्।"
 }

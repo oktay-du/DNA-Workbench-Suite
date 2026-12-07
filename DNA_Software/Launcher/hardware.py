@@ -18,43 +18,51 @@ def windows_arm64():
 def cpu_threads(limit=8):
     count = getattr(os, "process_cpu_count", os.cpu_count)() or 1
     if hasattr(os, "sched_getaffinity"):
-        count = min(count, len(os.sched_getaffinity(0)))
+        try:
+            count = min(count, len(os.sched_getaffinity(0)))
+        except OSError:
+            pass
     return max(1, min(limit, count - 1))
 
 
-@lru_cache(maxsize=1)
 def gpu_vendors():
+    try:
+        return _detect_gpu_vendors()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        # A temporarily unresponsive device provider can be queried again.
+        return frozenset()
+
+
+@lru_cache(maxsize=1)
+def _detect_gpu_vendors():
     system = platform.system()
     if system == "Windows":
         from system_tools import windows_executable
 
-        try:
-            result = subprocess.run(
-                [
-                    windows_executable("powershell.exe"),
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-Command",
-                    "Get-CimInstance Win32_VideoController | ForEach-Object { $_.PNPDeviceID; $_.Name }",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=6,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except (OSError, subprocess.SubprocessError, ValueError):
-            return frozenset()
+        result = subprocess.run(
+            [
+                windows_executable("powershell.exe"),
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance -ErrorAction Stop Win32_VideoController | ForEach-Object { $_.PNPDeviceID; $_.Name }",
+            ],
+            capture_output=True,
+            check=True,
+            timeout=6,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         ids = result.stdout.upper()
         vendors = {
             vendor
             for pci, vendor in {
-                "10DE": "nvidia",
-                "1002": "amd",
-                "8086": "intel",
+                b"VEN_10DE": "nvidia",
+                b"VEN_1002": "amd",
+                b"VEN_8086": "intel",
             }.items()
-            if "VEN_" + pci in ids
+            if pci in ids
         }
-        if "VEN_17CB" in ids or "ADRENO" in ids:
+        if b"VEN_17CB" in ids or b"ADRENO" in ids:
             vendors.add("qualcomm")
         return frozenset(vendors)
     if system == "Linux":

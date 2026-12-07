@@ -180,6 +180,14 @@ class WorkflowSourcesTests(unittest.TestCase):
         row = self.file("hg19_named.vcf", build="GRCh38")
         self.assertEqual(ws.metadata(row["path"])["build"], "GRCh38")
 
+    def test_compressed_uppercase_vcf_uses_the_same_header_probe(self):
+        import gzip
+
+        path = Path(self.file("upper-source.vcf")["path"])
+        compressed = self.root / "UPPER-SOURCE.VCF.GZ"
+        compressed.write_bytes(gzip.compress(path.read_bytes()))
+        self.assertEqual(ws.metadata(compressed)["sample_names"], ["S0"])
+
     def test_raw_vcf_not_suggested_as_normalized(self):
         self.file("raw.vcf")
         self.assertNotIn("a", self.plan("conflicts")["inputs"])

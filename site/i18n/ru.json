@@ -58,5 +58,6 @@
   "t59": "Средство выбора языка DNA Workbench с флагами и названиями языков в собственных скриптах.",
   "t60": "Доступные языки интерфейса",
   "t61": "QR-код пожертвования Buy Me a Coffee",
-  "t62": "Запускайте Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT и другие дополнительные рабочие процессы локально. В Windows x64 DeepVariant может использовать NVIDIA CUDA через Docker Desktop."
+  "t62": "Запускайте Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT и другие дополнительные рабочие процессы локально. В Windows x64 DeepVariant может использовать NVIDIA CUDA через Docker Desktop.",
+  "platformPriority": "Windows x64 (AMD64, процессоры AMD и Intel) — основная настольная платформа. Пакеты для Linux, macOS и ARM — предварительные версии для проверки совместимости. Выполненные тесты перечислены в примечаниях к выпуску."
 }

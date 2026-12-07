@@ -63,6 +63,14 @@ def save(folder, v):
         if v["phase"] == "failed"
         else "Eingaben erforderlich"
     )
+    try:
+        (folder / "auftrag.log").write_text(
+            "\n".join(v.get("log", [])[-200:]), encoding="utf-8"
+        )
+    except OSError:
+        pass  # Structured progress remains in batch.json.
+    if not active:
+        atomic(folder / "Results/batch-summary.json", v)
     atomic(
         folder / "status.json",
         {
@@ -79,14 +87,26 @@ def save(folder, v):
                 "percent": round(100 * v["done"] / max(1, v["total"]), 1),
                 "unit": "files",
             },
-            "outputs": ["batch-summary.json"],
+            "outputs": [] if active else ["batch-summary.json"],
+            **({"error": v["error"]} if v.get("error") else {}),
         },
     )
-    (folder / "auftrag.log").write_text(
-        "\n".join(v.get("log", [])[-200:]), encoding="utf-8"
-    )
-    if not active:
-        atomic(folder / "Results/batch-summary.json", v)
+
+
+def _start_worker(folder, state, target, *args):
+    # Both callers hold GUARD and have already validated the proposed operation.
+    global ACTIVE
+    save(folder, state)
+    ACTIVE = (state["person"], state["job"])
+    try:
+        threading.Thread(
+            target=target, args=(folder, state, *args), daemon=True
+        ).start()
+    except RuntimeError as error:
+        ACTIVE = None
+        state.update(phase="failed", error=str(error))
+        save(folder, state)
+        raise
 
 
 def collect(values):
@@ -121,10 +141,10 @@ def collect(values):
                 and not linked(x)
                 and not any(linked(parent) for parent in x.parents)
             ):
-                key = str(x.resolve()).casefold()
-                if key not in seen:
-                    out.append(str(x.resolve()))
-                    seen.add(key)
+                resolved = x.resolve()
+                if resolved not in seen:
+                    out.append(str(resolved))
+                    seen.add(resolved)
                 if len(out) > 10000:
                     raise ValueError(
                         "Limit: 10,000 selected files. Select a smaller folder."
@@ -136,7 +156,6 @@ def start(r):
     import source_batch
 
     source_batch.assert_idle()
-    global ACTIVE
     person = suite_api.checked_person(r["person"])
     paths = collect(r.get("files", []))
     registered = (
@@ -181,11 +200,7 @@ def start(r):
                 "source_state": "explicit_selection_only",
             },
         )
-        save(folder, v)
-        ACTIVE = (person, job)
-    threading.Thread(
-        target=scan, args=(folder, v, paths, registered), daemon=True
-    ).start()
+        _start_worker(folder, v, scan, paths, registered)
     return {"person": person, "job": job}
 
 
@@ -197,17 +212,17 @@ def scan(folder, v, paths, registered):
         v["log"].append(now() + " " + s)
         save(folder, v)
 
-    known = {str(Path(x["path"]).resolve()).casefold(): x for x in registered}
-    references = []
-    with contextlib.closing(source_store.connect(v["person"])) as db:
-        for row in db.execute(
-            "SELECT payload FROM inspections ORDER BY checked DESC LIMIT 3"
-        ):
-            try:
-                references.append(json.loads(row[0]))
-            except ValueError:
-                pass
     try:
+        known = {Path(x["path"]).resolve(): x for x in registered}
+        references = []
+        with contextlib.closing(source_store.connect(v["person"])) as db:
+            for row in db.execute(
+                "SELECT payload FROM inspections ORDER BY checked DESC LIMIT 3"
+            ):
+                try:
+                    references.append(json.loads(row[0]))
+                except ValueError:
+                    pass
         for i, path in enumerate(paths):
             if (folder / "abbrechen.request").exists():
                 v["phase"] = "cancelled"
@@ -220,7 +235,7 @@ def scan(folder, v, paths, registered):
                 + ": "
                 + Path(path).name
             )
-            row = known.get(path.casefold())
+            row = known.get(Path(path))
             kind = source_store.classify(Path(path).name)
             item = {
                 "id": uuid.uuid4().hex,
@@ -421,10 +436,12 @@ def scan(folder, v, paths, registered):
     except Exception as e:
         v.update(phase="failed", error=str(e))
     finally:
-        save(folder, v)
-        with GUARD:
-            ACTIVE = None
-            OWNER = None
+        try:
+            save(folder, v)
+        finally:
+            with GUARD:
+                ACTIVE = None
+                OWNER = None
 
 
 def route(item, path):
@@ -562,8 +579,12 @@ def accept(r):
     choices = r.get("items", [])
     items = {x["id"]: x for x in v["items"]}
     selected = []
+    seen = set()
     for c in choices:
         item = items.get(c["id"])
+        if c["id"] in seen:
+            raise ValueError("Select each checked file only once.")
+        seen.add(c["id"])
         if not item or item.get("color") in ("red", "black") or not item.get("sha256"):
             raise ValueError(
                 "Only successfully checked, non-conflicting files can be accepted."
@@ -572,9 +593,13 @@ def accept(r):
         provider = str(c.get("provider") or item["provider"])
         if provider not in inspector.PROVIDERS:
             raise ValueError("Choose a known provider or Unknown.")
-        if item["registered_id"] and person != item["person"]:
+        if person != item["person"]:
+            if item["registered_id"]:
+                raise ValueError(
+                    "A registered file cannot silently change its profile. Review/remove the old assignment explicitly first."
+                )
             raise ValueError(
-                "A registered file cannot silently change its profile. Review/remove the old assignment explicitly first."
+                "Review the destination profile before importing this file."
             )
         build = c.get("declared_build", "Unknown")
         if (
@@ -606,7 +631,8 @@ def accept(r):
     with GUARD:
         if ACTIVE or any(p.poll() is None for p in suite_api.PROCESSES.values()):
             raise ValueError("Another tool or batch is running.")
-        ACTIVE = (owner, r["job"])
+        if read(owner, r["job"]) != v:
+            raise ValueError("This batch changed. Review it again before importing.")
         v.update(
             phase="processing",
             done=0,
@@ -617,8 +643,7 @@ def accept(r):
             expand_archives=r.get("expand_archives", True),
             results=[],
         )
-        save(folder, v)
-    threading.Thread(target=process, args=(folder, v), daemon=True).start()
+        _start_worker(folder, v, process)
     return {"person": owner, "job": r["job"]}
 
 
@@ -964,10 +989,12 @@ def process(folder, v):
     except Exception as e:
         v.update(phase="failed", error=str(e))
     finally:
-        save(folder, v)
-        with GUARD:
-            ACTIVE = None
-            OWNER = None
+        try:
+            save(folder, v)
+        finally:
+            with GUARD:
+                ACTIVE = None
+                OWNER = None
 
 
 def expand_archive(person, item, path, folder, log):
@@ -1078,6 +1105,11 @@ def expand_archive(person, item, path, folder, log):
 
 
 def assign(r):
+    with GUARD:
+        return _assign(r)
+
+
+def _assign(r):
     owner = suite_api.checked_person(r["person"])
     destination = suite_api.checked_person(r["destination"])
     folder = location(owner, r["job"])

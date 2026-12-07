@@ -127,6 +127,39 @@ class AgentControlTests(unittest.TestCase):
         self.assertEqual(state["events"][-1]["status"], "applied")
         self.assertTrue(state["attached"])
 
+    def test_pending_gui_events_survive_completed_history_pruning(self):
+        agent_control.poll({"client": "fixture"})
+        oldest = agent_control.enqueue({"route": "dashboard"})["event_id"]
+        for _ in range(251):
+            event = agent_control.enqueue({"route": "sources"})["event_id"]
+            agent_control.ack({"client": "fixture", "event_id": event, "ok": True})
+        polled = agent_control.poll({"client": "fixture"})
+        self.assertEqual(polled["events"][0]["event_id"], oldest)
+        self.assertEqual(len(agent_control.EVENTS), 250)
+
+    def test_retried_ack_keeps_the_first_result_and_view(self):
+        agent_control.poll({"client": "fixture"})
+        event = agent_control.enqueue({"route": "health"})["event_id"]
+        ack = {
+            "client": "fixture",
+            "event_id": event,
+            "ok": True,
+            "view": {"route": "health"},
+        }
+        first = agent_control.ack(ack)
+        retry = agent_control.ack(ack | {"ok": False, "view": {"route": "sources"}})
+        self.assertEqual(retry, first)
+        self.assertEqual(agent_control.state()["view"], {"route": "health"})
+
+    def test_takeover_does_not_inherit_an_old_clients_view(self):
+        with patch.object(agent_control.time, "monotonic", return_value=10):
+            agent_control.poll({"client": "old", "view": {"route": "sources"}})
+        with patch.object(agent_control.time, "monotonic", return_value=22):
+            self.assertTrue(agent_control.poll({"client": "new"})["owner"])
+            self.assertEqual(agent_control.state()["view"], {})
+            with self.assertRaises(ValueError):
+                agent_control.ack({"client": "new", "event_id": []})
+
     def test_no_gui_does_not_claim_navigation_succeeded(self):
         with patch.object(agent_control, "GUI", False):
             with self.assertRaises(agent_client.ClientError) as error:
@@ -162,6 +195,34 @@ class AgentControlTests(unittest.TestCase):
         ):
             with self.assertRaises(agent_client.ClientError):
                 agent_client.Client(path)
+
+    def test_bad_control_metadata_is_rejected_before_connecting(self):
+        path = self.root / "bad-control.json"
+        for payload in (
+            b"[]",
+            b"{",
+            b'{"url":"http://[invalid"}',
+            b" " * (agent_client.MAX_CONTROL_BYTES + 1),
+        ):
+            with self.subTest(payload=payload[:50]):
+                path.write_bytes(payload)
+                with patch.object(
+                    agent_client.http.client, "HTTPConnection"
+                ) as connect:
+                    with self.assertRaises(agent_client.ClientError) as error:
+                        agent_client.Client(path)
+                self.assertEqual(error.exception.code, "INVALID_CONTROL_FILE")
+                connect.assert_not_called()
+
+    def test_malformed_local_response_has_a_typed_error(self):
+        with patch.object(agent_client.http.client, "HTTPConnection") as connect:
+            response = connect.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b"[]"
+            with self.assertRaises(agent_client.ClientError) as error:
+                self.client.post("/agent/ping", {})
+            self.assertEqual(error.exception.code, "INVALID_RESPONSE")
+            connect.return_value.close.assert_called_once()
 
     def test_http_token_required_for_execution_and_manifest_does_not_leak_token(self):
         url = "http://127.0.0.1:" + str(self.server.server_port)
@@ -249,6 +310,17 @@ class AgentControlTests(unittest.TestCase):
                     "dependency.install", {"tool": "arbitrary package or shell"}
                 )
             self.assertEqual(submit.call_count, 1)
+
+    def test_workspace_service_holds_its_startup_lock_until_unpublish(self):
+        import durable_store
+
+        lock = agent_control.control_path().with_name("control.lock")
+        with self.assertRaises(BlockingIOError):
+            with durable_store.exclusive_file(lock):
+                self.fail("Other workspace process received the active startup lock")
+        agent_control.unpublish()
+        with durable_store.exclusive_file(lock):
+            self.assertFalse(agent_control.control_path().exists())
 
     def test_second_service_cannot_replace_live_control_metadata(self):
         before = agent_control.control_path().read_bytes()

@@ -1,16 +1,13 @@
-from system_tools import windows_executable
-import network_io
-import hardware
-import logging
-import platform
-
 """Local multilingual OCR and explicit-source-language translation of saved reports."""
+
 from pathlib import Path, PurePosixPath
-import csv, io, json, os, re, shutil, subprocess, sys, uuid, zipfile
-import source_store, profile_documents, profile_identity, family
+import csv, io, json, logging, os, platform, re, shutil, subprocess, sys, uuid, zipfile
+import family, hardware, network_io, profile_documents, profile_identity, source_store
 from portable_paths import distro_name
+from system_tools import windows_executable
 
 APP = Path(__file__).parent
+MAX_PDF_PAGES = 100
 LANGUAGES = {
     "en": "eng",
     "de": "deu",
@@ -99,19 +96,35 @@ def install_translation():
     return {"installed": installed, "location": str(models_root())}
 
 
-def translate(text, source, target):
-    if source == target:
+def translate(text, source, target, *, models=None):
+    if source == target or not text.strip():
         return text
+    if models is None:
+        models = {}
     if source == "ar":
         raise ValueError(
             "Arabic report translation is disabled: the model failed a medical-term smoke test. Arabic OCR remains available."
         )
     if source != "en" and target != "en":
-        return translate(translate(text, source, "en"), "en", target)
+        english = translate(text, source, "en", models=models)
+        return translate(english, "en", target, models=models)
+    pair = source, target
+    if pair not in models:
+        models[pair] = _translation_model(source, target)
+    return models[pair](text)
+
+
+def _translation_model(source, target):
     import ctranslate2, sentencepiece
 
     m = next(
-        (m for m in manifest()["models"] if m["from"] == source and m["to"] == target),
+        (
+            m
+            for m in manifest()["models"]
+            if m["from"] == source
+            and m["to"] == target
+            and m.get("enabled") is not False
+        ),
         None,
     )
     if not m:
@@ -133,49 +146,62 @@ def translate(text, source, target):
         encode = processor.encode
     else:
         raise ValueError("Translation tokenizer missing; repair model installation")
-    # Bounded sentence/line chunks avoid context truncation; no generative summarisation.
-    chunks = []
-    for line in text.splitlines():
-        if not line.strip():
-            chunks.append("")
-            continue
-        for sentence in re.split(r"(?<=[.!?])\s+", line):
-            words = sentence.split()
-            for start in range(0, len(words), 100):
-                chunks.append(" ".join(words[start : start + 100]))
-    nonempty = [encode(c) for c in chunks if c]
-    if not nonempty:
-        return "\n".join(chunks)
 
-    def run(device):
-        translator = ctranslate2.Translator(
+    def open_runtime(device):
+        return ctranslate2.Translator(
             str(folder / "model"),
             device=device,
             compute_type="int8" if device == "cpu" else "int8_float32",
             inter_threads=1,
             intra_threads=hardware.cpu_threads(),
         )
-        return translator.translate_batch(
-            nonempty, beam_size=4, replace_unknowns=True, max_decoding_length=512
-        )
 
     device = "mps" if platform.system() == "Darwin" else "cuda"
+    translator = None
     try:
-        if "int8_float32" not in ctranslate2.get_supported_compute_types(device):
-            device = "cpu"
-        results = run(device)
+        if "int8_float32" in ctranslate2.get_supported_compute_types(device):
+            translator = open_runtime(device)
     except (RuntimeError, ValueError, OSError):
-        if device == "cpu":
-            raise
-        logging.getLogger(__name__).info(
-            "Document translation accelerator unavailable; retrying on CPU"
+        logging.getLogger(__name__).info("Document translation accelerator unavailable")
+    if translator is None:
+        device = "cpu"
+        translator = open_runtime(device)
+
+    def translate_page(text):
+        nonlocal device, translator
+        # Keep the existing bounded sentence chunks for every page.
+        chunks = []
+        for line in text.splitlines():
+            if not line.strip():
+                chunks.append("")
+                continue
+            for sentence in re.split(r"(?<=[.!?])\s+", line):
+                words = sentence.split()
+                for start in range(0, len(words), 100):
+                    chunks.append(" ".join(words[start : start + 100]))
+        nonempty = [encode(c) for c in chunks if c]
+        if not nonempty:
+            return "\n".join(chunks)
+
+        options = {"beam_size": 4, "replace_unknowns": True, "max_decoding_length": 512}
+        try:
+            results = translator.translate_batch(nonempty, **options)
+        except (RuntimeError, ValueError, OSError):
+            if device == "cpu":
+                raise
+            logging.getLogger(__name__).info(
+                "Document translation accelerator failed; switching to CPU"
+            )
+            device = "cpu"
+            translator = open_runtime(device)
+            results = translator.translate_batch(nonempty, **options)
+        decoded = iter(
+            processor.decode(r.hypotheses[0]).replace("▁", " ").replace("_", " ")
+            for r in results
         )
-        results = run("cpu")
-    decoded = iter(
-        processor.decode(r.hypotheses[0]).replace("▁", " ").replace("_", " ")
-        for r in results
-    )
-    return "\n".join(next(decoded) if c else "" for c in chunks)
+        return "\n".join(next(decoded) if c else "" for c in chunks)
+
+    return translate_page
 
 
 def linux_path(p):
@@ -213,16 +239,21 @@ def wsl(*args, timeout=120):
     return p.stdout.decode("utf-8", errors="replace")
 
 
-def ocr_pages(path, folder, languages, log=print, cancel=lambda: False):
+def pdf_pages(path):
     from pypdf import PdfReader
 
+    pages = PdfReader(str(path)).pages
+    if len(pages) > MAX_PDF_PAGES:
+        raise ValueError(
+            f"PDF limit is {MAX_PDF_PAGES} pages per report; split a larger report first"
+        )
+    return pages
+
+
+def ocr_pages(path, folder, languages, log=print, cancel=lambda: False):
     if not languages or set(languages) - set(LANGUAGES):
         raise ValueError("Select supported OCR languages")
-    count = len(PdfReader(str(path)).pages)
-    if count > 100:
-        raise ValueError(
-            "OCR limit is 100 pages per report; split a larger report first"
-        )
+    count = len(pdf_pages(path))
     available = wsl("tesseract", "--list-langs")
     codes = [LANGUAGES[l] for l in languages]
     if any(c not in available.splitlines() for c in codes):
@@ -235,29 +266,34 @@ def ocr_pages(path, folder, languages, log=print, cancel=lambda: False):
         log("OCR page " + str(number) + " / " + str(count))
         stem = folder / ("page-" + str(number))
         image = stem.with_suffix(".png")
-        wsl(
-            "pdftoppm",
-            "-f",
-            str(number),
-            "-l",
-            str(number),
-            "-singlefile",
-            "-scale-to",
-            "2400",
-            "-png",
-            linux_path(path),
-            linux_path(stem),
-        )
-        raw = wsl(
-            "env",
-            "OMP_THREAD_LIMIT=" + str(hardware.cpu_threads(4)),
-            "tesseract",
-            linux_path(image),
-            "stdout",
-            "-l",
-            "+".join(codes),
-            "tsv",
-        )
+        try:
+            wsl(
+                "pdftoppm",
+                "-f",
+                str(number),
+                "-l",
+                str(number),
+                "-singlefile",
+                "-scale-to",
+                "2400",
+                "-png",
+                linux_path(path),
+                linux_path(stem),
+            )
+            if cancel():
+                raise InterruptedError("Document processing cancelled")
+            raw = wsl(
+                "env",
+                "OMP_THREAD_LIMIT=" + str(hardware.cpu_threads(4)),
+                "tesseract",
+                linux_path(image),
+                "stdout",
+                "-l",
+                "+".join(codes),
+                "tsv",
+            )
+        finally:
+            image.unlink(missing_ok=True)
         rows = list(csv.DictReader(io.StringIO(raw), delimiter="\t"))
         lines = {}
         conf = []
@@ -279,7 +315,6 @@ def ocr_pages(path, folder, languages, log=print, cancel=lambda: False):
             }
         )
         (folder / ("page-" + str(number) + ".tsv")).write_text(raw, encoding="utf-8")
-        image.unlink(missing_ok=True)
     return pages, {
         "engine": wsl("tesseract", "--version").splitlines()[0],
         "languages": codes,
@@ -327,12 +362,11 @@ def process(args, log=print, cancel=lambda: False):
             path, folder, args.get("languages", ["en", "de"]), log, cancel
         )
     elif path.suffix.lower() == ".pdf":
-        from pypdf import PdfReader
-
-        pages = [
-            (i + 1, p.extract_text() or "")
-            for i, p in enumerate(PdfReader(str(path)).pages[:100])
-        ]
+        pages = []
+        for number, page in enumerate(pdf_pages(path), start=1):
+            if cancel():
+                raise InterruptedError("Document processing cancelled")
+            pages.append((number, page.extract_text() or ""))
     else:
         with family.connect() as db:
             profile_documents.schema(db)
@@ -352,18 +386,30 @@ def process(args, log=print, cancel=lambda: False):
             "Translation limit: 300,000 extracted characters; split the report"
         )
     generated = []
+    english_pages = None
     for target in ["original"] + (["en", "de"] if args.get("translate", True) else []):
         if cancel():
             raise InterruptedError("Document processing cancelled")
         log("Document output: " + target)
         texts = []
         converted_pages = []
-        for page, text in pages:
+        models = {}
+        use_english = target == "de" and source != "de" and english_pages is not None
+        input_pages = english_pages if use_english else pages
+        input_language = "en" if use_english else source
+        for page, text in input_pages:
+            if cancel():
+                raise InterruptedError("Document processing cancelled")
             converted = (
-                text if target == "original" else translate(text, source, target)
+                text
+                if target == "original"
+                else translate(text, input_language, target, models=models)
             )
             texts.append("SOURCE PAGE " + str(page) + "\n" + converted)
             converted_pages.append((page, converted))
+        if target == "en":
+            english_pages = converted_pages
+        models.clear()
         dest = folder / (target + ".txt")
         dest.write_text("\n\n".join(texts), encoding="utf-8")
         kind = (

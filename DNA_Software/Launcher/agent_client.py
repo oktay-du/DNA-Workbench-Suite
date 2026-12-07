@@ -5,6 +5,8 @@ import http.client, urllib.parse
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]
+MAX_CONTROL_BYTES = 16 * 1024
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 
 class ClientError(RuntimeError):
@@ -20,12 +22,25 @@ class Client:
         )
         self.timeout = timeout
         try:
-            self.config = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            with self.path.open("rb") as stream:
+                raw = stream.read(MAX_CONTROL_BYTES + 1)
+        except OSError as error:
             raise ClientError(
                 "APP_NOT_RUNNING", "Start DNA_Launcher.exe or run DNA.cmd serve first."
-            )
-        url = urllib.parse.urlsplit(self.config.get("url", ""))
+            ) from error
+        try:
+            if len(raw) > MAX_CONTROL_BYTES:
+                raise ValueError("Local session metadata is too large")
+            self.config = json.loads(raw.decode("utf-8"))
+            if not isinstance(self.config, dict) or not isinstance(
+                self.config.get("url"), str
+            ):
+                raise ValueError("Expected local session metadata")
+            url = urllib.parse.urlsplit(self.config["url"])
+        except (ValueError, RecursionError) as error:
+            raise ClientError(
+                "INVALID_CONTROL_FILE", "Invalid local session metadata"
+            ) from error
         if (
             url.scheme != "http"
             or url.hostname != "127.0.0.1"
@@ -43,7 +58,16 @@ class Client:
             self.port = url.port
         except ValueError:
             raise ClientError("INVALID_CONTROL_FILE", "Invalid port")
-        if not self.port or not isinstance(self.config.get("token"), str):
+        token = self.config.get("token")
+        instance = self.config.get("instance")
+        if (
+            not self.port
+            or not isinstance(token, str)
+            or not token.isascii()
+            or not token.isprintable()
+            or not isinstance(instance, str)
+            or not instance
+        ):
             raise ClientError("INVALID_CONTROL_FILE", "Invalid local session metadata")
         info = self.post("/agent/ping", {})
         if info.get("instance") != self.config.get("instance"):
@@ -69,8 +93,8 @@ class Client:
                 },
             )
             response = connection.getresponse()
-            raw = response.read(16 * 1024 * 1024 + 1)
-            if len(raw) > 16 * 1024 * 1024:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
                 raise ClientError(
                     "RESPONSE_TOO_LARGE", "Local response exceeded 16 MiB"
                 )
@@ -78,7 +102,19 @@ class Client:
                 raise ClientError(
                     "REDIRECT_REFUSED", "Local control never follows redirects"
                 )
-            result = json.loads(raw.decode("utf-8"))
+            try:
+                result = json.loads(raw.decode("utf-8"))
+                if not isinstance(result, dict):
+                    raise ValueError("Expected a JSON response object")
+            except (ValueError, RecursionError) as error:
+                if response.status != 200:
+                    raise ClientError(
+                        "COMMAND_FAILED",
+                        f"Local request failed (HTTP {response.status}).",
+                    ) from error
+                raise ClientError(
+                    "INVALID_RESPONSE", "Invalid local workspace response."
+                ) from error
             if response.status != 200 or result.get("error"):
                 raise ClientError(
                     result.get("code", "COMMAND_FAILED"),

@@ -240,7 +240,9 @@ REQUIREMENTS = {
 LICENSE = "RFMix: free academic research use only. Other uses require a separate Stanford license. Review https://github.com/slowkoni/rfmix#license. Checking a box does not grant a license."
 
 
-def mapped(task, filename=""):
+def mapped(task, filename="", *, windows=None):
+    if windows is None:
+        windows = os.name == "nt"
     if task == "provider_export":
         return ["storybook-pdf"] if filename.lower().endswith(".pdf") else []
     if task == "ugene":
@@ -272,7 +274,7 @@ def mapped(task, filename=""):
             "Haplogrep": ["haplogrep"],
             "GrampsWeb": ["docker"],
             "Gramps": ["gramps"],
-            "IGV": ["igv", "java-windows"] if os.name == "nt" else ["igv"],
+            "IGV": ["igv", "java-windows"] if windows else ["igv"],
             "JBrowse": ["jbrowse"],
             "Jupyter": ["jupyter-windows"],
             "Start": ["linux-shell"],

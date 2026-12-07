@@ -97,6 +97,7 @@ window.renderIntakePage = async function () {
   $("main").append(top, detail);
 
   async function poll(j) {
+    if (epoch !== renderEpoch) return;
     const v = await call("intake.read", j);
     if (epoch !== renderEpoch) return;
     draw(v);
@@ -121,6 +122,7 @@ window.renderIntakePage = async function () {
           "danger"
         )
       );
+    let pendingAssignments = 0;
     const maps = new Map(),
       tableNode = el("table"),
       head = el("tr");
@@ -178,16 +180,26 @@ window.renderIntakePage = async function () {
       maps.set(item.id, { check, p, provider, build, version, measure });
       p.onchange = () =>
         run(async () => {
-          const result = await call("intake.assign", {
-            person: owner,
-            job: v.job,
-            item: item.id,
-            destination: p.value,
-          });
-          Object.assign(item, result.item);
-          check.disabled = ["red", "black"].includes(item.color);
-          check.checked = item.selected;
-          row.lastElementChild.textContent = item.color + " · " + (item.issues || []).join(" ");
+          pendingAssignments += 1;
+          p.disabled = true;
+          try {
+            const result = await call("intake.assign", {
+              person: owner,
+              job: v.job,
+              item: item.id,
+              destination: p.value,
+            });
+            Object.assign(item, result.item);
+            check.disabled = ["red", "black"].includes(item.color);
+            check.checked = item.selected;
+            row.lastElementChild.textContent = item.color + " · " + (item.issues || []).join(" ");
+          } catch (error) {
+            p.value = item.person;
+            throw error;
+          } finally {
+            p.disabled = false;
+            pendingAssignments -= 1;
+          }
         });
       for (const n of [
         check,
@@ -213,8 +225,8 @@ window.renderIntakePage = async function () {
       const mode = el("select");
       mode.setAttribute("aria-label", t("File handling"));
       mode.append(
-        new Option(t("Move into profile folder (recommended)"), "move"),
-        new Option(t("Copy and keep original"), "copy")
+        new Option(t("Copy and keep original"), "copy"),
+        new Option(t("Move · remove source after verification"), "move")
       );
       const follow = el("input");
       follow.type = "checkbox";
@@ -257,6 +269,7 @@ window.renderIntakePage = async function () {
         button(
           t("Import & continue workflow"),
           async () => {
+            if (pendingAssignments) throw Error(t("Checking files …"));
             if (!confirm.checked) throw Error(t("Explicitly confirm the assignments."));
             const items = [...maps]
               .filter(([, m]) => m.check.checked)

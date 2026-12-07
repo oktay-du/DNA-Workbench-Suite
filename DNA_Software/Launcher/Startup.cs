@@ -324,13 +324,21 @@ namespace DnaWorkbench
             Shown += async delegate { await Check(); };
             FormClosed += delegate
             {
-                if (!transferred && Context.Server != null)
-                    try
-                    {
-                        Context.Server.StandardInput.Close();
-                    }
-                    catch { }
+                if (!transferred)
+                    StopStartupServer();
             };
+        }
+        void StopStartupServer()
+        {
+            var server = Context.Server;
+            Context.Server = null;
+            Context.Url = "";
+            if (server == null)
+                return;
+            try { server.StandardInput.Close(); }
+            catch (InvalidOperationException) { }
+            catch (IOException) { }
+            finally { server.Dispose(); }
         }
         void Row(string name, string value, string note)
         {
@@ -375,23 +383,29 @@ namespace DnaWorkbench
                         {
                             var output = process.StandardOutput.ReadToEndAsync();
                             var error = process.StandardError.ReadToEndAsync();
-                            process.WaitForExit();
-                            return process.ExitCode == 0 ? output.Result : "";
+                            if (!process.WaitForExit(3500))
+                            {
+                                try { process.Kill(); }
+                                catch (InvalidOperationException) { }
+                                return null;
+                            }
+                            return process.ExitCode == 0 ? new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(output.Result) : null;
                         }
                     }
-                    catch { return ""; }
+                    catch { return null; }
                 });
                 var probeDone = await Task.WhenAny(hostProbe, Task.Delay(4000));
-                if (probeDone == hostProbe && !String.IsNullOrWhiteSpace(hostProbe.Result))
-                {
-                    var probe = json.Deserialize<Dictionary<string, object>>(hostProbe.Result);
-                    Row("WSL-Host", Convert.ToBoolean(probe["wsl_host_ready"], System.Globalization.CultureInfo.InvariantCulture) ? L("✓ present") : L("Optional setup"), Convert.ToString(probe["disk"], System.Globalization.CultureInfo.InvariantCulture));
-                }
+                if (IsDisposed || Disposing)
+                    return;
+                var probe = probeDone == hostProbe ? hostProbe.Result : null;
+                object ready, diskPath;
+                if (probe != null && probe.TryGetValue("wsl_host_ready", out ready) && ready is bool && probe.TryGetValue("disk", out diskPath))
+                    Row("WSL-Host", (bool)ready ? L("✓ present") : L("Optional setup"), Convert.ToString(diskPath, System.Globalization.CultureInfo.InvariantCulture));
                 else
                     Row("WSL-Host", L("Checking / optional"), L("PowerShell check does not block startup"));
 
                 string basePython = Path.Combine(root, "DNA_Software", "Windows", PortableEnvironment.PythonFolder);
-                Context.Python = Directory.Exists(basePython) ? Directory.GetFiles(basePython, "python.exe", SearchOption.AllDirectories).FirstOrDefault(p => !p.Contains("\\venv\\")) : null;
+                Context.Python = Directory.Exists(basePython) ? Directory.EnumerateFiles(basePython, "python.exe", SearchOption.AllDirectories).FirstOrDefault(p => p.IndexOf("\\venv\\", StringComparison.OrdinalIgnoreCase) < 0) : null;
                 if (Context.Python == null)
                 {
                     Row("Python", L("Missing"), L("Install Core"));
@@ -420,8 +434,9 @@ namespace DnaWorkbench
                     return;
                 }
 #endif
-                if (Context.Server == null || Context.Server.HasExited)
+                if (Context.Server == null || Context.Server.HasExited || String.IsNullOrEmpty(Context.Url))
                 {
+                    StopStartupServer();
                     string folder = Path.Combine(root, "DNA_Software", "UserData", "Launcher", "Sitzungen", Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(folder);
                     string info = Path.Combine(folder, "service.json");
@@ -446,13 +461,17 @@ namespace DnaWorkbench
                         if (Context.Server.HasExited)
                             throw new InvalidOperationException(L("Local service failed. See ") + folder);
                         await Task.Delay(100);
+                        if (IsDisposed || Disposing)
+                            return;
                     }
                     if (!File.Exists(info))
                         throw new InvalidOperationException(L("Local service did not respond."));
                     Context.Url = Convert.ToString(json.Deserialize<Dictionary<string, object>>(File.ReadAllText(info))["url"], System.Globalization.CultureInfo.InvariantCulture);
+                    if (String.IsNullOrEmpty(Context.Url))
+                        throw new InvalidOperationException(L("Local service did not respond."));
                 }
                 Row(L("Local data service"), L("✓ ready"), Context.Url);
-                Row(L("Optional tools"), L("On demand"), "OpenCRAVAT, Gramps Web, Haplogrep usw.");
+                Row(L("Optional tools"), L("On demand"), "OpenCRAVAT, Gramps Web, HaploGrep");
                 string disk = Path.Combine(root, "DNA_Linux", "DNA-SSD", "ext4.vhdx");
                 if (linux.Checked && File.Exists(disk))
                 {
@@ -483,8 +502,16 @@ namespace DnaWorkbench
                     status.Text = L("Core ready. Set up Linux when needed or continue without it.");
                 }
             }
-            catch (Exception e) { status.Text = e.Message; Row(L("Startup check"), L("Error"), e.Message); }
-            finally { busy = false; if (!IsDisposed) setup.Enabled = true; }
+            catch (Exception e)
+            {
+                StopStartupServer();
+                if (!IsDisposed && !Disposing)
+                {
+                    status.Text = e.Message;
+                    Row(L("Startup check"), L("Error"), e.Message);
+                }
+            }
+            finally { busy = false; if (!IsDisposed && !Disposing) setup.Enabled = true; }
         }
         static int WslCommand(string arguments)
         {
@@ -529,19 +556,32 @@ namespace DnaWorkbench
             {
                 string args = "-NoProfile -ExecutionPolicy Bypass -File " + Q(Path.Combine(root, "DNA_Software", "Launcher", "setup.ps1")) + " -Root " + Q(Path.Combine(root, ".")) + " -Mode " + profile.Text + (host.Checked ? " -InstallWslHost" : "");
                 var si = new ProcessStartInfo("powershell.exe", args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                var process = Process.Start(si);
-                var output = process.StandardOutput.ReadToEndAsync();
-                var error = process.StandardError.ReadToEndAsync();
-                await Task.Run(() => process.WaitForExit());
-                string text = await output;
-                string failure = await error;
-                File.WriteAllText(Path.Combine(root, "DNA_Software", "Logs", "Setup", "einrichtung.log"), text + failure);
-                if (process.ExitCode != 0)
-                    throw new InvalidOperationException(L("Setup incomplete. See DNA_Software/Logs/Setup/einrichtung.log"));
+                using (var process = Process.Start(si))
+                {
+                    var output = process.StandardOutput.ReadToEndAsync();
+                    var error = process.StandardError.ReadToEndAsync();
+                    await Task.Run(() => process.WaitForExit());
+                    string text = await output;
+                    string failure = await error;
+                    string logs = Path.Combine(root, "DNA_Software", "Logs", "Setup");
+                    Directory.CreateDirectory(logs);
+                    File.WriteAllText(Path.Combine(logs, "einrichtung.log"), text + failure);
+                    if (process.ExitCode != 0)
+                        throw new InvalidOperationException(L("Setup incomplete. See DNA_Software/Logs/Setup/einrichtung.log"));
+                }
             }
-            catch (Exception e) { status.Text = e.Message; busy = false; setup.Enabled = true; return; }
-            busy = false;
-            await Check();
+            catch (Exception e)
+            {
+                if (!IsDisposed && !Disposing)
+                {
+                    status.Text = e.Message;
+                    setup.Enabled = true;
+                }
+                return;
+            }
+            finally { busy = false; }
+            if (!IsDisposed && !Disposing)
+                await Check();
         }
     }
 }

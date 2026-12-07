@@ -178,14 +178,10 @@ def task_tools(task):
     action = task.get("action", "")
     if action in on_demand.REQUIREMENTS:
         return list(on_demand.REQUIREMENTS[action])
-    previous = on_demand.os.name
-    on_demand.os.name = "posix"
     try:
-        return list(on_demand.mapped(task["id"]))
+        return list(on_demand.mapped(task["id"], windows=False))
     except ValueError:
         return []
-    finally:
-        on_demand.os.name = previous
 
 
 def pin(tool):

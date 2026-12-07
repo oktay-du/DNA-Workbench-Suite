@@ -62,7 +62,8 @@ export function profileBackup(context: PanelContext) {
   const read = actionButton("Refresh status", () => void context.guard(async () => {
     if (!job || backup.value.trim() !== checkedFolder) return;
     const locator = { person: job.person, job: job.job };
-    const result = await context.client.execute<{ status: { status: string; error?: string } }>("job.read", locator);
+    const result = await context.client.execute<{ status: { status: string; error?: string; target_person?: string } }>("job.read", locator);
+    if (job?.job !== locator.job || backup.value.trim() !== checkedFolder) return;
     outcome.textContent = context.t(result.status.error || result.status.status);
     if (/^(failed|cancelled|canceled)$/i.test(result.status.status)) {
       read.disabled = true;
@@ -70,11 +71,12 @@ export function profileBackup(context: PanelContext) {
     }
     if (result.status.status !== "Complete") return;
     if (restoring) {
-      await context.profilesChanged();
       read.disabled = true;
+      await context.profilesChanged(result.status.target_person);
       return;
     }
     const payload = await context.client.execute<{ text: string; truncated: boolean }>("result.read_text", { ...locator, file: "result.json" });
+    if (job?.job !== locator.job || backup.value.trim() !== checkedFolder) return;
     if (payload.truncated) throw new Error("Failed");
     const verified = JSON.parse(payload.text) as Check;
     if (!verified || typeof verified.token !== "string" || !verified.token ||

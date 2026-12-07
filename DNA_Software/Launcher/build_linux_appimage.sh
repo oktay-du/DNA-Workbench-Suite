@@ -14,15 +14,11 @@ trap cleanup EXIT
 (
   cd "$HERE"
   python3 - "$APPDIR" << 'PY'
-import shutil, sys
+import sys
 from pathlib import Path
-import public_package
+from release_tools import stage_appimage_payload
 
-app = Path(sys.argv[1])
-for source, target in public_package.entries():
-    destination = app / target
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, destination)
+stage_appimage_payload(Path(sys.argv[1]))
 PY
 )
 

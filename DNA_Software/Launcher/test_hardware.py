@@ -23,6 +23,45 @@ class HardwareTests(unittest.TestCase):
             self.assertEqual(hardware.cpu_threads(), 1)
         self.assertLessEqual(hardware.cpu_threads(4), 4)
 
+    def test_cpu_budget_falls_back_when_affinity_is_unavailable(self):
+        count = (
+            "process_cpu_count"
+            if hasattr(hardware.os, "process_cpu_count")
+            else "cpu_count"
+        )
+        with (
+            patch.object(hardware.os, count, return_value=6),
+            patch.object(
+                hardware.os, "sched_getaffinity", create=True, side_effect=OSError
+            ),
+        ):
+            self.assertEqual(hardware.cpu_threads(), 5)
+
+    def test_windows_gpu_probe_retries_after_temporary_failure(self):
+        import subprocess
+
+        hardware._detect_gpu_vendors.cache_clear()
+        self.addCleanup(hardware._detect_gpu_vendors.cache_clear)
+        response = subprocess.CompletedProcess(
+            [], 0, b"PCI\\VEN_10DE NVIDIA GPU \x00", b""
+        )
+        with (
+            patch.object(hardware.platform, "system", return_value="Windows"),
+            patch("system_tools.windows_executable", return_value="powershell.exe"),
+            patch.object(
+                hardware.subprocess,
+                "run",
+                side_effect=[
+                    subprocess.TimeoutExpired("powershell.exe", 6),
+                    response,
+                ],
+            ) as run,
+        ):
+            self.assertEqual(hardware.gpu_vendors(), frozenset())
+            self.assertEqual(hardware.gpu_vendors(), frozenset({"nvidia"}))
+            self.assertEqual(hardware.gpu_vendors(), frozenset({"nvidia"}))
+            self.assertEqual(run.call_count, 2)
+
     def test_all_pinned_runtime_assets_have_hash_and_size(self):
         for builds in runtime.PACKAGES["platforms"].values():
             for assets in builds.values():
@@ -132,6 +171,51 @@ class HardwareTests(unittest.TestCase):
             with self.assertRaises(BlockingIOError):
                 runtime.prepare(Path(folder))
             self.assertEqual(runtime.prepare(Path(folder)), "cuda")
+
+    def test_stop_interrupts_model_startup_and_terminates_candidate(self):
+        import threading
+        from unittest.mock import Mock
+
+        candidate = Mock(poll=Mock(return_value=None))
+        probing = threading.Event()
+        errors = []
+
+        def health(*args, **kwargs):
+            probing.set()
+            raise OSError("Starting")
+
+        def launch():
+            try:
+                local_ai.start()
+            except InterruptedError as error:
+                errors.append(error)
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(local_ai, "STATE", Path(folder)),
+            patch.object(local_ai, "SERVER", None),
+            patch.object(local_ai, "PORT", None),
+            patch.object(local_ai, "KEY", None),
+            patch.object(local_ai, "ready", return_value=True),
+            patch.object(local_ai, "prepare_runtime"),
+            patch.object(hardware, "gpu_vendors", return_value=frozenset()),
+            patch.object(
+                runtime, "executable", return_value=Path(folder) / "llama-server"
+            ),
+            patch.object(local_ai.subprocess, "Popen", return_value=candidate),
+            patch.object(local_ai.network_io, "open_loopback", side_effect=health),
+        ):
+            thread = threading.Thread(target=launch, daemon=True)
+            thread.start()
+            try:
+                self.assertTrue(probing.wait(2))
+            finally:
+                local_ai.stop()
+                thread.join(timeout=2)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(len(errors), 1)
+            self.assertIsNone(local_ai.SERVER)
+            candidate.terminate.assert_called_once()
 
     def test_failed_accelerator_server_falls_back_to_cpu(self):
         with (

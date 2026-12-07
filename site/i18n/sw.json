@@ -58,5 +58,6 @@
   "t59": "DNA Workbench kiteua lugha kilicho na bendera na majina ya lugha katika hati zao",
   "t60": "Lugha za kiolesura zinazopatikana",
   "t61": "Msimbo wa QR wa mchango wa Buy Me a Coffee",
-  "t62": "Endesha Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT na michakato mingine ya hiari kwenye kompyuta yako. Kwenye Windows x64, DeepVariant inaweza kutumia NVIDIA CUDA kupitia Docker Desktop."
+  "t62": "Endesha Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT na michakato mingine ya hiari kwenye kompyuta yako. Kwenye Windows x64, DeepVariant inaweza kutumia NVIDIA CUDA kupitia Docker Desktop.",
+  "platformPriority": "Windows x64 (AMD64, vichakataji vya AMD na Intel) ndilo jukwaa kuu la kompyuta. Vifurushi vya Linux, macOS na ARM ni matoleo ya majaribio ya uoanifu. Tazama maelezo ya toleo ili kuona majaribio yaliyofanywa."
 }

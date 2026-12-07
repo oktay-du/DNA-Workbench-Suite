@@ -168,28 +168,33 @@ def _document_rows(document):
 
 def sync(root, person, backend=None, store=None):
     """Rebuild the profile FTS index when the report revision changes."""
-    document = report_meta_access.cached_read(
-        root, person, backend=backend, store=store
-    )
     path = _index_path(root, person)
     with _connect(path) as db:
+        document = report_meta_access.cached_read(
+            root, person, backend=backend, store=store
+        )
         return _sync(db, path, person, document)
+
+
+def _current_index(db, path, person, revision):
+    current = db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()
+    if not current or current["value"] != _INDEX_FORMAT + ":" + revision:
+        return None
+    return {
+        "person": person,
+        "revision": revision,
+        "indexed": db.execute("SELECT count(*) FROM report_fts").fetchone()[0],
+        "changed": False,
+        "path": str(path),
+    }
 
 
 def _sync(db, path, person, document):
     revision = str(document.get("revision") or "")
+    current = _current_index(db, path, person, revision)
+    if current is not None:
+        return current
     index_stamp = _INDEX_FORMAT + ":" + revision
-    current = db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()
-    if current and current["value"] == index_stamp:
-        return {
-            "person": person,
-            "revision": revision,
-            "indexed": int(
-                db.execute("SELECT count(*) AS n FROM report_fts").fetchone()["n"]
-            ),
-            "changed": False,
-            "path": str(path),
-        }
     db.execute("DELETE FROM report_fts")
     rows = _document_rows(document)
     db.executemany(
@@ -233,6 +238,52 @@ def drop(root, person):
     return {"person": person, "removed": True, "path": str(path)}
 
 
+def _hits(db, person, match, count):
+    if not match:
+        return []
+    return [
+        {
+            "person": person,
+            "job": row["job"],
+            "task": row["task"],
+            "snippet": row["excerpt"][:240],
+            "score": float(row["rank"]),
+        }
+        for row in db.execute(
+            """
+            SELECT job, task, snippet(report_fts, 2, '', '', ' … ', 24) AS excerpt, bm25(report_fts) AS rank
+            FROM report_fts
+            WHERE report_fts MATCH ?
+            ORDER BY rank, job
+            LIMIT ?
+            """,
+            (match, count),
+        )
+    ]
+
+
+def _read_current_index(path, person, revision, match, count):
+    if not path.is_file():
+        return None
+    try:
+        connection = sqlite3.connect(
+            path.absolute().as_uri() + "?mode=ro", uri=True, timeout=20
+        )
+    except sqlite3.OperationalError:
+        if not path.is_file():
+            return None
+        raise
+    with closing(connection) as db, db:
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='meta'").fetchone():
+            return None
+        info = _current_index(db, path, person, revision)
+        if info is not None:
+            return info, _hits(db, person, match, count)
+    return None
+
+
 def search(root, person, query, limit=8, backend=None, store=None):
     """Return FTS hits for one profile only."""
     if not report_metadata.valid_identifier(person):
@@ -246,34 +297,26 @@ def search(root, person, query, limit=8, backend=None, store=None):
         raise report_metadata.ReportMetaError(
             "invalid_limit", "Invalid report search limit."
         ) from error
-    document = report_meta_access.cached_read(
-        root, person, backend=backend, store=store
-    )
     path = _index_path(root, person)
     match = _fts_query(text)
-    hits = []
-    with _connect(path) as db:
-        info = _sync(db, path, person, document)
-        if match:
-            for row in db.execute(
-                """
-                SELECT job, task, snippet(report_fts, 2, '', '', ' … ', 24) AS excerpt, bm25(report_fts) AS rank
-                FROM report_fts
-                WHERE report_fts MATCH ?
-                ORDER BY rank, job
-                LIMIT ?
-                """,
-                (match, count),
-            ):
-                hits.append(
-                    {
-                        "person": person,
-                        "job": row["job"],
-                        "task": row["task"],
-                        "snippet": row["excerpt"][:240],
-                        "score": float(row["rank"]),
-                    }
-                )
+    indexed = None
+    if path.is_file():
+        document = report_meta_access.cached_read(
+            root, person, backend=backend, store=store
+        )
+        indexed = _read_current_index(
+            path, person, str(document.get("revision") or ""), match, count
+        )
+    if indexed is None:
+        with _connect(path) as db:
+            # Another request may have rebuilt the index while we waited.
+            document = report_meta_access.cached_read(
+                root, person, backend=backend, store=store
+            )
+            info = _sync(db, path, person, document)
+            hits = _hits(db, person, match, count)
+    else:
+        info, hits = indexed
     return {
         "schema": 1,
         "person": person,

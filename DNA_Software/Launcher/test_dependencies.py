@@ -216,6 +216,27 @@ class DependencyTests(unittest.TestCase):
                 dm.install_reviewed_update(True, receipt["latest"], True, receipt["id"])
         worker.assert_not_called()
 
+    def test_update_releases_state_when_its_thread_cannot_start(self):
+        info = {"installed": "test", "blocked": ""}
+        review = {"latest": "v2.2.0", "id": "fixture", "expires": time.monotonic() + 60}
+        job = {}
+        with (
+            patch.object(dm, "update_status", return_value=info),
+            patch.object(dm, "assert_workspace_idle"),
+            patch.object(dm, "UPDATE_REVIEW", {False: review}),
+            patch.object(dm, "UPDATE_JOB", job),
+            patch.object(dm.threading, "Thread", side_effect=RuntimeError("No worker")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "No worker"):
+                dm.install_reviewed_update(False, review["latest"], True, review["id"])
+        self.assertEqual(job["phase"], "failed")
+        self.assertEqual(job["error"], "No worker")
+
+    def test_update_refuses_to_start_during_a_profile_transfer(self):
+        with patch("profile_transfer.has_active_worker", return_value=True):
+            with self.assertRaisesRegex(RuntimeError, "profile transfers"):
+                dm.assert_workspace_idle()
+
     def test_update_check_clears_failed_job_and_describes_new_offer(self):
         asset = {"size": 1048576, "digest": "sha256:" + "a" * 64}
         latest = "v2.0.0-rc.6"

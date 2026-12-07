@@ -15,7 +15,9 @@ import release_tools
 
 class LinuxReleaseTests(unittest.TestCase):
     def test_linux_zip_contains_the_desktop_launcher(self):
-        folder = Path(tempfile.mkdtemp())
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = Path(temporary.name)
         archive = release_tools.build_linux_zip(folder / "DNAWorkbench-Linux-x64.zip")
         with zipfile.ZipFile(archive) as bundle:
             names = set(bundle.namelist())
@@ -114,6 +116,41 @@ class LinuxReleaseTests(unittest.TestCase):
             self.assertEqual(
                 (references / "synthetic.fa").read_bytes(), b"synthetic reference"
             )
+
+    def test_staged_appimage_has_fresh_integrity_and_restores_managed_files(self):
+        from unittest.mock import patch
+        import public_package
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cli, preview, stale = (
+                root / name for name in ("cli.py", "main.js", "old.json")
+            )
+            cli.write_text("synthetic cli", encoding="utf-8")
+            preview.write_text("synthetic preview", encoding="utf-8")
+            stale.write_text('{"files":[]}', encoding="utf-8")
+            cli_name = "DNA_Software/Launcher/dna_cli.py"
+            preview_name = "apps/web/dist/assets/main.js"
+            sources = [
+                (cli, cli_name),
+                (preview, preview_name),
+                (stale, "DNA_Software/Launcher/release-integrity.json"),
+            ]
+            source, destination = root / "appimage", root / "installed"
+            with patch.object(public_package, "entries", return_value=sources):
+                release_tools.stage_appimage_payload(source)
+            release_tools.install_appimage_payload(source, destination)
+            self.assertEqual(
+                (destination / preview_name).read_bytes(), preview.read_bytes()
+            )
+            # The cached payload marker survives a missing or corrupt asset.
+            (destination / preview_name).unlink()
+            (destination / cli_name).write_bytes(b"x" * cli.stat().st_size)
+            release_tools.install_appimage_payload(source, destination)
+            self.assertEqual(
+                (destination / preview_name).read_bytes(), preview.read_bytes()
+            )
+            self.assertEqual((destination / cli_name).read_bytes(), cli.read_bytes())
 
     def test_auto_target_follows_the_host(self):
         self.assertIn(os.name, ("nt", "posix"))

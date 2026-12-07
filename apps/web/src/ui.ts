@@ -196,7 +196,13 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   });
   const panelContext: PanelContext = {
     client, person: selectedPerson, people: () => people, guard: withGuard, t, localize: applyLabels,
-    profilesChanged: () => refreshPeople(selectedPerson()),
+    profilesChanged: async (preferred) => {
+      await refreshPeople(preferred ?? selectedPerson());
+      if (preferred) {
+        clearProfileContext();
+        await loadProfileContext();
+      }
+    },
     showJob,
     openWorkflow: workflows.open,
     pick: pickLocalPath,
@@ -398,15 +404,18 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     }
   }
 
+  let activeActions = 0;
   async function withGuard(fn: () => Promise<void>): Promise<void> {
     showError("");
+    activeActions += 1;
     setBusy(true);
     try {
       await fn();
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
     } finally {
-      setBusy(false);
+      activeActions -= 1;
+      setBusy(activeActions > 0);
     }
   }
 

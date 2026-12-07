@@ -58,5 +58,6 @@
   "t59": "DNA Workbench mai zaɓar harshe tare da tutoci da sunayen harshe a cikin rubutun nasu",
   "t60": "Akwai harsunan mu'amala",
   "t61": "lambar QR ta gudummawar Buy Me a Coffee",
-  "t62": "Yi amfani da Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT da sauran hanyoyin aiki na zaɓi a kwamfutarka. A Windows x64, DeepVariant na iya amfani da NVIDIA CUDA ta Docker Desktop."
+  "t62": "Yi amfani da Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT da sauran hanyoyin aiki na zaɓi a kwamfutarka. A Windows x64, DeepVariant na iya amfani da NVIDIA CUDA ta Docker Desktop.",
+  "platformPriority": "Windows x64 (AMD64, na’urorin sarrafawa na AMD da Intel) shi ne babban dandamalin kwamfuta. Fakitin Linux, macOS da ARM na gwajin jituwa ne. Duba bayanan sigar don ganin gwaje-gwajen da aka yi."
 }

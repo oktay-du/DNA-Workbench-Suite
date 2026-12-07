@@ -1,8 +1,7 @@
-import security_paths
-
 """One technical input gate shared by GUI, CLI and MCP; never a DNA identity check."""
+
 from pathlib import Path
-import suite_api, workflow_sources, source_store, tool_contracts
+import security_paths, suite_api, workflow_sources, source_store, tool_contracts
 
 CONFIG_FILES = {
     "reference",
@@ -42,20 +41,33 @@ def prepare(r):
     task = next((t for t in suite_api.CAT()["tasks"] if t["id"] == r["task"]), None)
     if not task:
         raise ValueError("Unknown tool")
-    values = dict(r.get("inputs", {}))
+    inputs = r.get("inputs", {})
+    if not isinstance(inputs, dict):
+        raise ValueError("Expected tool inputs by field name")
+    values = dict(inputs)
     known = {f["key"] for f in task["fields"]}
-    if set(values) - known:
+    accepted_keys = known | ({"checked_folder"} if task["id"] == "import" else set())
+    if set(values) - accepted_keys:
         raise ValueError("Unknown input field")
     sources = source_fields(task)
     phase = r.get("phase", "ready")
     errors = []
     missing = []
     files = []
-    registered = {
-        str(Path(x["path"]).resolve()): x for x in source_store.listing(person)
-    }
+    rows = source_store.listing(person)
+    registered = {Path(x["path"]).resolve(): x for x in rows}
+    profile_base = (source_store.ROOT / "Profiles").resolve()
+    if task["id"] == "import" and "checked_folder" in values:
+        try:
+            checks = security_paths.local_path(values["checked_folder"])
+            if checks != security_paths.job(suite_api.ROOT, person, checks.name):
+                raise ValueError("Select an inspection from this profile.")
+            if not security_paths.contained(checks, "inspection.json").is_file():
+                raise ValueError("Select a completed file inspection.")
+            values["checked_folder"] = str(checks)
+        except (ValueError, OSError) as error:
+            errors.append({"field": "checked_folder", "message": str(error)})
     if task["id"] == "best_dataset":
-        rows = source_store.listing(person)
         builds = {
             x["build"]
             for x in rows
@@ -99,11 +111,17 @@ def prepare(r):
         if phase == "sources" and k not in sources:
             continue
         if f.get("required") and (
-            not v or v in ("Please select", "Unknown") if isinstance(v, str) else not v
+            not v or (isinstance(v, str) and (not v.strip() or v == "Please select"))
         ):
             missing.append({"field": k, "label": f["label"]})
             continue
         if not v:
+            continue
+        if f.get("multi"):
+            if isinstance(v, str):
+                v = values[k] = [v]
+        elif not isinstance(v, str):
+            errors.append({"field": k, "message": "Expected a single value"})
             continue
         if f["kind"] == "choice" and v not in f["choices"]:
             errors.append({"field": k, "message": "Invalid choice"})
@@ -121,6 +139,16 @@ def prepare(r):
                         {"field": k, "message": "File/folder is not available"}
                     )
                     continue
+                if p.is_relative_to(profile_base):
+                    parts = p.relative_to(profile_base).parts
+                    if not parts or parts[0] != person:
+                        errors.append(
+                            {
+                                "field": k,
+                                "message": "File or folder belongs to another profile.",
+                            }
+                        )
+                        continue
                 if f["kind"] == "folder":
                     continue
                 meta = workflow_sources.metadata(str(p))
@@ -143,19 +171,7 @@ def prepare(r):
                             }
                         )
                 role = workflow_sources.ROLES.get(task["id"], {}).get(k)
-                reg = registered.get(str(p.resolve()), {})
-                profile_base = (source_store.ROOT / "Profiles").resolve()
-                if (
-                    p.resolve().is_relative_to(profile_base)
-                    and p.resolve().relative_to(profile_base).parts[0] != person
-                ):
-                    errors.append(
-                        {
-                            "field": k,
-                            "message": "File belongs to another profile folder.",
-                        }
-                    )
-                    continue
+                reg = registered.get(p, {})
                 row = dict(
                     reg, **meta, available=True, qc_color=reg.get("qc_color", "orange")
                 )

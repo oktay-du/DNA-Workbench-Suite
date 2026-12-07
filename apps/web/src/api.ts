@@ -19,14 +19,32 @@ function failureMessage(payload: Partial<ExecuteResult>, response: Response, fal
   return fallback;
 }
 
-function readStreamEvent(line: string): StreamEvent {
+function parseStreamLine(line: string): unknown {
   try {
-    const event = JSON.parse(line) as StreamEvent | null;
-    if (event && typeof event.event === "string" && event.event) return event;
+    return JSON.parse(line);
   } catch {
-    // A malformed frame and an invalid event envelope fail the same way.
+    throw new Error("Invalid local report event.");
   }
-  throw new Error("Invalid local report event.");
+}
+
+function reportEvents(value: unknown): unknown[] {
+  const events = (value as { events?: unknown } | null)?.events;
+  if (!Array.isArray(events)) throw new Error("Invalid local report stream.");
+  return events;
+}
+
+function validateReportEvent(input: unknown, person: string): StreamEvent {
+  const event = input as StreamEvent | null;
+  const validSource = (item: ReportSource) => Boolean(item && item.person === person &&
+    typeof item.job === "string" && typeof item.task === "string");
+  if (!event || typeof event.event !== "string" || !event.event ||
+      (event.person !== undefined && event.person !== person) ||
+      [event.text, event.answer, event.detail].some((value) => value !== undefined && typeof value !== "string") ||
+      (event.source !== undefined && !validSource(event.source)) ||
+      (event.sources !== undefined && (!Array.isArray(event.sources) || !event.sources.every(validSource)))) {
+    throw new Error("Invalid local report event.");
+  }
+  return event;
 }
 
 export type ReportSource = {
@@ -83,7 +101,7 @@ export type ExecuteTransport = (
 
 type ReportTransport = (
   args: { person: string; question: string; use_memory: boolean },
-  onEvent: (event: StreamEvent) => void,
+  onEvent: (event: unknown) => void,
 ) => Promise<void>;
 
 export type SuiteClientOptions = {
@@ -164,12 +182,23 @@ export class SuiteClient {
   }
 
   async streamReport(person: string, question: string, onEvent: (event: StreamEvent) => void, useMemory = false): Promise<void> {
+    const deliver = (event: unknown) => onEvent(validateReportEvent(event, person));
     if (this.reportTransport) {
-      return this.reportTransport({ person, question, use_memory: useMemory }, onEvent);
+      let failure: { error: unknown } | undefined;
+      await this.reportTransport({ person, question, use_memory: useMemory }, (event) => {
+        if (failure) return;
+        try {
+          deliver(event);
+        } catch (error) {
+          // A native channel callback is outside the invoking promise.
+          failure = { error };
+        }
+      });
+      if (failure) throw failure.error;
+      return;
     }
     if (this.transport) {
-      const { events } = await this.reportStream(person, question, useMemory);
-      events.forEach(onEvent);
+      reportEvents(await this.reportStream(person, question, useMemory)).forEach(deliver);
       return;
     }
     const response = await this.fetchImpl(`${this.baseUrl}/agent/report-stream`, {
@@ -182,8 +211,7 @@ export class SuiteClient {
       const payload = await readEnvelope(response);
       if (payload.code === "UNKNOWN_ENDPOINT") {
         if (useMemory) throw new Error("Saved AI context requires an updated local workspace service.");
-        const { events } = await this.reportStream(person, question);
-        events.forEach(onEvent);
+        reportEvents(await this.reportStream(person, question)).forEach(deliver);
         return;
       }
       throw new Error(failureMessage(payload, response, "Unable to open the local report stream."));
@@ -201,7 +229,7 @@ export class SuiteClient {
           throw new Error("Oversized local report event.");
         }
         for (const line of lines) {
-          if (line.trim()) onEvent(readStreamEvent(line));
+          if (line.trim()) deliver(parseStreamLine(line));
         }
       }
       if (pending.trim()) throw new Error("Incomplete local report event.");
@@ -261,7 +289,7 @@ export function tauriExecuteTransport(invoke: TauriInvoke): ExecuteTransport {
 }
 
 export function tauriReportTransport(invoke: TauriInvoke): ReportTransport | undefined {
-  type EventChannel = new (onEvent: (event: StreamEvent) => void) => unknown;
+  type EventChannel = new (onEvent: (event: unknown) => void) => unknown;
   const Channel = (globalThis as {
     __TAURI__?: { core?: { Channel?: EventChannel } };
   }).__TAURI__?.core?.Channel;
@@ -273,8 +301,8 @@ export function tauriReportTransport(invoke: TauriInvoke): ReportTransport | und
       if (error !== "REPORT_STREAM_UNSUPPORTED") throw error;
       if (args.use_memory) throw new Error("Saved AI context requires an updated local workspace service.");
       const { person, question } = args;
-      const result = await tauriExecuteTransport(invoke)("ai.report_stream", { person, question }) as { events: StreamEvent[] };
-      result.events.forEach(onEvent);
+      const result = await tauriExecuteTransport(invoke)("ai.report_stream", { person, question });
+      reportEvents(result).forEach(onEvent);
     }
   };
 }

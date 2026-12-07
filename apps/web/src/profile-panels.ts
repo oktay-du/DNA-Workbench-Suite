@@ -9,7 +9,7 @@ export type PanelContext = {
   guard: (operation: () => Promise<void>) => Promise<void>;
   t: (key: string) => string;
   localize: (element: HTMLElement) => void;
-  profilesChanged: () => Promise<void>;
+  profilesChanged: (preferred?: string) => Promise<void>;
   showJob: (job: string) => Promise<void>;
   openWorkflow: (task: string, prefill?: Record<string, string | string[]>, forceRerun?: boolean) => void;
   pick: (directory: boolean, multiple: boolean) => Promise<string | string[] | null>;

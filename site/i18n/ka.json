@@ -58,5 +58,6 @@
   "t59": "DNA Workbench ენის ამომრჩევი დროშებით და ენების სახელებით საკუთარ სკრიპტებში",
   "t60": "ხელმისაწვდომი ინტერფეისის ენები",
   "t61": "Buy Me a Coffee შემოწირულობის QR კოდი",
-  "t62": "გაუშვით Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT და სხვა არჩევითი სამუშაო პროცესები ადგილობრივად. Windows x64-ზე DeepVariant-ს შეუძლია NVIDIA CUDA-ს გამოყენება Docker Desktop-ის მეშვეობით."
+  "t62": "გაუშვით Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT და სხვა არჩევითი სამუშაო პროცესები ადგილობრივად. Windows x64-ზე DeepVariant-ს შეუძლია NVIDIA CUDA-ს გამოყენება Docker Desktop-ის მეშვეობით.",
+  "platformPriority": "Windows x64 (AMD64, AMD-ისა და Intel-ის პროცესორები) მთავარი დესკტოპის პლატფორმაა. Linux-ის, macOS-ისა და ARM-ის პაკეტები თავსებადობის წინასწარი ვერსიებია. ჩატარებული ტესტები იხილეთ გამოშვების შენიშვნებში."
 }

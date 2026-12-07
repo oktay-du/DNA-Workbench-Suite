@@ -245,7 +245,8 @@ export function workflowPanel(options: Options) {
       const reviewedRevision = revision;
       const person = options.person();
       const result = await options.client.execute<{
-        accepted: boolean; missing: Array<{ field: string; label: string }>; errors: Array<{ field: string; message: string }>;
+        accepted: boolean; inputs: Prefill;
+        missing: Array<{ field: string; label: string }>; errors: Array<{ field: string; message: string }>;
       }>("tool.inputs", { person, task: current.id, inputs: { ...values }, phase: "ready" });
       if (revision !== reviewedRevision || options.person() !== person) return;
       if (!result.accepted) {
@@ -259,6 +260,14 @@ export function workflowPanel(options: Options) {
         reviewIssues = [...result.missing.map((item) => item.label), ...result.errors.map((item) => item.message)];
         status.textContent = reviewIssues.map(options.translate).join(" · ");
         return;
+      }
+      for (const [key, value] of Object.entries(result.inputs ?? {})) {
+        const control = inputs.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+          "#workflow-field-" + CSS.escape(key),
+        );
+        if (!control) continue;
+        values[key] = value;
+        control.value = Array.isArray(value) ? value.join("\n") : value;
       }
       reviewed = true;
       say(status, "Inputs accepted. Complete only remaining requirements.");
