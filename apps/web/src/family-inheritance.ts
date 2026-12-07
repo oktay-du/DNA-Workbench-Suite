@@ -120,9 +120,14 @@ export function inheritancePanel(context: PanelContext) {
   return {
     fields, refreshLabels,
     update(people: ProfilePerson[]) {
+      const before = [parentA.value, parentB.value, child.value];
       fillFamilySelect(parentA, people, context.person());
       fillFamilySelect(parentB, people);
       fillFamilySelect(child, people);
+      if ([parentA.value, parentB.value, child.value].some((value, index) => value !== before[index])) {
+        status.replaceChildren();
+        result.replaceChildren();
+      }
     },
     reset() {
       form.reset();

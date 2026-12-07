@@ -9,7 +9,7 @@ import {
 import { mountApp } from "./ui";
 
 type HostStatus = {
-  control?: { url?: string } | null;
+  control?: { url?: string; has_token?: boolean } | null;
   error?: string | null;
   bridge?: boolean;
 };
@@ -20,13 +20,19 @@ async function boot(): Promise<void> {
 
   const invoke = tauriInvoke();
   if (invoke) {
-    const status = (await invoke("host_status")) as HostStatus;
-    if (!status.control) {
+    let status: HostStatus | null;
+    try {
+      status = (await invoke("host_status")) as HostStatus | null;
+    } catch {
+      status = null;
+    }
+    const control = status?.control;
+    if (typeof control?.url !== "string" || !control.url.trim() || control.has_token === false) {
       root.replaceChildren();
       const panel = document.createElement("main");
       panel.className = "workspace";
       const heading = document.createElement("h1");
-      heading.textContent = "Start the local workspace";
+      heading.textContent = status ? "Start the local workspace" : "The local workspace could not be reached";
       const message = document.createElement("p");
       message.textContent =
         "Open DNA_Launcher.exe. When the workspace is ready, reconnect this preview. For headless use, start dna_cli.py serve.";

@@ -50,6 +50,47 @@ describe("SuiteClient", () => {
     await expect(client.ask("DEMO_Alex", "hello")).rejects.toThrow("Invalid local session.");
   });
 
+  function responseClient(body: BodyInit, status = 200): SuiteClient {
+    const fetchImpl = (async () => new Response(body, { status })) as typeof fetch;
+    return new SuiteClient({ token: "synthetic", fetchImpl });
+  }
+
+  test("reports HTTP errors with non-JSON bodies on both command endpoints", async () => {
+    await expect(responseClient("<html>Unavailable</html>", 503).sampleCreate())
+      .rejects.toThrow("HTTP 503");
+    await expect(responseClient("<html>Unavailable</html>", 502).streamReport("DEMO_Alex", "hello", () => {}))
+      .rejects.toThrow("HTTP 502");
+  });
+
+  test("rejects explicit command failures without an error message", async () => {
+    await expect(responseClient('{"ok":false,"result":{"unexpected":true}}').sampleCreate())
+      .rejects.toThrow("Command failed");
+  });
+
+  test("rejects malformed success responses while allowing a null result", async () => {
+    for (const body of ["null", "{}", "no JSON"]) {
+      await expect(responseClient(body).sampleCreate()).rejects.toThrow("Invalid local workspace response");
+    }
+    await expect(responseClient('{"result":null}').sampleCreate()).resolves.toBeNull();
+  });
+
+  test("ignores blank CRLF frames and trailing whitespace", async () => {
+    const events: string[] = [];
+    await responseClient('  \r\n{"event":"done"}\r\n\t').streamReport("DEMO_Alex", "hello", (event) => {
+      events.push(event.event);
+    });
+    expect(events).toEqual(["done"]);
+  });
+
+  test("rejects malformed report events before notifying the caller", async () => {
+    for (const line of ['null', '{}', '{"event":42}', '{broken']) {
+      const events: string[] = [];
+      await expect(responseClient(line + "\n").streamReport("DEMO_Alex", "hello", (event) => events.push(event.event)))
+        .rejects.toThrow("Invalid local report event");
+      expect(events).toEqual([]);
+    }
+  });
+
   test("delivers an incremental report event before the response closes", async () => {
     const encoder = new TextEncoder();
     let body: ReadableStreamDefaultController<Uint8Array>;

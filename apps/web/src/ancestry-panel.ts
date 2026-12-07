@@ -9,6 +9,8 @@ type Evidence = {
 };
 type Reading = { results: Array<{ id: string; person: string; data: Evidence }> };
 const MAX_IMPORT = 2 * 1024 * 1024;
+const objectRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === "object" && !Array.isArray(value));
 
 export function ancestryPanel(context: PanelContext) {
   const { panel, fields } = profilePanel("Ancestry & traits");
@@ -26,21 +28,37 @@ export function ancestryPanel(context: PanelContext) {
   const submit = actionButton("Import", () => void context.guard(async () => {
     if (!candidate || !confirm.checked || owner !== context.person()) return;
     const evidence = candidate;
+    confirm.checked = false;
+    syncImport();
+    const imported = await context.client.execute<{ id: string }>("visual.import", { ...evidence, person: owner });
+    file.value = "";
     clearImport();
-    await context.client.execute("visual.import", { ...evidence, person: owner });
-    await load();
+    await load(imported.id);
   }));
   const inspectFile = actionButton("Review changes", () => void context.guard(async () => {
     const input = file.files?.[0];
     if (!input) return;
     clearImport();
     if (input.size > MAX_IMPORT) throw new Error(context.t("File too large."));
-    const parsed = JSON.parse(await input.text()) as Evidence;
-    if (!parsed || typeof parsed !== "object" ||
+    let parsed: Evidence;
+    try {
+      parsed = JSON.parse(await input.text()) as Evidence;
+    } catch {
+      throw new Error("Invalid JSON");
+    }
+    if (!objectRecord(parsed) ||
         ![parsed.provider, parsed.model, parsed.version].every((value) => typeof value === "string" && value.trim())) {
       throw new Error(context.t("Specify source, model and version / data status; expressly mark unknown information as unknown."));
     }
     const { provider, model, version, data_date, source_note, regions, traits, comparability, quality, source_root_sha256 } = parsed;
+    if ((regions !== undefined && (!Array.isArray(regions) || !regions.every(objectRecord))) ||
+        [traits, comparability, quality].some((item) => item !== undefined && !objectRecord(item)) ||
+        [data_date, source_note, source_root_sha256].some((item) => item !== undefined && typeof item !== "string")) {
+      throw new Error("Invalid file format.");
+    }
+    if (!regions?.length && (!traits || !Object.keys(traits).length)) {
+      throw new Error("No source or characteristic data are included.");
+    }
     candidate = { provider, model, version, data_date, source_note, regions, traits, comparability, quality, source_root_sha256 };
     owner = context.person();
     review.textContent = [provider, model, version, source_note].filter(Boolean).join(" · ");
@@ -51,6 +69,7 @@ export function ancestryPanel(context: PanelContext) {
   fields.append(refresh, records, sections, importPanel);
 
   function syncImport(): void {
+    inspectFile.disabled = !file.files?.length;
     confirm.disabled = !candidate;
     submit.disabled = !candidate || !confirm.checked;
   }
@@ -79,7 +98,7 @@ export function ancestryPanel(context: PanelContext) {
     }
     context.localize(sections);
   }
-  async function load(): Promise<void> {
+  async function load(preferred = records.value): Promise<void> {
     const person = context.person();
     const result = await context.client.execute<Reading>("visual.read", { person });
     reports = result.results.filter((report) => report.person === person);
@@ -87,6 +106,7 @@ export function ancestryPanel(context: PanelContext) {
       value: id, text: [data.provider, data.model, data.version, data.data_date].filter(Boolean).join(" · "),
     })));
     if (!reports.length) records.append(el("option", { label: "No completed result yet.", value: "" }));
+    if (reports.some((report) => report.id === preferred)) records.value = preferred;
     context.localize(records);
     render();
   }

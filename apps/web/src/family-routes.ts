@@ -16,7 +16,7 @@ function choices(labels: Record<string, string>): HTMLOptionElement[] {
 }
 
 export function fillFamilySelect(select: HTMLSelectElement, people: ProfilePerson[], preferred = ""): void {
-  const selected = select.value || preferred;
+  const selected = people.some((person) => person.id === select.value) ? select.value : preferred;
   select.replaceChildren(el("option", { value: "", label: "Select profile" }),
     ...people.map((person) => el("option", { value: person.id, text: person.label || person.name || person.id })));
   if (people.some((person) => person.id === selected)) select.value = selected;
@@ -64,9 +64,12 @@ export function familyRoutes(context: PanelContext, nameFor: (id: string) => str
     const person = context.person();
     const lines = await context.client.execute<Lines>("family.lines", { person });
     if (person !== context.person()) return;
+    const lineage = (ids: string[]) => ids.length > 1
+      ? familyPath(ids, nameFor)
+      : el("span", { className: "muted", label: "No results yet." });
     lineResult.replaceChildren(
-      el("div", {}, [el("strong", { label: "Maternal lineage" }), " · ", familyPath(lines.maternal, nameFor)]),
-      el("div", {}, [el("strong", { label: "Paternal lineage" }), " · ", familyPath(lines.paternal, nameFor)]),
+      el("div", {}, [el("strong", { label: "Maternal lineage" }), " · ", lineage(lines.maternal)]),
+      el("div", {}, [el("strong", { label: "Paternal lineage" }), " · ", lineage(lines.paternal)]),
       el("p", { className: "muted", label: lines.note }),
     );
     context.localize(lineResult);
@@ -116,7 +119,8 @@ export function familyRoutes(context: PanelContext, nameFor: (id: string) => str
         if (route.anchor !== current && route.target !== current) continue;
         let path: unknown;
         try { path = JSON.parse(route.path); } catch { continue; }
-        if (!Array.isArray(path) || !path.every((id) => typeof id === "string")) continue;
+        if (!Array.isArray(path) || path.length < 2 || !path.every((id) => typeof id === "string" && id) ||
+            path[0] !== route.anchor || path.at(-1) !== route.target) continue;
         routeList.append(el("li", {}, [
           el("div", {}, [el("strong", { label: RELATIONS[route.relation] ?? route.relation }), " · ",
             el("span", { label: SIDE[route.side] ?? SIDE.unknown })]),

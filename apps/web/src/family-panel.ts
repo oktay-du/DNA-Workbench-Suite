@@ -24,14 +24,16 @@ export function familyPanel(context: PanelContext) {
     ...Object.entries(ROLES).map(([value, label]) => el("option", { value, label })),
   ]);
   const note = el("input", { type: "text", maxlength: "400" });
+  const linkButton = el("button", { type: "submit", label: "Link", disabled: "" });
   const form = el("form", { className: "workflow-inputs" }, [
     labeledInput("Person / profile", personFrom), labeledInput("Comparison profile", personTo),
     labeledInput("Relationship", role), labeledInput("Note", note),
-    el("button", { type: "submit", label: "Link" }),
+    linkButton,
   ]);
   const newProfile = el("input", { type: "text", required: "", maxlength: "160" });
+  const create = el("button", { type: "submit", label: "Create an empty profile", disabled: "" });
   const hypothesis = el("form", { className: "workflow-inputs" }, [
-    labeledInput("Profile name:", newProfile), el("button", { type: "submit", label: "Create an empty profile" }),
+    labeledInput("Profile name:", newProfile), create,
   ]);
   const relationDetails = el("details", {}, [el("summary", { label: "Relationship" }), form, hypothesis]);
   let graph: Family | undefined;
@@ -42,6 +44,17 @@ export function familyPanel(context: PanelContext) {
 
   const routes = familyRoutes(context, nameFor, load);
   const inheritance = inheritancePanel(context);
+
+  function syncLink(): void {
+    const same = !!personFrom.value && personFrom.value === personTo.value;
+    linkButton.disabled = same || !personFrom.value || !personTo.value || !role.value;
+    status.replaceChildren(...(same ? [el("span", { label: "Select two different profiles." })] : []));
+    context.localize(status);
+  }
+
+  function syncCreate(): void {
+    create.disabled = !newProfile.value.trim();
+  }
 
   function render(): void {
     const focus = context.person();
@@ -62,24 +75,24 @@ export function familyPanel(context: PanelContext) {
         remove,
       ]));
     }
+    if (graph && !list.childElementCount) list.append(el("li", { label: "No results yet." }));
     context.localize(panel);
   }
   async function load(): Promise<void> {
     graph = await context.client.execute<Family>("family.read");
     fillFamilySelect(personFrom, graph.people);
     fillFamilySelect(personTo, graph.people, context.person());
+    syncLink();
     routes.update(graph.people, graph.routes ?? []);
     inheritance.update(graph.people);
     render();
   }
   const refresh = actionButton("Refresh view", () => void context.guard(load));
+  form.addEventListener("input", syncLink);
+  newProfile.addEventListener("input", syncCreate);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!personFrom.value || !personTo.value || !role.value) return;
-    if (personFrom.value === personTo.value) {
-      status.textContent = context.t("Select two different profiles.");
-      return;
-    }
+    if (linkButton.disabled) return;
     void context.guard(async () => {
       await context.client.execute("family.link", { a: personFrom.value, b: personTo.value, kind: role.value, note: note.value.trim() });
       note.value = "";
@@ -93,6 +106,7 @@ export function familyPanel(context: PanelContext) {
     void context.guard(async () => {
       await context.client.execute("family.hypothesis", { label: newProfile.value.trim() });
       newProfile.value = "";
+      syncCreate();
       await context.profilesChanged();
       await load();
     });
@@ -110,7 +124,8 @@ export function familyPanel(context: PanelContext) {
       role.value = "";
       note.value = "";
       newProfile.value = "";
-      status.textContent = "";
+      syncLink();
+      syncCreate();
       render();
     },
   };

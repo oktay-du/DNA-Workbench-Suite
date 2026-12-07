@@ -2,9 +2,32 @@
 
 export type ExecuteResult<T = unknown> = {
   result: T;
+  ok?: boolean;
   error?: string;
   code?: string;
 };
+
+async function readEnvelope<T>(response: Response): Promise<Partial<ExecuteResult<T>>> {
+  const value: unknown = await response.json().catch(() => null);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Partial<ExecuteResult<T>>;
+}
+
+function failureMessage(payload: Partial<ExecuteResult>, response: Response, fallback: string): string {
+  if (typeof payload.error === "string" && payload.error) return payload.error;
+  if (!response.ok) return response.statusText || `${fallback} (HTTP ${response.status})`;
+  return fallback;
+}
+
+function readStreamEvent(line: string): StreamEvent {
+  try {
+    const event = JSON.parse(line) as StreamEvent | null;
+    if (event && typeof event.event === "string" && event.event) return event;
+  } catch {
+    // A malformed frame and an invalid event envelope fail the same way.
+  }
+  throw new Error("Invalid local report event.");
+}
 
 export type ReportSource = {
   person: string;
@@ -114,11 +137,12 @@ export class SuiteClient {
         request_id: crypto.randomUUID(),
       }),
     });
-    const payload = (await response.json()) as ExecuteResult<T>;
-    if (!response.ok || payload.error) {
-      throw new Error(payload.error || response.statusText || "Command failed");
+    const payload = await readEnvelope<T>(response);
+    if (!response.ok || payload.ok === false || payload.error) {
+      throw new Error(failureMessage(payload, response, "Command failed"));
     }
-    return payload.result;
+    if (!("result" in payload)) throw new Error("Invalid local workspace response.");
+    return payload.result as T;
   }
 
   workspaceSnapshot(): Promise<{
@@ -155,14 +179,14 @@ export class SuiteClient {
       cache: "no-store",
     });
     if (!response.ok) {
-      const payload = (await response.json()) as ExecuteResult;
+      const payload = await readEnvelope(response);
       if (payload.code === "UNKNOWN_ENDPOINT") {
         if (useMemory) throw new Error("Saved AI context requires an updated local workspace service.");
         const { events } = await this.reportStream(person, question);
         events.forEach(onEvent);
         return;
       }
-      throw new Error(payload.error || "Unable to open the local report stream.");
+      throw new Error(failureMessage(payload, response, "Unable to open the local report stream."));
     }
     if (!response.body) throw new Error("Local report stream body missing.");
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -177,10 +201,10 @@ export class SuiteClient {
           throw new Error("Oversized local report event.");
         }
         for (const line of lines) {
-          if (line) onEvent(JSON.parse(line) as StreamEvent);
+          if (line.trim()) onEvent(readStreamEvent(line));
         }
       }
-      if (pending) throw new Error("Incomplete local report event.");
+      if (pending.trim()) throw new Error("Incomplete local report event.");
     } finally {
       await reader.cancel().catch(() => {});
       reader.releaseLock();

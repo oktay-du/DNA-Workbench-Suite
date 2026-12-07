@@ -117,6 +117,8 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     className: "secondary",
     label: "Unload model",
   });
+  const aiFeedback = el("pre", { className: "job-output muted", role: "status", hidden: "" });
+  const reconnect = el("button", { type: "button", label: "Reconnect", hidden: "" });
   const pickedPaths = el("p", { className: "muted", id: "picked-paths", role: "status" });
   const classicPanel = el("details", {}, [el("summary", { label: "Classic workspace" })]);
   const classicRoute = el("select", { "aria-label": "Classic workspace" });
@@ -153,6 +155,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     question,
     el("div", { className: "actions" }, [loadMeta, searchBtn, askBtn, streamBtn]),
     el("div", { className: "actions" }, [sampleCreateBtn, aiStatusBtn, aiStopBtn]),
+    aiFeedback, reconnect,
     memoryPanel,
     classicPanel,
     el("div", { className: "actions" }, [pickFolderBtn, pickFilesBtn, clearPickedFilesBtn, inspectFilesBtn]),
@@ -177,8 +180,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   const resultRead = el("button", { type: "button", label: "View saved result", disabled: "" });
   const resultTools = el("div", { hidden: "" }, [resultChoices, resultRead]);
   const jobOutput = el("pre", { className: "job-output", "aria-live": "polite" });
+  const jobFeedback = el("p", { className: "muted", role: "status" });
   const reportOutput = el("div");
-  jobFields.append(jobChoices, el("div", { className: "actions" }, [jobRefresh, jobInspect, jobCancel]), resultTools, jobOutput, reportOutput);
+  jobFields.append(jobChoices, el("div", { className: "actions" }, [jobRefresh, jobInspect, jobCancel]), jobFeedback, jobOutput, resultTools, reportOutput);
   jobsPanel.append(jobFields);
   const workflows = workflowPanel({
     client,
@@ -216,9 +220,11 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   let actionBusy = false;
   let stopBusy = false;
   let streamGeneration = 0;
+  let streaming = false;
   let saved: MemoryEntry[] = [];
   let lastExchange = "";
   let jobs: JobRow[] = [];
+  const cancellationRequested = new Set<string>();
   let pickedFiles: string[] = [];
   let inspectionJob = "";
   let selectionLimitExceeded = false;
@@ -254,6 +260,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   function syncControls(): void {
     const busy = actionBusy || stopBusy;
     syncReportControls();
+    reconnect.disabled = busy;
     sampleCreateBtn.disabled = busy;
     aiStatusBtn.disabled = busy;
     const canPick = !busy && Boolean(selectedPerson());
@@ -418,6 +425,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     renderPickedPaths();
     applyTheme();
     applyLabels();
+    renderMemoryChoices();
     workflows.refreshLabels();
     files.refreshLabels();
     intake.refreshLabels();
@@ -498,13 +506,20 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   function syncJobSelection(reset = true): void {
     const row = jobs.find((job) => job.job === jobChoices.value);
     jobInspect.disabled = !row;
-    jobCancel.disabled = !row || !/^(running|queued|preparing)$/i.test(row.status ?? "");
+    jobCancel.disabled = !row || cancellationRequested.has(row.job) || !/^(running|queued|preparing)$/i.test(row.status ?? "");
     if (!reset) return;
     resultChoices.replaceChildren();
     reportOutput.replaceChildren();
     resultRead.disabled = true;
     resultTools.hidden = true;
     jobOutput.textContent = row ? jobSummary(row) : "";
+    renderJobFeedback();
+  }
+
+  function renderJobFeedback(): void {
+    jobFeedback.textContent = cancellationRequested.has(jobChoices.value)
+      ? t("Request cancellation") + " · " + t("Refresh status")
+      : "";
   }
 
   function jobSummary(row: JobRow): string {
@@ -523,10 +538,15 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     const result = await client.execute<{ jobs: JobRow[] }>("job.list", { person });
     if (selectedPerson() !== person) return;
     jobs = result.jobs;
+    for (const requested of cancellationRequested) {
+      const row = jobs.find((job) => job.job === requested);
+      if (!row || !/^(running|queued|preparing)$/i.test(row.status ?? "")) cancellationRequested.delete(requested);
+    }
     jobChoices.replaceChildren(el("option", { value: "", label: jobs.length ? "Job" : "No jobs available yet." }),
       ...jobs.map((row) => el("option", { value: row.job, text: jobLabel(row) })));
     jobChoices.value = jobs.some((row) => row.job === wanted) ? wanted : "";
     syncJobSelection(!jobChoices.value || jobChoices.value !== previous || Boolean(onlySummary));
+    renderJobFeedback();
     applyLabels(jobChoices);
   }
 
@@ -544,7 +564,6 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   jobChoices.addEventListener("change", () => syncJobSelection());
   resultChoices.addEventListener("change", () => {
     reportOutput.replaceChildren();
-    jobOutput.textContent = "";
   });
   jobRefresh.addEventListener("click", () => withGuard(loadJobs));
   jobInspect.addEventListener("click", () => withGuard(async () => {
@@ -559,8 +578,10 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     const row = jobs.find((job) => job.job === jobChoices.value);
     if (row && result.status?.status) {
       row.status = result.status.status;
+      if (!/^(running|queued|preparing)$/i.test(row.status)) cancellationRequested.delete(job);
       jobChoices.selectedOptions[0].textContent = jobLabel(row);
       syncJobSelection(false);
+      renderJobFeedback();
     }
     jobOutput.textContent = [JSON.stringify(result.status, null, 2), result.log, result.errors].filter(Boolean).join("\n\n");
     const artifacts = new Set((result.artifacts ?? []).map(({ name }) => name)
@@ -599,38 +620,63 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}">` + previewStyle + result.text;
       reportOutput.append(frame);
     }
-    jobOutput.textContent = [html ? "" : result.text, message].filter(Boolean).join("\n\n");
+    const text = [html ? "" : result.text, message].filter(Boolean).join("\n\n");
+    if (text) reportOutput.append(el("pre", { className: "job-output", "aria-live": "polite", text }));
   }));
   jobCancel.addEventListener("click", () => {
     if (!window.confirm(t("Request cancellation"))) return;
     void withGuard(async () => {
-      await client.execute("job.cancel", { person: selectedPerson(), job: jobChoices.value });
+      const job = jobChoices.value;
+      await client.execute("job.cancel", { person: selectedPerson(), job });
+      cancellationRequested.add(job);
+      syncJobSelection(false);
+      renderJobFeedback();
       await loadJobs();
-      jobOutput.textContent = t("Request cancellation") + " · " + t("Refresh status");
     });
   });
+
+  function syncNote(): void {
+    const existing = saved.find((entry) => entry.id === memoryList.value);
+    const text = memoryText.value.trim();
+    saveNote.disabled = !text || text === existing?.text;
+  }
 
   function selectMemory(id = ""): void {
     memoryList.value = id;
     memoryText.value = saved.find((row) => row.id === id)?.text ?? "";
     removeMemory.disabled = !id;
     saveExchange.disabled = !lastExchange;
+    syncNote();
   }
 
-  async function loadMemory(id = ""): Promise<void> {
+  function renderMemoryChoices(): void {
+    const selected = memoryList.value;
+    memoryList.replaceChildren(el("option", { value: "", label: "New note" }), ...saved.map((row) =>
+      el("option", { value: row.id, text: `${t(row.kind === "exchange" ? "Unconfirmed exchange" : "Note")} · ${row.text.slice(0, 42)}` }),
+    ));
+    if (saved.some((row) => row.id === selected)) memoryList.value = selected;
+    applyLabels(memoryList);
+  }
+
+  async function loadMemory(id?: string): Promise<void> {
+    const selected = memoryList.value;
+    const draft = memoryText.value;
+    const dirty = draft !== (saved.find((entry) => entry.id === selected)?.text ?? "");
     const result = await client.execute<{ entries: MemoryEntry[] }>("ai.memory.list", { person: selectedPerson() });
     saved = result.entries;
-    memoryList.replaceChildren(el("option", { value: "", label: "New note" }), ...saved.map((row) =>
-      el("option", { value: row.id, text: `${row.kind === "exchange" ? "Unconfirmed exchange" : "Note"} · ${row.text.slice(0, 42)}` }),
-    ));
-    applyLabels(memoryList);
-    selectMemory(id);
+    renderMemoryChoices();
+    const available = (candidate: string) => saved.some((entry) => entry.id === candidate);
+    selectMemory(id ?? (available(selected) ? selected : ""));
+    if (id === undefined && dirty && (!selected || available(selected))) memoryText.value = draft;
+    syncNote();
   }
 
   loadOnOpen(memoryPanel, loadMemory);
   memoryList.addEventListener("change", () => selectMemory(memoryList.value));
+  memoryText.addEventListener("input", syncNote);
   newNote.addEventListener("click", () => selectMemory());
   saveNote.addEventListener("click", () => withGuard(async () => {
+    if (saveNote.disabled) return;
     const selected = saved.find((row) => row.id === memoryList.value);
     const entry = await client.execute<{ id: string }>("ai.memory.save", {
       person: selectedPerson(), kind: selected?.kind ?? "note", text: memoryText.value,
@@ -650,7 +696,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     if (!entry || !window.confirm(t("Delete selected entry?"))) return;
     void withGuard(async () => {
       await client.execute("ai.memory.delete", { person: selectedPerson(), entry });
-      await loadMemory();
+      await loadMemory("");
     });
   });
   function clearProfileContext(): void {
@@ -662,6 +708,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     memoryList.replaceChildren();
     selectMemory();
     jobs = [];
+    cancellationRequested.clear();
     workflows.reset();
     for (const section of specialPanels) section.reset();
     pickedFiles = [];
@@ -831,27 +878,29 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   aiStatusBtn.addEventListener("click", () =>
     withGuard(async () => {
       const status = await client.aiStatus();
-      answer.textContent = JSON.stringify(status, null, 2);
-      sources.replaceChildren();
-      metaBox.replaceChildren(el("div", { text: "ai.status" }));
+      aiFeedback.textContent = JSON.stringify(status, null, 2);
+      aiFeedback.hidden = false;
     }),
   );
 
   aiStopBtn.addEventListener("click", () => {
     if (stopBusy) return;
-    streamGeneration += 1;
     void (async () => {
       showError("");
       stopBusy = true;
       syncControls();
       try {
         const stopped = await client.aiStop();
-        answer.textContent =
+        streamGeneration += 1;
+        if (streaming) {
+          answer.textContent = "";
+          sources.replaceChildren();
+        }
+        aiFeedback.textContent =
           typeof stopped === "undefined" || stopped === null
             ? "Local model runtime stop requested."
             : JSON.stringify(stopped, null, 2);
-        sources.replaceChildren();
-        metaBox.replaceChildren(el("div", { text: "ai.stop" }));
+        aiFeedback.hidden = false;
       } catch (err) {
         showError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -865,6 +914,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   streamBtn.addEventListener("click", () =>
     withGuard(async () => {
       const generation = streamGeneration;
+      const person = selectedPerson();
       const asked = question.value;
       const includeSaved = useMemory.checked;
       useMemory.checked = false;
@@ -872,18 +922,21 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
       saveExchange.disabled = true;
       let terminal = "";
       let failure = "";
+      streaming = true;
       answer.textContent = "";
       sources.replaceChildren();
       try {
-        await client.streamReport(selectedPerson(), asked, (event: StreamEvent) => {
-          if (generation !== streamGeneration) return;
+        await client.streamReport(person, asked, (event: StreamEvent) => {
+          if (generation !== streamGeneration || terminal || (event.person && event.person !== person)) return;
           if (event.event === "start") {
+            failure = "";
             answer.textContent = "";
             sources.replaceChildren();
           } else if (event.event === "token" && event.text) {
             answer.append(event.text);
           } else if (event.event === "done") {
             terminal = "done";
+            streaming = false;
             answer.textContent = event.answer ?? answer.textContent;
             lastExchange = `Question: ${asked}\n\nUnconfirmed answer: ${answer.textContent ?? ""}`;
             saveExchange.disabled = false;
@@ -895,29 +948,47 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
             failure = event.detail || "Local model failed.";
           } else if (event.event === "cancelled") {
             terminal = "cancelled";
+            streaming = false;
+            answer.textContent = t("Cancelled");
+            sources.replaceChildren();
           }
         }, includeSaved);
+        if (generation === streamGeneration && !terminal) {
+          throw new Error(failure || "The local report stream ended before completion.");
+        }
       } catch (err) {
-        if (generation === streamGeneration) throw err;
-      }
-      if (generation === streamGeneration && !terminal) {
-        throw new Error(failure || "The local report stream ended before completion.");
+        if (generation === streamGeneration && !terminal) {
+          answer.textContent = "";
+          sources.replaceChildren();
+          throw err;
+        }
+      } finally {
+        streaming = false;
       }
     }),
   );
 
-  void withGuard(async () => {
-    try {
-      await loadPresentation();
-    } catch {
-      // The preview can still connect to an older local workspace service.
-    }
-    await refreshPeople();
-    if (!selectedPerson()) {
-      showError(t("Create a profile first."));
-      return;
-    }
-    const document = await client.reportMetadata(selectedPerson());
-    renderReports(document);
-  });
+  function connectWorkspace(): void {
+    void withGuard(async () => {
+      try {
+        await loadPresentation();
+      } catch {
+        // The preview can still connect to an older local workspace service.
+      }
+      try {
+        await refreshPeople(selectedPerson());
+      } catch (error) {
+        reconnect.hidden = false;
+        throw error;
+      }
+      reconnect.hidden = true;
+      if (!selectedPerson()) {
+        showError("Create a profile first.");
+        return;
+      }
+      await loadProfileContext();
+    });
+  }
+  reconnect.addEventListener("click", connectWorkspace);
+  connectWorkspace();
 }
