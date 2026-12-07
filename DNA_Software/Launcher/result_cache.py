@@ -115,8 +115,15 @@ def fingerprint(root, person, task, values):
             ".fasta": (".fai",),
             ".fna": (".fai",),
         }.get(suffix, ())
-        if path.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
+        name = path.name.lower()
+        if name.endswith((".vcf.gz", ".vcf.bgz")):
             extensions = (".tbi", ".csi")
+        elif suffix in (".gz", ".bgz") and path.with_suffix("").suffix.lower() in (
+            ".fa",
+            ".fasta",
+            ".fna",
+        ):
+            extensions = (".fai", ".gzi")
         for extension in extensions:
             candidates = [path.with_name(path.name + extension)]
             if suffix in (".bam", ".cram"):

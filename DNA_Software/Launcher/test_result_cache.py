@@ -135,6 +135,23 @@ class ResultCacheTests(unittest.TestCase):
         self.assertTrue(updated["complete"])
         self.assertNotEqual(updated["key"], original["key"])
 
+    def test_compressed_reference_indexes_change_cache_identity(self):
+        source = self.root / "reference.fa.bgz"
+        source.write_bytes(b"synthetic fixture")
+        selection = dict(self.values, reference=str(source))
+        initial = rc.fingerprint(self.root, "P1", self.task, selection)
+        for extension in (".fai", ".gzi"):
+            index = source.with_name(source.name + extension)
+            index.write_bytes(b"synthetic index")
+            updated = rc.fingerprint(self.root, "P1", self.task, selection)
+            self.assertTrue(updated["complete"])
+            self.assertNotEqual(updated["key"], initial["key"])
+            index.unlink()
+            self.assertEqual(
+                rc.fingerprint(self.root, "P1", self.task, selection)["key"],
+                initial["key"],
+            )
+
     def test_existing_unrelated_import_does_not_change_explicit_selection(self):
         (self.root / "new-unselected.vcf").write_text("new")
         self.assertTrue(self.lookup()["verified"])
