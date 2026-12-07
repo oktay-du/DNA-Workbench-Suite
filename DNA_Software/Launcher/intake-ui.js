@@ -69,6 +69,7 @@ window.renderIntakePage = async function () {
   const buttons = el("div", "", "actions");
   async function choose(folder) {
     const paths = await pickFiles(!folder, folder);
+    if (epoch !== renderEpoch || owner !== currentPerson()) return;
     for (const p of paths) if (!selected.includes(p)) selected.push(p);
     list.textContent = selected.join("\n");
   }
@@ -82,6 +83,7 @@ window.renderIntakePage = async function () {
     button(
       "1 · " + t("Check all selected files"),
       async () => {
+        if (epoch !== renderEpoch || owner !== currentPerson()) return;
         const j = await call("intake.start", {
           person: owner,
           files: selected,

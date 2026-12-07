@@ -4,6 +4,7 @@ let taskPerson = "",
   sourcePlan = null,
   renderEpoch = 0,
   refreshEpoch = 0,
+  profileChangeEpoch = 0,
   refreshTaskResult = null,
   explicitRerun = false;
 function bestSelectionCard() {
@@ -2268,15 +2269,29 @@ $("task-dependencies").onclick = () =>
   native({ action: "suite-dependencies", task: selectedTask.id });
 $("profile").onchange = () =>
   run(async () => {
+    const main = $("main");
+    const change = ++profileChangeEpoch;
     const task = $("task-dialog").open ? selectedTask?.id : null;
-    if (task) $("task-dialog").close();
-    qualitySelection = null;
-    sourceEpoch++;
-    chatHistory = [];
-    importFiles = [];
-    inspection = null;
-    await refresh();
-    if (task) await openTask(task);
+    main.inert = true;
+    renderEpoch++;
+    try {
+      if (task) $("task-dialog").close();
+      qualitySelection = null;
+      sourceEpoch++;
+      chatHistory = [];
+      importFiles = [];
+      inspection = null;
+      await refresh();
+      if (change === profileChangeEpoch && task) await openTask(task);
+    } catch (error) {
+      if (change === profileChangeEpoch && state?.person && state.person !== currentPerson()) {
+        $("profile").value = state.person;
+        render();
+      }
+      throw error;
+    } finally {
+      if (change === profileChangeEpoch) main.inert = false;
+    }
   });
 $("theme-toggle").onclick = () =>
   run(() =>
