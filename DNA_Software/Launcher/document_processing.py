@@ -1,8 +1,8 @@
 """Local multilingual OCR and explicit-source-language translation of saved reports."""
 
 from pathlib import Path, PurePosixPath
-import csv, io, json, logging, os, platform, re, shutil, subprocess, sys, uuid, zipfile
-import family, hardware, network_io, profile_documents, profile_identity, source_store
+import contextlib, csv, io, json, logging, os, platform, re, shutil, subprocess, sys, uuid, zipfile
+import hardware, network_io, profile_documents, profile_identity, source_store
 from portable_paths import distro_name
 from system_tools import windows_executable
 
@@ -239,21 +239,27 @@ def wsl(*args, timeout=120):
     return p.stdout.decode("utf-8", errors="replace")
 
 
+@contextlib.contextmanager
 def pdf_pages(path):
     from pypdf import PdfReader
 
-    pages = PdfReader(str(path)).pages
-    if len(pages) > MAX_PDF_PAGES:
-        raise ValueError(
-            f"PDF limit is {MAX_PDF_PAGES} pages per report; split a larger report first"
-        )
-    return pages
+    with path.open("rb") as stream:
+        reader = PdfReader(stream)
+        if reader.is_encrypted:
+            raise ValueError("Encrypted PDF: provide a decrypted local copy")
+        pages = reader.pages
+        if len(pages) > MAX_PDF_PAGES:
+            raise ValueError(
+                f"PDF limit is {MAX_PDF_PAGES} pages per report; split a larger report first"
+            )
+        yield pages
 
 
 def ocr_pages(path, folder, languages, log=print, cancel=lambda: False):
     if not languages or set(languages) - set(LANGUAGES):
         raise ValueError("Select supported OCR languages")
-    count = len(pdf_pages(path))
+    with pdf_pages(path) as document:
+        count = len(document)
     available = wsl("tesseract", "--list-langs")
     codes = [LANGUAGES[l] for l in languages]
     if any(c not in available.splitlines() for c in codes):
@@ -333,7 +339,11 @@ def process(args, log=print, cancel=lambda: False):
     if not doc or doc["status"] == "changed_since_index":
         raise ValueError("Saved original missing or changed; reindex before processing")
     path = Path(doc["path"])
-    if profile_documents.digest(path) != doc["sha256"]:
+    source_stamp = profile_documents.file_stamp(path)
+    if (
+        profile_documents.digest(path) != doc["sha256"]
+        or profile_documents.file_stamp(path) != source_stamp
+    ):
         raise ValueError("Original checksum changed")
     source = args.get("source_language", "en")
     if source not in LANGUAGES:
@@ -363,22 +373,23 @@ def process(args, log=print, cancel=lambda: False):
         )
     elif path.suffix.lower() == ".pdf":
         pages = []
-        for number, page in enumerate(pdf_pages(path), start=1):
-            if cancel():
-                raise InterruptedError("Document processing cancelled")
-            pages.append((number, page.extract_text() or ""))
+        acquired = 0
+        with pdf_pages(path) as document:
+            for number, page in enumerate(document, start=1):
+                if cancel():
+                    raise InterruptedError("Document processing cancelled")
+                text = page.extract_text() or ""
+                acquired += len(text)
+                if acquired > 300000:
+                    raise ValueError(
+                        "Translation limit: 300,000 extracted characters; split the report"
+                    )
+                pages.append((number, text))
     else:
-        with family.connect() as db:
-            profile_documents.schema(db)
-            chunks = db.execute(
-                "SELECT page,part,text FROM document_chunks WHERE document=? ORDER BY page,part",
-                (doc["id"],),
-            ).fetchall()
-        grouped = {}
-        # Chunk overlaps are retained and flagged instead of inventing missing original text.
-        for row in chunks:
-            grouped.setdefault(row["page"], []).append(row["text"])
-        pages = [(n, "\n".join(parts)) for n, parts in grouped.items()]
+        with path.open(encoding="utf-8-sig", errors="replace") as original:
+            pages = [(1, original.read(300001))]
+    if profile_documents.file_stamp(path) != source_stamp:
+        raise ValueError("Original document changed during extraction")
     if not pages or not any(text.strip() for _, text in pages):
         raise ValueError("No extracted text. Enable OCR for scanned PDFs.")
     if sum(len(t) for _, t in pages) > 300000:
@@ -425,31 +436,11 @@ def process(args, log=print, cancel=lambda: False):
             kind,
             copy=False,
             log=log,
+            processed=(
+                converted_pages,
+                json.dumps(provenance | {"language": target}, ensure_ascii=False),
+            ),
         )
-        with family.connect() as db:
-            db.execute(
-                "UPDATE profile_documents SET notes=?,pages=? WHERE id=?",
-                (
-                    json.dumps(provenance | {"language": target}, ensure_ascii=False),
-                    len(converted_pages),
-                    record["id"],
-                ),
-            )
-            db.execute("DELETE FROM document_chunks WHERE document=?", (record["id"],))
-            for page, text in converted_pages:
-                for part, offset in enumerate(range(0, len(text), 880)):
-                    chunk = text[offset : offset + 1000]
-                    db.execute(
-                        "INSERT INTO document_chunks VALUES(?,?,?,?,?,?)",
-                        (
-                            uuid.uuid4().hex,
-                            record["id"],
-                            page,
-                            part,
-                            chunk,
-                            json.dumps(profile_documents.topics(chunk)),
-                        ),
-                    )
         generated.append(
             {"language": target, "document": record["id"], "path": str(dest)}
         )

@@ -140,7 +140,7 @@ def _find_duplicate(db, person, checksum, kind):
     return None
 
 
-def _file_stamp(path):
+def file_stamp(path):
     state = path.stat(follow_symlinks=False)
     if not stat.S_ISREG(state.st_mode):
         raise ValueError("Document file not found or not a regular file")
@@ -155,39 +155,42 @@ def _extract_pages(dest):
         try:
             from pypdf import PdfReader
 
-            reader = PdfReader(str(dest), strict=False)
-            if reader.is_encrypted:
-                raise ValueError("Encrypted PDF: provide a decrypted local copy")
-            count = len(reader.pages)
-            if count > 500:
-                notes.append("Only the first 500 pages were indexed")
-            budget = 0
-            for number, page in enumerate(reader.pages[:500], 1):
-                try:
-                    text = (page.extract_text() or "").strip()
-                except Exception as e:
-                    text = ""
+            with dest.open("rb") as stream:
+                reader = PdfReader(stream, strict=False)
+                if reader.is_encrypted:
+                    raise ValueError("Encrypted PDF: provide a decrypted local copy")
+                count = len(reader.pages)
+                if count > 500:
+                    notes.append("Only the first 500 pages were indexed")
+                budget = 0
+                for number, page in enumerate(reader.pages[:500], 1):
+                    try:
+                        text = (page.extract_text() or "").strip()
+                    except Exception as e:
+                        text = ""
+                        notes.append(
+                            "Page "
+                            + str(number)
+                            + " could not be extracted: "
+                            + type(e).__name__
+                        )
+                    if len(text) > 50000:
+                        text = text[:50000]
+                        notes.append(
+                            "Page "
+                            + str(number)
+                            + " text truncated at 50,000 characters"
+                        )
+                    if budget + len(text) > 1000000:
+                        notes.append("Text index capped at 1,000,000 characters")
+                        break
+                    budget += len(text)
+                    pages.append((number, text))
+                if not any(t for _, t in pages):
+                    status = "ocr_required"
                     notes.append(
-                        "Page "
-                        + str(number)
-                        + " could not be extracted: "
-                        + type(e).__name__
+                        "No extractable text. Image-only/scanned PDF needs local OCR; it was not read successfully."
                     )
-                if len(text) > 50000:
-                    text = text[:50000]
-                    notes.append(
-                        "Page " + str(number) + " text truncated at 50,000 characters"
-                    )
-                if budget + len(text) > 1000000:
-                    notes.append("Text index capped at 1,000,000 characters")
-                    break
-                budget += len(text)
-                pages.append((number, text))
-            if not any(t for _, t in pages):
-                status = "ocr_required"
-                notes.append(
-                    "No extractable text. Image-only/scanned PDF needs local OCR; it was not read successfully."
-                )
         except ImportError:
             status = "reader_required"
             notes.append("Install the optional document-reader module and reindex")
@@ -207,11 +210,13 @@ def _extract_pages(dest):
     return pages, status, "; ".join(notes)
 
 
-def _write_index(record, pages, stamp, previous=None):
+def _write_index(record, pages, stamp, previous, *, processed):
     chunks = []
     for page, text in pages:
-        for part, start in enumerate(range(0, len(text), 1000)):
-            chunk = text[max(0, start - 120) : start + 1000]
+        step = 880 if processed else 1000
+        for part, start in enumerate(range(0, len(text), step)):
+            offset = start if processed else max(0, start - 120)
+            chunk = text[offset : start + 1000]
             if chunk.strip():
                 chunks.append(
                     (
@@ -228,7 +233,7 @@ def _write_index(record, pages, stamp, previous=None):
         db.execute("BEGIN IMMEDIATE")
         person = record["person"]
         profile_identity.assert_writable(person)
-        if _file_stamp(Path(record["path"])) != stamp:
+        if file_stamp(Path(record["path"])) != stamp:
             raise ValueError("Document changed before the index was saved")
         if previous:
             live = db.execute(
@@ -243,7 +248,7 @@ def _write_index(record, pages, stamp, previous=None):
                     "Document changed while reindexing; refresh and try again"
                 )
             db.execute("DELETE FROM document_chunks WHERE document=?", (record["id"],))
-        else:
+        elif not processed:
             duplicate = _find_duplicate(db, person, record["sha256"], record["kind"])
             if duplicate:
                 return {"id": duplicate, "deduplicated": True}
@@ -270,13 +275,14 @@ def index_file(
     log=print,
     *,
     previous=None,
+    processed=None,
 ):
     profile_identity.assert_writable(person)
     profile_identity.ensure(person)
     src = security_paths.input_file(file)
     if src.suffix.lower() not in (".pdf", ".txt", ".md", ".csv", ".tsv", ".json"):
         raise ValueError("Use PDF or a supported text/JSON/CSV report")
-    original_stamp = _file_stamp(src)
+    original_stamp = file_stamp(src)
     if original_stamp[0] > 200 * 1024**2:
         raise ValueError(
             "Document limit: 200 MiB per PDF; raw genome files belong in source import"
@@ -284,9 +290,9 @@ def index_file(
     if report_date:
         datetime.date.fromisoformat(report_date)
     checksum = digest(src)
-    if _file_stamp(src) != original_stamp:
+    if file_stamp(src) != original_stamp:
         raise ValueError("Document changed while indexing")
-    if previous is None:
+    if previous is None and processed is None:
         with family.connect() as db:
             schema(db)
             duplicate = _find_duplicate(db, person, checksum, kind)
@@ -313,11 +319,15 @@ def index_file(
             raise ValueError("Analysis documents must be inside this workspace")
         else:
             dest = src
-        before_extract = _file_stamp(dest)
+        before_extract = file_stamp(dest)
         if not copy and before_extract != original_stamp:
             raise ValueError("Document changed before extraction")
-        pages, status, notes = _extract_pages(dest)
-        if _file_stamp(dest) != before_extract:
+        if processed is None:
+            pages, status, notes = _extract_pages(dest)
+        else:
+            pages, notes = processed
+            status = "indexed"
+        if file_stamp(dest) != before_extract:
             raise ValueError("Document changed during extraction")
         if previous and status != "indexed":
             raise ValueError(notes or "Could not reindex this document")
@@ -337,7 +347,9 @@ def index_file(
             updated=profile_identity.now(),
             notes=notes,
         )
-        result = _write_index(record, pages, before_extract, previous)
+        result = _write_index(
+            record, pages, before_extract, previous, processed=processed is not None
+        )
         if not result.get("deduplicated"):
             rollback.pop_all()
     if not result.get("deduplicated"):

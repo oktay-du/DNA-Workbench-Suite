@@ -169,6 +169,50 @@ class DocumentProcessingTests(unittest.TestCase):
             )
         )
 
+    def test_identical_translations_keep_their_own_source_citations(self):
+        import json
+
+        source = self.root / "different.txt"
+        source.write_text("Another synthetic source text", encoding="utf-8")
+        second = profile_documents.index_file("TEST", source, log=lambda _: None)
+        with patch.object(
+            document_processing,
+            "translate",
+            return_value="Synthetic shared translation",
+        ):
+            for doc in (self.doc, second):
+                document_processing.process(
+                    {"person": "TEST", "document": doc["id"], "source_language": "en"},
+                    log=lambda _: None,
+                )
+        hits = profile_documents.search("TEST", "shared translation", 20)
+        english = [item for item in hits if item["kind"] == "machine_translation_en"]
+        self.assertEqual(len({item["document"] for item in english}), 2)
+        self.assertEqual(
+            {
+                json.loads(item["processing_notes"])["source_document"]
+                for item in english
+            },
+            {self.doc["id"], second["id"]},
+        )
+
+    def test_processing_text_does_not_repeat_index_chunk_overlaps(self):
+        source = self.root / "long.txt"
+        text = "".join(f"synthetic line {i:04d}\n" for i in range(250))
+        source.write_text(text, encoding="utf-8")
+        doc = profile_documents.index_file("TEST", source, log=lambda _: None)
+        result = document_processing.process(
+            {
+                "person": "TEST",
+                "document": doc["id"],
+                "source_language": "en",
+                "translate": False,
+            },
+            log=lambda _: None,
+        )
+        output = Path(result["generated"][0]["path"]).read_text(encoding="utf-8")
+        self.assertEqual(output, "SOURCE PAGE 1\n" + text)
+
     def test_translation_reuses_one_model_for_multiple_pages(self):
         with patch.object(
             document_processing,
@@ -214,8 +258,11 @@ class DocumentProcessingTests(unittest.TestCase):
         for _ in range(101):
             writer.add_blank_page(width=300, height=300)
         writer.write(path)
-        with self.assertRaisesRegex(ValueError, "100 pages"):
-            document_processing.pdf_pages(path)
+        with (
+            self.assertRaisesRegex(ValueError, "100 pages"),
+            document_processing.pdf_pages(path),
+        ):
+            self.fail("A document beyond the page bound was opened")
 
     def test_modified_original_blocks_processing(self):
         row = profile_documents.listing("TEST")[0]
