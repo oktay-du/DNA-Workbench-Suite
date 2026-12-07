@@ -67,6 +67,81 @@ class DocumentProcessingTests(unittest.TestCase):
         self.stack.close()
         self.tmp.cleanup()
 
+    def test_missing_saved_document_is_not_cited_and_can_be_imported_again(self):
+        Path(self.doc["path"]).unlink()
+        self.assertEqual(profile_documents.search("TEST", "lactose"), [])
+        self.assertNotIn("lactose", profile_documents.overview("TEST")["topics"])
+        repaired = profile_documents.index_file(
+            "TEST", self.root / "report.txt", log=lambda _: None
+        )
+        self.assertNotEqual(repaired["id"], self.doc["id"])
+        self.assertEqual(
+            profile_documents.search("TEST", "lactose")[0]["document"], repaired["id"]
+        )
+
+    def test_failed_reindex_preserves_the_last_usable_version(self):
+        with patch.object(
+            profile_documents,
+            "_extract_pages",
+            return_value=([], "extraction_failed", "fixture failure"),
+        ):
+            with self.assertRaisesRegex(ValueError, "fixture failure"):
+                profile_documents.reindex("TEST", self.doc["id"], log=lambda _: None)
+        document = profile_documents.listing("TEST")[0]
+        self.assertEqual(document["updated"], self.doc["updated"])
+        self.assertEqual(document["kind"], self.doc["kind"])
+        self.assertEqual(
+            profile_documents.search("TEST", "lactose")[0]["document"], self.doc["id"]
+        )
+
+    def test_reindex_changes_content_without_replacing_document_identity(self):
+        original = Path(self.doc["path"])
+        original.write_text("Updated synthetic genotype note", encoding="utf-8")
+        self.assertEqual(profile_documents.search("TEST", "lactose"), [])
+        updated = profile_documents.reindex("TEST", self.doc["id"], log=lambda _: None)
+        self.assertEqual(updated["id"], self.doc["id"])
+        self.assertEqual(updated["name"], self.doc["name"])
+        self.assertNotEqual(updated["sha256"], self.doc["sha256"])
+        self.assertEqual(len(profile_documents.listing("TEST")), 1)
+        passages = profile_documents.search("TEST", "genotype")
+        self.assertEqual(
+            [(item["document"], item["sha256"]) for item in passages],
+            [(updated["id"], updated["sha256"])],
+        )
+
+    def test_parallel_document_import_keeps_one_copy(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        source = self.root / "new.txt"
+        source.write_text("Identical synthetic document", encoding="utf-8")
+        barrier = Barrier(2)
+        extract = profile_documents._extract_pages
+
+        def extract_together(path):
+            barrier.wait(timeout=8)
+            return extract(path)
+
+        with (
+            patch.object(
+                profile_documents, "_extract_pages", side_effect=extract_together
+            ),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            jobs = [
+                pool.submit(
+                    profile_documents.index_file, "TEST", source, log=lambda _: None
+                )
+                for _ in range(2)
+            ]
+            first, second = [job.result(timeout=15) for job in jobs]
+        self.assertEqual(first["id"], second["id"])
+        self.assertEqual(
+            sum(bool(item.get("deduplicated")) for item in (first, second)), 1
+        )
+        self.assertEqual(len(list(Path(self.doc["path"]).parent.glob("*-new.txt"))), 1)
+        self.assertTrue(source.is_file())
+
     def test_outputs_keep_original_and_cited_machine_labels(self):
         with patch.object(
             document_processing,
