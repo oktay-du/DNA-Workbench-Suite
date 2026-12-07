@@ -1,7 +1,7 @@
 """Read provider exports as evidence, never execute or silently turn reports into calls."""
 
 from pathlib import Path
-import csv, hashlib, html, json, re, zipfile
+import csv, hashlib, html, json, os, re, zipfile
 import fast_gzip as gzip
 
 KINDS = [
@@ -223,16 +223,34 @@ def inspect_export(person, inputs, out, log=print, cancel=lambda: False):
             try:
                 from pypdf import PdfReader
 
-                reader = PdfReader(p)
-                text = "\n".join(
-                    (page.extract_text() or "") for page in list(reader.pages)[:200]
-                )
+                with p.open("rb") as stream:
+                    reader = PdfReader(stream)
+                    pages = len(reader.pages)
+                    previewed = 0
+                    preview = []
+                    remaining = 131072
+                    provider_signature = False
+                    for index in range(min(200, pages)):
+                        if cancel():
+                            raise InterruptedError("Cancelled")
+                        if not remaining and provider_signature:
+                            break
+                        page_text = reader.pages[index].extract_text() or ""
+                        previewed += 1
+                        provider_signature = (
+                            provider_signature or "23andme" in page_text.lower()
+                        )
+                        if remaining:
+                            separator = "\n" if index else ""
+                            part = separator + page_text[: remaining - len(separator)]
+                            preview.append(part)
+                            remaining -= len(part)
                 result.update(
                     format="Reports Summary PDF",
-                    pages=len(reader.pages),
-                    pages_previewed=min(200, len(reader.pages)),
-                    text_preview=text[:131072],
-                    provider_signature="23andme" in text.lower(),
+                    pages=pages,
+                    pages_previewed=previewed,
+                    text_preview="".join(preview),
+                    provider_signature=provider_signature,
                     status="Provider report, not raw genotypes. No diagnoses applied to profile.",
                 )
             except ImportError:
@@ -290,7 +308,10 @@ def inspect_export(person, inputs, out, log=print, cancel=lambda: False):
     if cancel():
         raise InterruptedError("Cancelled")
     after = p.stat()
-    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+    if not os.path.samestat(before, after) or (before.st_size, before.st_mtime_ns) != (
+        after.st_size,
+        after.st_mtime_ns,
+    ):
         raise ValueError("Source changed during inspection")
     (out / "provider-export.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"

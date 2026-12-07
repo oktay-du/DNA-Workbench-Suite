@@ -1,7 +1,7 @@
 """Local, source-labelled creative exports. No genotype or route is invented."""
 
 from pathlib import Path
-import base64, hashlib, html, math, re, struct, sys, unicodedata, zipfile
+import base64, hashlib, html, math, os, re, struct, sys, unicodedata, zipfile
 import fast_gzip as gzip
 import portable_json as json
 
@@ -18,15 +18,29 @@ def report(path, person, kind):
 
     p = Path(path).resolve()
     archive = (ROOT / "DNA_Archiv/01_Originaldownloads").resolve()
-    if p.is_relative_to(archive) and p.relative_to(archive).parts[0] != person:
+    if p.is_relative_to(archive) and (
+        p == archive or p.relative_to(archive).parts[0] != person
+    ):
         raise ValueError("Report belongs to another profile archive")
-    if p.stat().st_size > 50 * 1024 * 1024:
-        raise ValueError("Report limit: 50 MB")
-    pdf = PdfReader(p)
-    text = "\n".join(x.extract_text() or "" for x in pdf.pages[:30])
+    with p.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        if before.st_size > 50 * 1024 * 1024:
+            raise ValueError("Report limit: 50 MB")
+        pdf = PdfReader(stream)
+        text = "\n".join(
+            pdf.pages[i].extract_text() or "" for i in range(min(30, len(pdf.pages)))
+        )
+        stream.seek(0)
+        sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        after = p.stat()
+        if not os.path.samestat(before, after) or (
+            before.st_size,
+            before.st_mtime_ns,
+        ) != (after.st_size, after.st_mtime_ns):
+            raise ValueError("Report changed during inspection")
     out = {
         "path": str(p),
-        "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+        "sha256": sha256,
         "provider": "23andMe",
         "status": "reported, not independently verified",
     }

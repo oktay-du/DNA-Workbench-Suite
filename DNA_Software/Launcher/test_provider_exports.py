@@ -1,10 +1,35 @@
-import gzip, json, tempfile, unittest, zipfile
+import gzip, importlib.util, json, tempfile, unittest, zipfile
 from pathlib import Path
 from unittest.mock import patch
 import inspector, provider_exports, release_tools, command_bus
 
 
 class ProviderExportTests(unittest.TestCase):
+    @unittest.skipUnless(
+        importlib.util.find_spec("pypdf") and importlib.util.find_spec("reportlab"),
+        "Optional PDF packages not installed",
+    )
+    def test_pdf_preview_is_bounded_but_signature_can_be_on_later_page(self):
+        from reportlab.pdfgen import canvas
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "report.pdf"
+            pdf = canvas.Canvas(str(p))
+            pdf.drawString(20, 700, "A" * 131100)
+            pdf.showPage()
+            pdf.drawString(20, 700, "23andMe synthetic report")
+            pdf.save()
+            out = Path(tmp) / "out"
+            provider_exports.inspect_export(
+                "demo", {"file": str(p)}, out, lambda _: None
+            )
+            result = json.loads(
+                (out / "provider-export.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(result["pages_previewed"], 2)
+            self.assertEqual(len(result["text_preview"]), 131072)
+            self.assertTrue(result["provider_signature"])
+
     def test_ancestry_csv_preserves_coordinates_and_confidence(self):
         r = provider_exports.ancestry_segments(
             "# confidence: 90%\nAncestry,Chromosome,Start Point,End Point\nEuropean,1,0,120\n"
