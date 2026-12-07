@@ -957,16 +957,9 @@ def serve(handler, head=False):
                 raise ValueError("Nicht freigegeben.")
         if not p.is_file():
             raise ValueError("File missing.")
-        compressed = None
-        if (
-            parts[0] == "tool-assets"
-            and p.suffix in (".js", ".css")
-            and p.stat().st_size > 65536
-            and "gzip" in handler.headers.get("Accept-Encoding", "")
-            and not handler.headers.get("Range")
-        ):
-            compressed = gzip.compress(p.read_bytes(), compresslevel=5)
-        size = len(compressed) if compressed is not None else p.stat().st_size
+        # The viewer is served over loopback. Stream assets in the same bounded
+        # chunks as tracks instead of buffering and compressing each bundle.
+        size = p.stat().st_size
         first = 0
         last = size - 1
         range_value = handler.headers.get("Range")
@@ -1017,16 +1010,10 @@ def serve(handler, head=False):
                 "Access-Control-Expose-Headers",
                 "Content-Length, Content-Range, Accept-Ranges",
             )
-        if compressed is not None:
-            handler.send_header("Content-Encoding", "gzip")
-            handler.send_header("Vary", "Accept-Encoding")
         if code == 206:
             handler.send_header("Content-Range", f"bytes {first}-{last}/{size}")
         handler.end_headers()
         if not head:
-            if compressed is not None:
-                handler.wfile.write(compressed)
-                return True
             with p.open("rb") as f:
                 f.seek(first)
                 remaining = last - first + 1
@@ -1036,6 +1023,8 @@ def serve(handler, head=False):
                         break
                     handler.wfile.write(data)
                     remaining -= len(data)
+        return True
+    except (BrokenPipeError, ConnectionResetError):
         return True
     except (ValueError, KeyError, OSError):
         handler.send_error(404)

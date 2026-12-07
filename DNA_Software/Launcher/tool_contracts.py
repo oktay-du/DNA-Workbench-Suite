@@ -114,6 +114,8 @@ def contract(task, field):
             formats=["FASTA"],
             sidecars=["Matching FASTA index; exact sequence/checksum for CRAM"],
         )
+        if tid in ("bam_qc", "normalize", "whatshap", "truvari"):
+            c["compression"] = ["none", "bgzf"]
     elif k == "chain":
         c.update(formats=["CHAIN"], compression=TEXT_PACKS)
     elif k in ("refpanel", "reference_panel"):

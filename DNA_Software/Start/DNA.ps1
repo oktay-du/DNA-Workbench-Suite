@@ -55,9 +55,15 @@ switch($Action){
         Write-Output 'Alle WSL-Distributionen und die WSL-Auslagerungsdatei sind geschlossen.'
     }
     'Gramps' {
+        $gramps=Join-Path $taskSoftware 'Windows/Gramps-6.0.8/grampsw.exe'
+        if(-not (Test-Path -LiteralPath $gramps -PathType Leaf)){
+            throw 'Install Gramps from the tool library before opening it.'
+        }
         $env:GRAMPSHOME=Join-Path $taskUser 'Gramps'
         $env:PYTHONUSERBASE=Join-Path $taskUser 'GrampsPython'
-        & (Join-Path $taskSoftware 'Windows/Gramps-6.0.8/grampsw.exe')
+        New-Item -ItemType Directory -Path $env:GRAMPSHOME,$env:PYTHONUSERBASE -Force | Out-Null
+        Push-Location -LiteralPath (Split-Path -Parent $gramps)
+        try { & $gramps } finally { Pop-Location }
     }
     'GrampsWeb' {
         Ensure-DnaWsl
@@ -89,7 +95,10 @@ switch($Action){
         $taskIgvHome=Join-Path $taskUser 'IGV'
         New-Item -ItemType Directory -Path $taskIgvHome -Force | Out-Null
         Push-Location $taskIgv
-        try { & $taskJava.FullName ('-Duser.home='+$taskIgvHome) '-Xmx8g' '-Dproduction=true' '--module-path=lib' '@igv.args' '--module=org.igv/org.broad.igv.ui.Main' } finally {Pop-Location}
+        try {
+            & $taskJava.FullName ('-Duser.home='+$taskIgvHome) '-Xmx8g' '-Dproduction=true' '--module-path=lib' '@igv.args' '--module=org.igv/org.broad.igv.ui.Main'
+            if($LASTEXITCODE -ne 0){throw ('IGV exited with code '+$LASTEXITCODE+'. See software.log.')}
+        } finally {Pop-Location}
     }
     'JBrowse' { & (Join-Path $taskSoftware 'Windows/JBrowse-4.3.0/jbrowse-desktop.exe') ('--user-data-dir='+ (Join-Path $taskUser 'JBrowse')) }
     'Jupyter' {

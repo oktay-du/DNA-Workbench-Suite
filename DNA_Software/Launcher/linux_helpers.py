@@ -37,12 +37,15 @@ def detected_build(path):
     text = ""
     if zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as z:
-            candidates = [n for n in z.namelist() if not n.endswith("/")]
-            if not candidates:
+            member = next((entry for entry in z.infolist() if not entry.is_dir()), None)
+            if member is None:
                 return None
-            text = z.read(candidates[0])[:30000].decode("utf-8-sig", errors="replace")
+            with z.open(member) as stream:
+                text = stream.read(30000).decode("utf-8-sig", errors="replace")
     else:
-        op = gzip.open if str(path).endswith((".gz", ".bgz")) else open
+        with Path(path).open("rb") as stream:
+            compressed = stream.read(2) == b"\x1f\x8b"
+        op = gzip.open if compressed else open
         with op(path, "rt", encoding="utf-8-sig", errors="replace") as f:
             text = f.read(30000)
     low = text.lower()

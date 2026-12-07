@@ -41,6 +41,12 @@ ALIGNMENT_QC_REPORTS = (
     "abdeckung.mosdepth.summary.txt",
     "abdeckung.mosdepth.global.dist.txt",
 )
+MULTIQC_OUTPUT = (
+    "--filename",
+    "multiqc_report.html",
+    "--cl-config",
+    "{output_fn_name: multiqc_report.html, data_dir_name: multiqc_data}",
+)
 FASTQ_REPORT_ONLY = (
     "--disable_adapter_trimming",
     "--disable_quality_filtering",
@@ -55,6 +61,10 @@ def reference_filename(path):
         if str(path).lower().endswith((".gz", ".bgz"))
         else "referenz.fa"
     )
+
+
+def vcf_mount(stem, source):
+    return stem + (".vcf.gz" if source.lower().endswith((".gz", ".bgz")) else ".vcf")
 
 
 def variant_filter_options(values):
@@ -543,11 +553,13 @@ class Job:
                 "--out",
                 dest,
             ]
-            if source.endswith(".pgen"):
+            if source.lower().endswith(".pgen"):
                 prefix = source[:-5]
                 flags = ["--pfile", prefix]
-                if Path(self.v["file"]).with_suffix(".pvar.zst").exists():
+                if Path(self.v["file"]).with_suffix(".pvar.zst").is_file():
                     flags += ["vzs"]
+                if not source.endswith(".pgen"):
+                    flags += ["--pgen", source]
                 cmd("plink2", *flags, *common)
             else:
                 cmd("plink2", "--vcf", source, *common)
@@ -664,7 +676,19 @@ class Job:
                     align,
                     thread_options=("-t", threads),
                 )
-                cmd("multiqc", *ALIGNMENT_QC_REPORTS, "-o", self.o("qualitaetsbericht"))
+                cmd(
+                    "multiqc",
+                    *ALIGNMENT_QC_REPORTS,
+                    *MULTIQC_OUTPUT,
+                    "--data-dir",
+                    "-o",
+                    self.o("qualitaetsbericht"),
+                )
+                lines.append(
+                    "test -s "
+                    + Q(self.o("qualitaetsbericht/multiqc_report.html"))
+                    + " || { printf '%s\\n' 'MultiQC did not produce a quality report.' >&2; exit 1; }"
+                )
             else:
                 dirs = {
                     str(PurePosixPath(source).parent),
@@ -736,8 +760,15 @@ class Job:
                 environment
                 + "python3 -m multiqc "
                 + Q(self.p("folder"))
-                + " -o "
+                + " --dirs "
+                + shlex.join([*MULTIQC_OUTPUT, "--data-dir", "-o"])
+                + " "
                 + Q(self.o())
+            )
+            lines.append(
+                "test -s "
+                + Q(self.o("multiqc_report.html"))
+                + " || { printf '%s\\n' 'MultiQC found no supported quality reports in this folder.' >&2; exit 1; }"
             )
         elif a == "sarek":
             rf = self.o("referenz.fa") if kiri_pipeline else reference()
@@ -1054,6 +1085,12 @@ class Job:
                 "out=" + self.o("segmente"),
                 thread_options=("nthreads=" + threads,),
             )
+            for suffix in (".ibd.gz", ".hbd.gz"):
+                lines.append(
+                    "test -s "
+                    + Q(self.o("segmente" + suffix))
+                    + " || { printf '%s\\n' 'hap-ibd output is incomplete.' >&2; exit 1; }"
+                )
         elif a == "rfmix":
             target = prepared(self.p("query"), "ziel")
             panel = prepared(self.p("refpanel"), "referenz")
@@ -1097,6 +1134,9 @@ class Job:
             cmd("yhaplo", "-i", ready, "-o", self.o("yhaplo"), "-aao")
         elif a == "opencravat_run":
             py("check_build", self.p("vcf"), v["build"])
+            modules = kiri_opencravat_modules(ROOT)
+            if modules:
+                lines.append("export OPENCRAVAT_MD=" + Q(linux(modules)))
             cmd(
                 "oc",
                 "run",
@@ -1121,12 +1161,18 @@ class Job:
                     "The installed VEP cache is GRCh38. For GRCh37, first use the appropriate cache or validated harmonization."
                 )
             py("check_build", self.p("vcf"), v["build"])
+            cache = linux(ROOT / "References/VEP")
+            lines.append(
+                "test -s "
+                + Q(cache + "/homo_sapiens/116_GRCh38/info.txt")
+                + " || { printf '%s\\n' 'Install the Ensembl VEP 116 GRCh38 cache in References/VEP.' >&2; exit 1; }"
+            )
             cmd(
                 "vep",
                 "--offline",
                 "--cache",
                 "--dir_cache",
-                linux(ROOT / "References/VEP"),
+                cache,
                 "--cache_version",
                 "116",
                 "--assembly",
@@ -1145,6 +1191,7 @@ class Job:
             if v["build"] != "GRCh38":
                 raise ValueError("PharmCAT requires the appropriate GRCh38-VCF.")
             py("check_build", self.p("vcf"), v["build"])
+            cmd("mkdir", "-p", self.o("pharmcat"))
             cmd(
                 "pharmcat",
                 "-vcf",
@@ -1153,6 +1200,12 @@ class Job:
                 self.o("pharmcat"),
                 "-bf",
                 "pharmakogenetik",
+            )
+            lines.append(
+                "find "
+                + Q(self.o("pharmcat"))
+                + " -type f -name '*.report.html' -size +0c -print -quit | grep -q ."
+                + " || { printf '%s\\n' 'PharmCAT finished without a nonempty HTML report.' >&2; exit 1; }"
             )
         elif a == "pgs":
             if not kiri_pipeline:
@@ -1453,11 +1506,7 @@ class Job:
             chrom = self.v["chrom"]
             if chrom not in {str(n) for n in range(1, 23)}:
                 raise ValueError("Select a chromosome between 1 and 22.")
-            vcf = (
-                "/input.vcf.gz"
-                if self.v["vcf"].lower().endswith((".gz", ".bgz"))
-                else "/input.vcf"
-            )
+            vcf = vcf_mount("/input", self.v["vcf"])
             inputs = {"vcf": vcf, "map": "/map"}
             command_args = [
                 "java",
@@ -1472,14 +1521,13 @@ class Job:
                 f"nthreads={threads}",
             ]
             if self.v.get("refpanel"):
-                inputs["refpanel"] = "/panel.vcf.gz"
-                command_args.append("ref=/panel.vcf.gz")
+                panel = vcf_mount("/panel", self.v["refpanel"])
+                inputs["refpanel"] = panel
+                command_args.append("ref=" + panel)
             names = ["phasiert.vcf.gz", "phasiert.log"]
             command = shlex.join(command_args)
         elif action == "ibd":
-            vcf = "/input.vcf"
-            if self.v["vcf"].lower().endswith((".gz", ".bgz")):
-                vcf += ".gz"
+            vcf = vcf_mount("/input", self.v["vcf"])
             inputs = {"vcf": vcf, "map": "/map"}
             names = ["segmente.ibd.gz", "segmente.hbd.gz", "segmente.log"]
             command = (
@@ -1777,7 +1825,18 @@ class Job:
             directories.append("multiqc_data")
             command = (
                 "mkdir -p .tmp && HOME=/output/.tmp TMPDIR=/output/.tmp "
-                "XDG_CACHE_HOME=/output/.tmp multiqc /input -o /output"
+                "XDG_CACHE_HOME=/output/.tmp "
+                + shlex.join(
+                    [
+                        "multiqc",
+                        "/input",
+                        "--dirs",
+                        *MULTIQC_OUTPUT,
+                        "--data-dir",
+                        "-o",
+                        "/output",
+                    ]
+                )
             )
         elif action == "roh":
             inputs = {"vcf": "/input"}
@@ -1840,6 +1899,9 @@ class Job:
                     (source.with_suffix(suffix), "/cohort" + suffix)
                     for suffix in (".psam", pvar_suffix)
                 )
+                pgi = source.with_name(source.name + ".pgi")
+                if pgi.is_file():
+                    file_mounts.append((pgi, "/cohort.pgen.pgi"))
                 flags = "--pfile /cohort" + (" vzs" if compressed else "")
             labels = "''"
             if self.v.get("labels"):
@@ -2101,7 +2163,14 @@ class Job:
                 "mkdir -p .tmp",
                 "HOME=/output/.tmp TMPDIR=/output/.tmp XDG_CACHE_HOME=/output/.tmp "
                 + shlex.join(
-                    ["multiqc", *ALIGNMENT_QC_REPORTS, "-o", "qualitaetsbericht"]
+                    [
+                        "multiqc",
+                        *ALIGNMENT_QC_REPORTS,
+                        *MULTIQC_OUTPUT,
+                        "--data-dir",
+                        "-o",
+                        "qualitaetsbericht",
+                    ]
                 ),
             ]
             command = " && ".join(commands)

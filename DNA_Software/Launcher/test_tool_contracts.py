@@ -482,8 +482,48 @@ class Contracts(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "different files"):
                     job.validate()
 
+    def test_reference_contract_accepts_bgzf_for_local_alignment_indexing(self):
+        from test_fast_gzip import bgzf
+
+        reference = self.root / "reference.FA.BGZ"
+        raw = b">chrFixture\nACGT\n"
+        reference.write_bytes(bgzf(raw) + bgzf(b""))
+        for task in ("bam_qc", "normalize", "whatshap", "truvari"):
+            with self.subTest(task=task):
+                self.assertTrue(self.gate(task, "reference", reference)["accepted"])
+        reference.write_bytes(gzip.compress(raw))
+        self.assertFalse(self.gate("bam_qc", "reference", reference)["accepted"])
+
+    def test_build_detection_handles_uppercase_and_reads_only_zip_prefix(self):
+        from linux_helpers import detected_build
+
+        text = b"##reference=GRCh38\n"
+        compressed = self.root / "example.VCF.GZ"
+        compressed.write_bytes(gzip.compress(text))
+        self.assertEqual(detected_build(compressed), "GRCh38")
+        archive = self.root / "example.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
+            package.writestr("sample.txt", text + b"A" * 100_000)
+        with patch.object(
+            zipfile.ZipFile, "read", side_effect=AssertionError("unbounded read")
+        ):
+            self.assertEqual(detected_build(archive), "GRCh38")
+
+    def test_native_multiqc_preserves_same_named_runs_and_requires_a_report(self):
+        from engine import Job
+
+        job = Job.__new__(Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.task = self.task("multiqc")
+        job.v = {"folder": str(self.root)}
+        plan = job.shell()
+        self.assertIn("--dirs --filename multiqc_report.html", plan)
+        self.assertRegex(plan, r"test -s .*multiqc_report\.html")
+
     def test_container_fastq_report_recognizes_bgzf_mates_and_preserves_bases(self):
         from engine import Job
+        from test_fast_gzip import bgzf
 
         job = Job.__new__(Job)
         job.folder = self.root
@@ -494,8 +534,11 @@ class Contracts(unittest.TestCase):
             "r1": str(self.root / "reads1.fastq.BGZ"),
             "r2": str(self.root / "reads2.fq.GZ"),
         }
-        for path in job.v.values():
-            Path(path).write_bytes(gzip.compress(b"@fixture\nACGT\n+\nIIII\n"))
+        sample = b"@fixture\nACGT\n+\nIIII\n"
+        Path(job.v["r1"]).write_bytes(bgzf(sample) + bgzf(b""))
+        Path(job.v["r2"]).write_bytes(gzip.compress(sample))
+        job.task = self.task("fastq_report")
+        job.validate()
 
         def run(args, **kwargs):
             self.assertTrue(any("target=/read1.gz,readonly" in arg for arg in args))
@@ -510,7 +553,10 @@ class Contracts(unittest.TestCase):
             for name in ("fastq_quality.html", "fastq_quality.json"):
                 (stage / name).write_text("synthetic")
 
-        with patch.object(job, "run_process", side_effect=run), patch.object(job, "log"):
+        with (
+            patch.object(job, "run_process", side_effect=run),
+            patch.object(job, "log"),
+        ):
             job.run_with_kiri((["docker"], {}, "linux/arm64", "image"))
         self.assertEqual(len(list(job.out.iterdir())), 2)
 
@@ -693,6 +739,7 @@ class Contracts(unittest.TestCase):
         labels = self.root / "labels.tsv"
         for path in (
             source,
+            source.with_name(source.name + ".pgi"),
             source.with_suffix(".psam"),
             source.with_suffix(".pvar.zst"),
             labels,
@@ -716,9 +763,10 @@ class Contracts(unittest.TestCase):
 
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
-            self.assertEqual(args.count("--mount"), 6)
+            self.assertEqual(args.count("--mount"), 7)
             for target in (
                 "/cohort.pgen",
+                "/cohort.pgen.pgi",
                 "/cohort.psam",
                 "/cohort.pvar.zst",
                 "/labels",
@@ -751,7 +799,7 @@ class Contracts(unittest.TestCase):
         job.v = {
             "vcf": str(self.root / "cohort.vcf.bgz"),
             "map": str(self.root / "chr1.map"),
-            "refpanel": str(self.root / "panel.vcf.gz"),
+            "refpanel": str(self.root / "panel.vcf"),
             "chrom": "1",
         }
 
@@ -759,9 +807,9 @@ class Contracts(unittest.TestCase):
             self.assertIn("--network=none", args)
             self.assertIn("gt=/input.vcf.gz", args[-1])
             self.assertIn("map=/map", args[-1])
-            self.assertIn("ref=/panel.vcf.gz", args[-1])
+            self.assertIn("ref=/panel.vcf", args[-1])
             self.assertIn("impute=false", args[-1])
-            for target in ("/input.vcf.gz", "/map", "/panel.vcf.gz"):
+            for target in ("/input.vcf.gz", "/map", "/panel.vcf"):
                 self.assertTrue(any(f"target={target},readonly" in arg for arg in args))
             stage = next(p for p in self.root.iterdir() if p.is_dir() and p != job.out)
             for name in ("phasiert.vcf.gz", "phasiert.log"):

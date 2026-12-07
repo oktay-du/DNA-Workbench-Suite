@@ -135,19 +135,46 @@ def _install_runtime(base, backend, target):
                 from visual_tools import safe_member
 
                 with zipfile.ZipFile(archive) as package:
-                    for entry in package.infolist():
+                    entries = package.infolist()
+                    if (
+                        sum(entry.file_size for entry in entries)
+                        > shutil.disk_usage(output).free
+                    ):
+                        raise OSError(
+                            "The extracted local inference runtime does not fit on disk."
+                        )
+                    for entry in entries:
                         path = output / safe_member(entry.filename)
                         if not entry.is_dir():
                             path.parent.mkdir(parents=True, exist_ok=True)
                             with package.open(entry) as source, path.open("wb") as dest:
                                 shutil.copyfileobj(source, dest)
             else:
+                available = shutil.disk_usage(output).free
+
+                def checked_member(member, destination):
+                    nonlocal available
+                    checked = tarfile.data_filter(member, destination)
+                    if checked is not None and checked.isfile():
+                        available -= checked.size
+                        if available < 0:
+                            raise OSError(
+                                "The extracted local inference runtime does not fit on disk."
+                            )
+                    return checked
+
                 with tarfile.open(archive, "r:gz") as package:
-                    package.extractall(output, filter="data")
+                    package.extractall(output, filter=checked_member)
             archive.unlink()
         name = "llama-server.exe" if platform.system() == "Windows" else "llama-server"
         if not any(path.is_file() for path in output.rglob(name)):
             raise ValueError("Local inference server missing from runtime package")
+        # A cancelled older installer may have left just an empty destination.
+        if target.is_dir() and not (target.is_symlink() or target.is_junction()):
+            try:
+                target.rmdir()
+            except OSError:
+                pass
         try:
             output.rename(target)
         except OSError:

@@ -1,6 +1,6 @@
 import json, tempfile, threading, unittest, urllib.request, urllib.error
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from http.server import ThreadingHTTPServer
 import family, visual_tools as vis
 
@@ -228,6 +228,26 @@ class VisualToolTests(unittest.TestCase):
             patch.object(vis, "installed", return_value=False),
         ):
             self.assertEqual(len(vis.listing()["tools"]), len(vis.CURATED))
+
+    def test_large_local_viewer_bundle_is_sent_in_bounded_chunks(self):
+        folder = self.root / "genomespy"
+        folder.mkdir()
+        bundle = folder / "fixture.js"
+        payload = b"// local fixture file\n" * 8192
+        bundle.write_bytes(payload)
+        handler = Mock(
+            path="/tool-assets/genomespy/fixture.js",
+            headers={"Accept-Encoding": "gzip"},
+        )
+        with patch.object(vis, "BASE", self.root):
+            self.assertTrue(vis.serve(handler))
+        chunks = [call.args[0] for call in handler.wfile.write.call_args_list]
+        self.assertEqual(b"".join(chunks), payload)
+        self.assertLessEqual(max(map(len, chunks)), 65536)
+        self.assertNotIn(
+            "Content-Encoding",
+            {call.args[0] for call in handler.send_header.call_args_list},
+        )
 
     def test_private_files_range_head_and_traversal(self):
         job = "a" * 32

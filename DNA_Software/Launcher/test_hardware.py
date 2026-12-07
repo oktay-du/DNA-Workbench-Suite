@@ -1,7 +1,9 @@
 import hashlib
 import io
 import re
+import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -158,7 +160,54 @@ class HardwareTests(unittest.TestCase):
                 "builds",
                 return_value={"cuda": [["x.zip", len(payload), digest]]},
             ):
+                target = runtime.runtime_path(base, "cuda")
+                target.mkdir()
+                with (
+                    patch.object(
+                        runtime.shutil,
+                        "disk_usage",
+                        side_effect=[
+                            SimpleNamespace(free=len(payload)),
+                            SimpleNamespace(free=0),
+                        ],
+                    ),
+                    self.assertRaisesRegex(OSError, "extracted.*fit"),
+                ):
+                    runtime.install(base, "cuda")
+                self.assertEqual(list(target.iterdir()), [])
                 self.assertEqual(runtime.install(base, "cuda").read_bytes(), b"binary")
+
+    def test_unpacked_tar_runtime_respects_disk_budget(self):
+        payload = io.BytesIO()
+        with tarfile.open(fileobj=payload, mode="w:gz") as archive:
+            for name in ("llama-server", "libggml.so"):
+                entry = tarfile.TarInfo(name)
+                entry.size = 6
+                archive.addfile(entry, io.BytesIO(b"binary"))
+        packed = payload.getvalue()
+        assets = {
+            "cpu": [("runtime.tar.gz", len(packed), hashlib.sha256(packed).hexdigest())]
+        }
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(runtime.platform, "system", return_value="Linux"),
+            patch.object(runtime, "builds", return_value=assets),
+            patch.object(
+                runtime.network_io, "open_https", return_value=io.BytesIO(packed)
+            ),
+            patch.object(
+                runtime.shutil,
+                "disk_usage",
+                side_effect=[
+                    SimpleNamespace(free=len(packed)),
+                    SimpleNamespace(free=11),
+                ],
+            ),
+        ):
+            base = Path(folder)
+            with self.assertRaisesRegex(OSError, "extracted.*fit"):
+                runtime.install(base, "cpu")
+            self.assertIsNone(runtime.executable(base, "cpu"))
 
     def test_same_backend_does_not_download_while_its_install_lock_is_held(self):
         import durable_store

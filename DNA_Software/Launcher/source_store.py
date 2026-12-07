@@ -62,6 +62,8 @@ def classify(name):
         (".bam", "BAM"),
         (".fastq.gz", "FASTQ"),
         (".fq.gz", "FASTQ"),
+        (".fastq.bgz", "FASTQ"),
+        (".fq.bgz", "FASTQ"),
         (".fastq", "FASTQ"),
         (".fq", "FASTQ"),
         (".fai", "Index"),
@@ -77,7 +79,8 @@ def classify(name):
     ]:
         if n.endswith(suffix):
             return kind
-    if n.endswith((".fa", ".fasta", ".fna", ".fa.gz", ".fasta.gz", ".fna.gz")):
+    fasta_name = n.rsplit(".", 1)[0] if n.endswith((".gz", ".bgz")) else n
+    if fasta_name.endswith((".fa", ".fasta", ".fna")):
         return "FASTA"
     if n.endswith(".json"):
         return "JSON/report or pedigree"
