@@ -1,7 +1,9 @@
 """Location-independent app paths, process-local caches and host WSL identity."""
 
-from pathlib import Path
-import hashlib, json, os, uuid
+from pathlib import Path, PureWindowsPath
+import hashlib, json, os
+
+import durable_store
 
 ROOT = Path(__file__).resolve().parents[2]
 _ROOTS = {}
@@ -14,6 +16,38 @@ INTERNAL = (
     "DNA_Linux",
     "DNAWorkbench_Source",
 )
+
+
+def _path_key(path):
+    value = path.replace("\\", "/").rstrip("/")
+    return value.casefold() if PureWindowsPath(value).drive else value
+
+
+def _stored_path(path):
+    if not isinstance(path, str) or not path or "\x00" in path:
+        return False
+    return path.startswith("/") or PureWindowsPath(path).is_absolute()
+
+
+def _location(path):
+    limit = 1024 * 1024
+    try:
+        with path.open("rb") as stream:
+            document = stream.read(limit + 1)
+        if len(document) > limit:
+            return None
+        data = json.loads(document.decode("utf-8-sig"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or not _stored_path(data.get("root")):
+        return None
+    aliases = data.get("previous_roots", [])
+    if not isinstance(aliases, list):
+        aliases = []
+    return {
+        "root": data["root"],
+        "previous_roots": [path for path in aliases if _stored_path(path)],
+    }
 
 
 def configure(root=ROOT):
@@ -44,35 +78,26 @@ def configure(root=ROOT):
     os.environ["DNA_SUITE_ROOT"] = str(root)
     os.environ["PYTHONNOUSERSITE"] = "1"
     state = base / "Launcher/portable-location.json"
-    state.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        data = json.loads(state.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        data = {}
-    aliases = list(
-        dict.fromkeys(
-            [
-                *data.get("previous_roots", []),
-                *([data["root"]] if data.get("root") else []),
-            ]
-        )
-    )
-    value = {
-        "root": str(root),
-        "previous_roots": [
-            x
-            for x in aliases
-            if x.rstrip("/\\").lower() != str(root).rstrip("/\\").lower()
-        ],
-    }
-    if data != value:
-        tmp = state.with_name(state.name + "." + uuid.uuid4().hex + ".tmp")
-        tmp.write_text(json.dumps(value, indent=2), encoding="utf-8")
-        os.replace(tmp, state)
-        _ROOTS.pop(str(root), None)
-        import portable_json
+    backup = state.with_suffix(".json.bak")
+    with durable_store.lock_for(state):
+        current = _location(state)
+        saved = current or _location(backup) or {}
+        aliases = [*saved.get("previous_roots", [])]
+        if saved:
+            aliases.append(saved["root"])
+        location = str(root)
+        previous = {
+            _path_key(path): path
+            for path in aliases
+            if _path_key(path) != _path_key(location)
+        }
+        value = {"root": location, "previous_roots": list(previous.values())}
+        if current != value:
+            durable_store.write(state, value, backup=current is not None)
+            _ROOTS.pop(location, None)
+            import portable_json
 
-        portable_json.clear_cache()
+            portable_json.clear_cache()
     return value
 
 
@@ -80,30 +105,31 @@ def remembered_roots(root=ROOT):
     """Previous install locations, reread only when that record changes."""
     root = Path(root)
     file = root / "DNA_Software/UserData/Launcher/portable-location.json"
-    try:
-        info = file.stat()
-        stamp = (info.st_mtime_ns, info.st_size)
-    except OSError:
-        stamp = None
+    backup = file.with_suffix(".json.bak")
+
+    def stamp(path):
+        try:
+            info = path.stat()
+            return (info.st_mtime_ns, info.st_ctime_ns, info.st_size, info.st_ino)
+        except OSError:
+            return None
+
+    stamp_pair = (stamp(file), stamp(backup))
     key = str(root)
     cached = _ROOTS.get(key)
-    if cached is not None and cached[0] == stamp:
+    if cached is not None and cached[0] == stamp_pair:
         return cached[1]
     if cached is not None:
         import portable_json
 
         portable_json.clear_cache()
-    aliases = []
-    if stamp is not None:
-        try:
-            aliases = json.loads(file.read_text(encoding="utf-8-sig")).get(
-                "previous_roots", []
-            )
-        except (OSError, ValueError):
-            aliases = []
-    if not isinstance(aliases, list):
-        aliases = []
-    _ROOTS[key] = (stamp, aliases)
+    location = _location(file) or _location(backup) or {}
+    aliases = location.get("previous_roots", [])
+    current = _path_key(str(root))
+    previous = location.get("root")
+    if previous and _path_key(previous) != current and previous not in aliases:
+        aliases = [*aliases, previous]
+    _ROOTS[key] = (stamp_pair, aliases)
     return aliases
 
 
@@ -112,7 +138,7 @@ def rebase(value, root=ROOT, aliases=None):
     if aliases is None:
         aliases = remembered_roots(root)
     current = str(root).replace("\\", "/").rstrip("/")
-    current_lower = current.lower()
+    current_key = _path_key(current)
     prefixes = None
 
     def convert(s):
@@ -121,28 +147,25 @@ def rebase(value, root=ROOT, aliases=None):
             return s
         s = __import__("layout_migration").path(s, root)
         normalized = s.replace("\\", "/")
-        normalized_lower = normalized.lower()
+        normalized_key = _path_key(normalized)
         if prefixes is None:
             prefixes = [
                 str(old).replace("\\", "/").rstrip("/")
                 for old in sorted(aliases, key=len, reverse=True)
             ]
         for prefix in prefixes:
-            prefix_lower = prefix.lower()
+            prefix_key = _path_key(prefix)
             # Moving from a drive root into one of its own subdirectories must
             # not rebase paths that already refer to the new location again.
-            if current_lower.startswith(prefix_lower + "/") and (
-                normalized_lower == current_lower
-                or normalized_lower.startswith(current_lower + "/")
+            if current_key.startswith(prefix_key + "/") and (
+                normalized_key == current_key
+                or normalized_key.startswith(current_key + "/")
             ):
                 return s
-            if (
-                normalized_lower == prefix_lower
-                or normalized_lower == prefix_lower + "/"
-            ):
+            if normalized_key == prefix_key or normalized_key == prefix_key + "/":
                 return str(root)
-            if normalized_lower.startswith(prefix_lower + "/"):
-                tail = normalized[len(prefix) + 1 :]
+            if normalized_key.startswith(prefix_key + "/"):
+                tail = "/".join(normalized.split("/")[len(prefix.split("/")) :])
                 if (
                     tail.split("/")[0] == "DNA_Archiv"
                     and not (root / "DNA_Archiv").exists()

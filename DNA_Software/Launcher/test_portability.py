@@ -63,6 +63,55 @@ class PortableTests(unittest.TestCase):
         self.root = new
         self.assertEqual(data["previous_roots"], [str(self.base / "Suite with spaces")])
 
+    def test_corrupt_location_remembers_the_last_valid_install_root(self):
+        portable_paths.configure(self.root)
+        previous = self.root
+        self.root = self.base / "New Workspace"
+        previous.rename(self.root)
+        portable_paths.configure(self.root)
+        record = self.root / "DNA_Software/UserData/Launcher/portable-location.json"
+        backup = record.with_suffix(".json.bak")
+        saved = backup.read_bytes()
+        record.write_text("[false]", encoding="utf-8")
+
+        result = portable_paths.configure(self.root)
+        self.assertEqual(result["previous_roots"], [str(previous)])
+        self.assertEqual(json.loads(record.read_bytes()), result)
+        self.assertEqual(backup.read_bytes(), saved)
+        self.assertEqual(
+            portable_paths.rebase(str(previous / "Projects/reference"), self.root),
+            str(self.root / "Projects/reference"),
+        )
+
+    def test_location_ignores_non_path_aliases_without_losing_valid_ones(self):
+        portable_paths.configure(self.root)
+        record = self.root / "DNA_Software/UserData/Launcher/portable-location.json"
+        record.write_text(
+            json.dumps(
+                {
+                    "root": str(self.root),
+                    "previous_roots": [None, 42, "relative", "D:/Previous"],
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            portable_paths.configure(self.root)["previous_roots"], ["D:/Previous"]
+        )
+        self.assertEqual(portable_paths.remembered_roots(self.root), ["D:/Previous"])
+
+    def test_linux_alias_comparison_respects_directory_case(self):
+        alias = "/opt/Original Suite"
+        mismatched = "/opt/original suite/Projects/profile/check.txt"
+        actual = alias + "/Projects/profile/check.txt"
+        self.assertEqual(
+            portable_paths.rebase(mismatched, self.root, [alias]), mismatched
+        )
+        self.assertEqual(
+            portable_paths.rebase(actual, self.root, [alias]),
+            str(self.root / "Projects/profile/check.txt"),
+        )
+
     def test_rebase_only_internal_paths(self):
         root = self.root
         old = "F:\\Previous Suite"

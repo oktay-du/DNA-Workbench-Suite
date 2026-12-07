@@ -84,6 +84,62 @@ class DurableStoreTests(unittest.TestCase):
             durable_store.write(self.path, {}, backup=True)
         self.assertEqual(self.path.read_text(), "truncated")
 
+    def test_slow_write_does_not_block_an_unrelated_status_file(self):
+        import threading
+
+        other = next(
+            self.path.with_name(f"job-{number}.json")
+            for number in range(1000)
+            if durable_store.lock_for(self.path.with_name(f"job-{number}.json"))
+            is not durable_store.lock_for(self.path)
+        )
+        entered, release = threading.Event(), threading.Event()
+        verify = durable_store._verify
+
+        def block_one(path, payload):
+            if path.name.startswith(self.path.name + "."):
+                entered.set()
+                if not release.wait(6):
+                    raise TimeoutError("Test did not release the fixture")
+            verify(path, payload)
+
+        with (
+            patch.object(durable_store, "_verify", side_effect=block_one),
+            concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            slow = pool.submit(durable_store.write, self.path, {"version": 2})
+            try:
+                self.assertTrue(entered.wait(3))
+                fast = pool.submit(durable_store.write, other, {"status": "Complete"})
+                fast.result(timeout=3)
+                self.assertEqual(json.loads(other.read_text())["status"], "Complete")
+            finally:
+                release.set()
+            slow.result(timeout=3)
+
+    def test_identical_save_does_not_rewrite_the_file(self):
+        with patch.object(
+            durable_store.os, "replace", side_effect=AssertionError("rewritten")
+        ):
+            durable_store.write(self.path, {"version": 1}, backup=True)
+        self.assertFalse(self.path.with_suffix(".json.bak").exists())
+
+    @unittest.skipIf(durable_store.os.name == "nt", "directory fsync is POSIX")
+    def test_mounted_filesystem_can_refuse_directory_fsync_after_valid_write(self):
+        import errno
+        import stat
+
+        fsync = durable_store.os.fsync
+
+        def sync(descriptor):
+            if stat.S_ISDIR(durable_store.os.fstat(descriptor).st_mode):
+                raise OSError(errno.EINVAL, "Directory fsync unsupported")
+            return fsync(descriptor)
+
+        with patch.object(durable_store.os, "fsync", side_effect=sync):
+            durable_store.write(self.path, {"version": 2})
+        self.assertEqual(json.loads(self.path.read_text())["version"], 2)
+
     def test_concurrent_threads_produce_complete_json(self):
         with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
             list(

@@ -12,7 +12,13 @@ import threading
 import time
 import uuid
 
-LOCK = threading.RLock()
+_LOCKS = tuple(threading.RLock() for _ in range(64))
+
+
+def lock_for(path):
+    """Serialize updates to the same destination without blocking unrelated files."""
+    key = os.path.normcase(os.path.realpath(path))
+    return _LOCKS[hash(key) % len(_LOCKS)]
 
 
 @contextmanager
@@ -62,18 +68,56 @@ def _replace(source, destination):
             time.sleep(0.01 * (2**attempt))
 
 
+def _verify(path, payload):
+    view = memoryview(payload)
+    step = 256 * 1024
+    with path.open("rb") as stream:
+        for offset in range(0, len(view), step):
+            block = view[offset : offset + step]
+            if stream.read(len(block)) != block:
+                raise OSError("JSON write read-back mismatch; existing state preserved")
+        if stream.read(1):
+            raise OSError("JSON write read-back mismatch; existing state preserved")
+
+
+def _sync_parent(directory):
+    if os.name == "nt":
+        return
+    try:
+        descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError as error:
+        # Some mounted filesystems only support syncing regular files.
+        if error.errno not in (
+            errno.EINVAL,
+            errno.ENOSYS,
+            errno.ENOTSUP,
+            errno.EOPNOTSUPP,
+        ):
+            raise
+
+
 def write(path, value, backup=False):
     path = Path(path)
     payload = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False).encode(
         "utf-8"
     )
     path.parent.mkdir(parents=True, exist_ok=True)
-    with LOCK:
-        if path.is_symlink():
+    with lock_for(path):
+        if path.is_symlink() or path.is_junction():
             raise ValueError("Refusing a linked JSON destination")
         previous = path.with_name(path.name + ".bak")
-        if backup and previous.is_symlink():
+        if backup and (previous.is_symlink() or previous.is_junction()):
             raise ValueError("Refusing a linked backup destination")
+        old = None
+        if backup and path.exists():
+            old = path.read_bytes()
+            json.loads(old)
+            if old == payload:
+                return
         temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".partial")
         backup_temp = temp.with_suffix(".backup-partial")
         try:
@@ -81,26 +125,15 @@ def write(path, value, backup=False):
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
-            if temp.read_bytes() != payload:
-                raise OSError("JSON write read-back mismatch; existing state preserved")
-            if backup and path.exists():
-                old = path.read_bytes()
-                json.loads(old)
-                if old != payload:
-                    with backup_temp.open("xb") as stream:
-                        stream.write(old)
-                        stream.flush()
-                        os.fsync(stream.fileno())
-                    _replace(backup_temp, previous)
+            _verify(temp, payload)
+            if old is not None:
+                with backup_temp.open("xb") as stream:
+                    stream.write(old)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                _replace(backup_temp, previous)
             _replace(temp, path)
-            if os.name != "nt":
-                directory = os.open(
-                    path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                )
-                try:
-                    os.fsync(directory)
-                finally:
-                    os.close(directory)
+            _sync_parent(path.parent)
         finally:
             temp.unlink(missing_ok=True)
             backup_temp.unlink(missing_ok=True)

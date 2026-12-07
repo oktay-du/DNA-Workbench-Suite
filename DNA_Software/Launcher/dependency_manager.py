@@ -306,12 +306,13 @@ def check_updates(ids, include_preview=False):
         key, value = one(item)
         results[key] = value
     # Another check may have completed while these requests were in flight.
-    with durable_store.LOCK:
-        current = load(STATE / "updates.json", {}).get("items", {})
+    update_state = STATE / "updates.json"
+    with durable_store.lock_for(update_state):
+        current = load(update_state, {}).get("items", {})
         for key, value in results.items():
             if value["checked"] >= str(current.get(key, {}).get("checked", "")):
                 current[key] = value
-        write(STATE / "updates.json", {"checked": NOW(), "items": current})
+        write(update_state, {"checked": NOW(), "items": current})
     return {"checked": len(results), "items": results}
 
 

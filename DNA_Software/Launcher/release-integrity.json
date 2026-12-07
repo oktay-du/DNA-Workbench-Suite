@@ -175,7 +175,7 @@
     },
     {
       "path": "DNA_Software/Launcher/dependency_manager.py",
-      "sha256": "040bcbf09705d0bad0aa344614a4259b2a117e10c4e6993a74f948c5b2bf6191"
+      "sha256": "c5fc9d8360c62d1d6360eb2dc718f28625fb34952a5dcf7e13c893047b588228"
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
@@ -675,7 +675,7 @@
     },
     {
       "path": "DNA_Software/Launcher/portable_paths.py",
-      "sha256": "afda65a28abb9f50830791099f414abe777fa55afaff471be6bd48b91b92f9b3"
+      "sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed"
     },
     {
       "path": "DNA_Software/Launcher/portable_json.py",
@@ -691,7 +691,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_portability.py",
-      "sha256": "e853563412ee67c2f6e0b2de51ea32d00a1f4ed8b06dba30cc321234dde0cba2"
+      "sha256": "4d770f8499dc54a856162b423ad6e3cfb9966843837deb735fdec20b433d3ad6"
     },
     {
       "path": "DNA_Software/Launcher/PORTABILITY.md",
@@ -807,7 +807,7 @@
     },
     {
       "path": "DNA_Software/Launcher/durable_store.py",
-      "sha256": "ba2e5d0e98db76c3c2bbc4fc0c5ba887de34f4c870bb427e10c54092f82451e2"
+      "sha256": "5bc99800139d7b242b361f27915e31da2270d000ab641f850797fa5d90006579"
     },
     {
       "path": "DNA_Software/Launcher/test_research_explorer.py",
@@ -815,7 +815,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_durable_store.py",
-      "sha256": "d28825c699fb38ae4e952edf7655c849d88a5fe296d059a6ffe2cb9fbdfcba38"
+      "sha256": "ae018004eb5998ab84b983b143a48567e467c917892a5b813b95ecc4340ef877"
     },
     {
       "path": "DNA_Software/Launcher/research-projects.json",
