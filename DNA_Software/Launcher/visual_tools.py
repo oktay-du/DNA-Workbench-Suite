@@ -600,13 +600,30 @@ def records(path, chrom, start, end, limit=20000):
 
 
 def reference_files(reference):
+    from tool_contracts import probe
+
     p = Path(reference).resolve()
-    if not p.is_file() or p.suffix.lower() not in (".fa", ".fasta", ".fna"):
-        raise ValueError("Select uncompressed local reference FASTA.")
+    name = p.name.lower()
+    if name.endswith((".gz", ".bgz")):
+        name = name.rsplit(".", 1)[0]
+    if not p.is_file() or not name.endswith((".fa", ".fasta", ".fna")):
+        raise ValueError("Select a local reference FASTA, plain or BGZF-compressed.")
+    header = probe(p)
+    compression = header["compression"]
+    if header.get("header_error") or compression not in ("none", "bgzf"):
+        raise ValueError("Reference must be an indexed plain or BGZF-compressed FASTA.")
     fai = Path(str(p) + ".fai")
     if not fai.is_file():
         raise ValueError("Passender FASTA-Index fehlt: " + str(fai))
-    return {"reference": str(p), "fai": str(fai)}
+    files = {"reference": str(p), "fai": str(fai)}
+    if compression == "bgzf":
+        gzi = Path(str(p) + ".gzi")
+        if not gzi.is_file():
+            raise ValueError(
+                "BGZF reference requires the matching .gzi index in addition to .fai."
+            )
+        files["gzi"] = str(gzi)
+    return files
 
 
 COMPRESSED_TEXT_TRACKS = tuple(
@@ -773,6 +790,7 @@ def prepare(r):
                     "name": "Local reference (check assignment yourself)",
                     "fastaURL": urls["reference"],
                     "indexURL": urls["fai"],
+                    **({"compressedIndexURL": urls["gzi"]} if "gzi" in urls else {}),
                 },
                 "locus": chrom + ":" + str(start) + "-" + str(end),
                 "tracks": [track_config(p, urls)],
@@ -796,9 +814,16 @@ def prepare(r):
                             "type": "ReferenceSequenceTrack",
                             "trackId": "reference",
                             "adapter": {
-                                "type": "IndexedFastaAdapter",
+                                "type": "BgzipFastaAdapter"
+                                if "gzi" in urls
+                                else "IndexedFastaAdapter",
                                 "fastaLocation": {"uri": urls["reference"]},
                                 "faiLocation": {"uri": urls["fai"]},
+                                **(
+                                    {"gziLocation": {"uri": urls["gzi"]}}
+                                    if "gzi" in urls
+                                    else {}
+                                ),
                             },
                         },
                     }

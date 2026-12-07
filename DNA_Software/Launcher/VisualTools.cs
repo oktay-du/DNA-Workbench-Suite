@@ -197,7 +197,7 @@ namespace DnaWorkbench
                     };
                     chooseRef.Click += delegate
                     {
-                        using (var d = new OpenFileDialog { Title = "Appropriate local FASTA with .fai", Filter = "FASTA|*.fa;*.fasta;*.fna" })
+                        using (var d = new OpenFileDialog { Title = "Local FASTA with .fai (and .gzi for BGZF)", Filter = "FASTA|*.fa;*.fasta;*.fna;*.fa.gz;*.fasta.gz;*.fna.gz;*.fa.bgz;*.fasta.bgz;*.fna.bgz" })
                             if (d.ShowDialog(f) == DialogResult.OK)
                                 reference.Text = d.FileName;
                     };

@@ -193,6 +193,24 @@ class VisualToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             vis.reference_files(p)
 
+    def test_compressed_local_reference_requires_the_bgzf_indices(self):
+        import gzip
+        from test_fast_gzip import bgzf
+
+        p = self.root / "chr1.fa.gz"
+        sample = b">chr1\nACGT\n"
+        p.write_bytes(gzip.compress(sample))
+        fai = Path(str(p) + ".fai")
+        fai.write_text("chr1\t4\t6\t4\t5\n")
+        with self.assertRaisesRegex(ValueError, "indexed plain or BGZF"):
+            vis.reference_files(p)
+        p.write_bytes(bgzf(sample) + bgzf(b""))
+        with self.assertRaisesRegex(ValueError, r"matching \.gzi"):
+            vis.reference_files(p)
+        index = Path(str(p) + ".gzi")
+        index.write_bytes(bytes(8))
+        self.assertEqual(vis.reference_files(p)["gzi"], str(index))
+
     def test_viewers_select_only_a_sidecar_for_the_track_format(self):
         bam = self.root / "fixture.bam"
         unrelated = bam.with_suffix(".tbi")
