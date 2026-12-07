@@ -7,7 +7,7 @@ import hardware
 from portable_paths import distro_name
 from pathlib import Path
 import datetime, hashlib, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, uuid
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 import fast_gzip as gzip
 import portable_json as json
 
@@ -308,13 +308,15 @@ def _verified_reference(path, expected, version, url, publisher_hash_verified):
 
 
 def stage(ids, *, checked=None):
+    import durable_store
+
     if checked is None:
         checked = load(STATE / "updates.json", {}).get("items", {})
     results = []
     done_clinvar = set()
     for item in [i for i in all_items() if i["id"] in ids]:
         result = {"id": item["id"], "status": "Failed"}
-        part = None
+        owned_part = None
         try:
             is_app = item["id"] == "app"
             if item.get("license_notice"):
@@ -432,27 +434,72 @@ def stage(ids, *, checked=None):
                     )
                     / name
                 )
+            if reference and expected:
+                import on_demand
+
+                pinned = {
+                    "url": url,
+                    "expected_sha256": expected,
+                    "expected_bytes": size,
+                }
+                if not asset and item.get("expected_md5"):
+                    pinned["expected_md5"] = item["expected_md5"]
+                with nullcontext() if asset else on_demand.archive_lock(existing):
+                    # A guided import or tool installer may have filled the same
+                    # catalog cache between the first check and acquiring the lock.
+                    if not asset:
+                        reused = _verified_reference(
+                            existing,
+                            expected,
+                            v,
+                            url,
+                            not bool(item.get("checksum_origin")),
+                        )
+                        if reused:
+                            result.update(reused)
+                            results.append(result)
+                            continue
+                    on_demand.fetch_verified(pinned, dest)
+                result.update(
+                    status="Separately loaded; setup/data verification still required",
+                    path=str(dest),
+                    version=v,
+                    sha256=expected.lower(),
+                    publisher_hash_verified=bool(
+                        asset or not item.get("checksum_origin")
+                    ),
+                    bytes=dest.stat().st_size,
+                    source=url,
+                )
+                durable_store.write(dest.parent / "manifest.json", result)
+                results.append(result)
+                continue
             # Legacy publisher MD5 detects transfer errors only; it is not authentication.
             dest.parent.mkdir(parents=True, exist_ok=reference)
             part = dest.with_name(dest.name + ".part")
+            limit = int(size) if size else None
+            if limit is not None:
+                missing = limit - shutil.disk_usage(dest.parent).free
+                if missing > 0:
+                    raise OSError(
+                        f"The download folder needs {missing:,} more free bytes."
+                    )
             sha = hashlib.sha256()
             md5 = hashlib.md5(usedforsecurity=False)
             count = 0
             download = app_get if is_app else get
-            with download(url) as response, part.open("xb" if is_app else "wb") as out:
-                while True:
-                    block = response.read(8 * 1024 * 1024)
-                    if not block:
-                        break
+            with download(url) as response, part.open("xb") as out:
+                owned_part = part
+                while block := response.read(8 * 1024 * 1024):
+                    count += len(block)
+                    if limit is not None and count > limit:
+                        raise ValueError("Download exceeded its published size")
                     out.write(block)
                     sha.update(block)
                     md5.update(block)
-                    count += len(block)
-                    if is_app and count > size:
-                        raise ValueError(
-                            "Application download exceeded its published size"
-                        )
-            if size and count != int(size):
+                out.flush()
+                os.fsync(out.fileno())
+            if limit is not None and count != limit:
                 raise ValueError("Download size is different.")
             if expected and sha.hexdigest().lower() != expected.lower():
                 raise ValueError("SHA256 is not true.")
@@ -480,10 +527,13 @@ def stage(ids, *, checked=None):
         except Exception as e:
             result["error"] = str(e)
         finally:
-            if is_app and part is not None:
-                part.unlink(missing_ok=True)
+            if owned_part is not None:
+                try:
+                    owned_part.unlink(missing_ok=True)
+                except OSError as error:
+                    result["cleanup_warning"] = str(error)
         results.append(result)
-    write(STATE / "downloads.json", {"finished": NOW(), "items": results})
+    durable_store.write(STATE / "downloads.json", {"finished": NOW(), "items": results})
     return {
         "items": results,
         "note": "Active versions and personal DNA were not overwritten.",
@@ -786,6 +836,9 @@ def install_reviewed_update(include_preview, target, confirmed, review_id=None):
 
 
 def stage_clinvar(item):
+    import durable_store
+    import on_demand
+
     base = item["url"].removesuffix(".tbi")
     urls = [base, base + ".tbi"]
     checks = {}
@@ -810,50 +863,67 @@ def stage_clinvar(item):
         + "/"
         + snapshot,
     )
-    folder.mkdir(parents=True, exist_ok=True)
+    manifest = security_paths.contained(folder, "manifest.json")
+    with on_demand.archive_lock(manifest):
+        result = _complete_clinvar_snapshot(item, base, folder, checks, checksum)
+        durable_store.write(manifest, result)
+    return result
+
+
+def _clinvar_hashes(stream, output=None):
+    md5 = hashlib.md5(usedforsecurity=False)
+    sha = hashlib.sha256()
+    size = 0
+    while block := stream.read(8 * 1024 * 1024):
+        if output is not None:
+            output.write(block)
+        md5.update(block)
+        sha.update(block)
+        size += len(block)
+    return md5.hexdigest(), sha.hexdigest(), size
+
+
+def _complete_clinvar_snapshot(item, base, folder, checks, checksum):
+    import tempfile
+
+    import durable_store
+
     artifacts = []
-    for url in urls:
-        dest = folder / url.rsplit("/", 1)[-1]
-        part = dest.with_suffix(dest.suffix + ".part")
-        md5 = hashlib.md5(usedforsecurity=False)
-        sha = hashlib.sha256()
-        size = 0
-        downloaded = False
-        if dest.is_file():
-            with dest.open("rb") as stream:
-                while block := stream.read(8 * 1024 * 1024):
-                    md5.update(block)
-                    sha.update(block)
-                    size += len(block)
-        else:
-            with get(url) as response, part.open("wb") as out:
-                while True:
-                    block = response.read(8 * 1024 * 1024)
-                    if not block:
-                        break
-                    out.write(block)
-                    md5.update(block)
-                    sha.update(block)
-                    size += len(block)
-            downloaded = True
-        if md5.hexdigest() != checks[url]:
-            raise ValueError("ClinVar-MD5 is not true; version not released.")
-        if checksum(url) != checks[url]:
-            raise ValueError("ClinVar changed during the download.")
-        if downloaded:
-            part.replace(dest)
-        artifacts.append(
-            {
-                "file": dest.name,
-                "sha256": sha.hexdigest(),
-                "publisher_md5": checks[url],
-                "bytes": size,
-            }
-        )
-    with gzip.open(folder / "clinvar.vcf.gz", "rt") as f:
-        if not f.readline().startswith("##fileformat=VCF"):
+    with tempfile.TemporaryDirectory(dir=folder) as temporary:
+        for url, expected_md5 in checks.items():
+            dest = security_paths.contained(folder, url.rsplit("/", 1)[-1])
+            pending = None
+            if dest.exists():
+                if not dest.is_file():
+                    raise ValueError("ClinVar destination is not a regular file.")
+                with dest.open("rb") as stream:
+                    md5, sha, size = _clinvar_hashes(stream)
+            else:
+                pending = Path(temporary) / dest.name
+                with get(url) as response, pending.open("xb") as output:
+                    md5, sha, size = _clinvar_hashes(response, output)
+                    output.flush()
+                    os.fsync(output.fileno())
+            if not size or md5 != expected_md5:
+                raise ValueError(
+                    "ClinVar publisher MD5 differs; snapshot was not confirmed."
+                )
+            if checksum(url) != expected_md5:
+                raise ValueError("ClinVar changed during the download.")
+            if pending is not None:
+                durable_store.publish_new(pending, dest)
+            artifacts.append(
+                {
+                    "file": dest.name,
+                    "sha256": sha,
+                    "publisher_md5": expected_md5,
+                    "bytes": size,
+                }
+            )
+    with gzip.open(folder / "clinvar.vcf.gz", "rb") as f:
+        if not f.readline(1024).startswith(b"##fileformat=VCF"):
             raise ValueError("No readable ClinVar VCF found.")
-    result = {
+    return {
         "id": item["id"],
         "status": "ClinVar snapshot and index downloaded; validation required before activation",
         "path": str(folder),
@@ -864,11 +934,11 @@ def stage_clinvar(item):
         "publisher_md5_matches": True,
         "integrity_note": "Downloaded over HTTPS. Publisher MD5 checks detect transfer errors; they do not authenticate the publisher. SHA-256 is recorded locally, not independently publisher-verified.",
     }
-    write(folder / "manifest.json", result)
-    return result
 
 
 def foundation():
+    import on_demand
+
     # Public recipe for the selected core scientific tools; no licensed RFMix.
     archives = {"samtools-1-25-tar-bz2", "bcftools-1-25-tar-bz2"}
     if not hardware.windows_arm64():
@@ -877,28 +947,8 @@ def foundation():
     plan = STATE / "foundation-plan.json"
     write(plan, items)
     for item in items:
-        path = ROOT / item["relative_path"]
-        if not path.exists():
-            with get(item["url"]) as response:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                part = path.with_suffix(".part")
-                with part.open("wb") as out:
-                    while True:
-                        block = response.read(8 * 1024 * 1024)
-                        if not block:
-                            break
-                        out.write(block)
-                if (
-                    hashlib.file_digest(part.open("rb"), "sha256").hexdigest()
-                    != item["expected_sha256"]
-                ):
-                    raise ValueError("Foundation checksum mismatch")
-                part.replace(path)
-        if (
-            hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
-            != item["expected_sha256"]
-        ):
-            raise ValueError("Foundation checksum mismatch")
+        path = security_paths.contained(ROOT, item["relative_path"])
+        on_demand.fetch_verified(item, path)
     mount = "/mnt/" + ROOT.drive[0].lower() + ROOT.as_posix()[2:].rstrip("/")
     cmd = [
         windows_executable("wsl.exe"),

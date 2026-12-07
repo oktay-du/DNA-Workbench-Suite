@@ -4,6 +4,8 @@ Copyright 2026 Oktay Du / OD. PolyForm Noncommercial 1.0.0.
 """
 
 from pathlib import Path
+from contextlib import contextmanager
+import errno
 import json
 import os
 import threading
@@ -11,6 +13,40 @@ import time
 import uuid
 
 LOCK = threading.RLock()
+
+
+@contextmanager
+def exclusive_file(path):
+    """Acquire a nonblocking interprocess lock until the handle closes."""
+    with path.open("a+b") as stream:
+        stream.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                raise
+            raise BlockingIOError(
+                errno.EAGAIN,
+                "Another operation is using this asset. Retry when it finishes.",
+            ) from error
+        # Keep the lock file so every process locks the same file, even after a failure.
+        yield
+
+
+def publish_new(source, destination):
+    """Publish a completed file without replacing an existing destination."""
+    if os.name == "nt":
+        source.rename(destination)
+    else:
+        os.link(source, destination)
+        source.unlink()
 
 
 def _replace(source, destination):

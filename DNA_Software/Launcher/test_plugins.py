@@ -1,10 +1,99 @@
-import tempfile, unittest
+import os, subprocess, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import plugin_hub as hub, visual_tools as visual, on_demand as demand
 
 
 class PluginTests(unittest.TestCase):
+    def test_history_uses_recent_activity_and_skips_bad_records(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+        ):
+            for index in range(31):
+                job = f"{30 - index:02d}"
+                path = hub.STATE / f"job-{job}.json"
+                hub.atomic(
+                    path,
+                    {
+                        "id": job,
+                        "state": "complete",
+                        "started": f"2026-12-01T12:{index:02d}:00+00:00",
+                    },
+                )
+                stamp = 1700000000 + index
+                os.utime(path, (stamp, stamp))
+            hub.atomic(hub.STATE / "job-broken.json", [])
+            hub.atomic(hub.STATE / "job-incomplete.json", {"state": "running"})
+            result = hub.jobs()
+            self.assertEqual(
+                [job["id"] for job in result], [f"{index:02d}" for index in range(30)]
+            )
+
+    def test_interruption_is_reported_only_for_a_job_without_an_active_worker(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+            patch.object(hub, "ACTIVE", {"live": {}}),
+        ):
+            for name in ("live", "stopped"):
+                hub.atomic(
+                    hub.STATE / f"job-{name}.json", {"id": name, "state": "running"}
+                )
+            states = {job["id"]: job["state"] for job in hub.jobs()}
+            self.assertEqual(states, {"live": "running", "stopped": "interrupted"})
+
+    def test_failed_worker_submission_records_failure_and_releases_queue(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+            patch.object(hub, "ACTIVE", {}),
+            patch.object(hub.POOL, "submit", side_effect=RuntimeError("Pool stopped")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "could not start"):
+                hub.submit({"id": "peddy", "action": "probe"})
+            self.assertFalse(hub.ACTIVE)
+            self.assertEqual(hub.jobs()[0]["state"], "failed")
+
+    def test_unwritable_completion_does_not_keep_queue_busy(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+            patch.object(hub, "ACTIVE", {}),
+            patch.object(hub.POOL, "submit") as submit,
+            patch.object(hub, "probe", return_value={"installed": True}),
+        ):
+            hub.submit({"id": "peddy", "action": "probe"})
+            with patch.object(hub, "atomic", side_effect=OSError("Disk unavailable")):
+                with self.assertRaisesRegex(OSError, "Disk unavailable"):
+                    submit.call_args.args[0]()
+            self.assertFalse(hub.ACTIVE)
+            self.assertEqual(hub.jobs()[0]["state"], "interrupted")
+
+    def test_installation_timeout_keeps_partial_log(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+            patch.object(hub, "ACTIVE", {}),
+            patch.object(hub.POOL, "submit") as submit,
+            patch.object(
+                hub.subprocess,
+                "run",
+                side_effect=subprocess.TimeoutExpired(
+                    "fixture", 3600, output=b"synthetic progress"
+                ),
+            ),
+        ):
+            outcome = hub.submit({"id": "peddy", "action": "install-tool"})
+            submit.call_args.args[0]()
+            record = hub.jobs()[0]
+            self.assertEqual(record["state"], "failed")
+            self.assertIn("timed out", record["detail"])
+            self.assertEqual(
+                (hub.STATE / f"job-{outcome['job']}.log").read_bytes(),
+                b"synthetic progress",
+            )
+
     def test_unknown_project_cannot_run(self):
         with self.assertRaises(ValueError):
             hub.submit({"id": "discovery-arbitrary", "action": "install"})

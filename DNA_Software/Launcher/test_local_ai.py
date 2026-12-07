@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 import local_ai
 import hashlib
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -9,6 +10,35 @@ from types import SimpleNamespace
 
 
 class LocalAITests(unittest.TestCase):
+    def test_shortened_model_does_not_keep_its_ready_status(self):
+        model_bytes = b"verified fixture model"
+        manifest = {
+            "runtime": {"version": "fixture"},
+            "model": {
+                "filename": "fixture.gguf",
+                "bytes": len(model_bytes),
+                "sha256": hashlib.sha256(model_bytes).hexdigest(),
+            },
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            model = base / "models/fixture.gguf"
+            model.parent.mkdir()
+            model.write_bytes(model_bytes)
+            (base / "installation.json").write_text(json.dumps(manifest))
+            with (
+                patch.object(local_ai, "BASE", base),
+                patch.object(local_ai, "MANIFEST", manifest),
+                patch.object(
+                    local_ai.local_ai_runtime,
+                    "executable",
+                    return_value=base / "llama-server.exe",
+                ),
+            ):
+                self.assertTrue(local_ai.ready())
+                model.write_bytes(model_bytes[:3])
+                self.assertFalse(local_ai.ready())
+
     def test_existing_model_triggers_runtime_only_update(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
@@ -63,14 +93,82 @@ class LocalAITests(unittest.TestCase):
                 patch.object(
                     local_ai.local_ai_runtime, "builds", return_value={"cpu": []}
                 ),
-                patch.object(local_ai.local_ai_runtime, "install"),
+                patch.object(local_ai.local_ai_runtime, "install") as runtime,
                 patch.object(local_ai.network_io, "open_https") as download,
             ):
                 local_ai.install(runtime_only=True)
                 self.assertEqual(local_ai.INSTALL["state"], "failed")
+                runtime.assert_not_called()
                 download.assert_not_called()
             self.assertEqual(model.read_bytes(), b"custom model must be preserved")
             self.assertEqual((base / "installation.json").read_bytes(), original)
+
+    def test_interrupted_model_download_resumes_with_verified_progress(self):
+        payload = b"synthetic model"
+        spec = {
+            "url": "https://example.invalid/model.gguf",
+            "bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "model.gguf"
+            part = destination.with_suffix(".gguf.part")
+            part.write_bytes(payload[:3])
+            response = io.BytesIO(payload[3:])
+            response.status = 206
+            response.headers = {
+                "Content-Range": f"bytes 3-{len(payload) - 1}/{len(payload)}"
+            }
+            with (
+                patch.object(local_ai, "MANIFEST", {"model": spec}),
+                patch.object(local_ai, "INSTALL", {}),
+                patch.object(
+                    local_ai.network_io, "open_https", return_value=response
+                ) as download,
+            ):
+                result = local_ai._install_payload("model", destination)
+                self.assertEqual(local_ai.INSTALL["bytes"], len(payload))
+                self.assertEqual(
+                    download.call_args.args[0].get_header("Range"), "bytes=3-"
+                )
+            self.assertEqual(result.read_bytes(), payload)
+            self.assertFalse(part.exists())
+
+    def test_failed_model_repair_preserves_existing_file(self):
+        payload = b"expected content"
+        spec = {
+            "url": "https://example.invalid/model.gguf",
+            "bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "model.gguf"
+            destination.write_bytes(b"locally supplied model")
+            with (
+                patch.object(local_ai, "MANIFEST", {"model": spec}),
+                patch.object(local_ai, "INSTALL", {}),
+                patch.object(
+                    local_ai.network_io,
+                    "open_https",
+                    return_value=io.BytesIO(b"x" * len(payload)),
+                ),
+                self.assertRaisesRegex(ValueError, "checksum"),
+            ):
+                local_ai._install_payload("model", destination)
+            self.assertEqual(destination.read_bytes(), b"locally supplied model")
+
+    def test_concurrent_requests_do_not_create_two_install_workers(self):
+        with (
+            patch.object(local_ai, "INSTALL", {"state": "idle"}),
+            patch.object(local_ai.threading, "Thread") as worker,
+            patch.object(
+                local_ai, "status", side_effect=lambda: dict(local_ai.INSTALL)
+            ),
+        ):
+            self.assertEqual(local_ai.install()["state"], "running")
+            self.assertEqual(local_ai.install()["state"], "running")
+        worker.assert_called_once()
+        worker.return_value.start.assert_called_once()
 
     def setUp(self):
         self.context = {

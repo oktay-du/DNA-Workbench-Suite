@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.1.1",
   "files": [
     {
       "path": "requirements-desktop.txt",
@@ -163,7 +163,7 @@
     },
     {
       "path": "DNA_Software/Launcher/setup.ps1",
-      "sha256": "b52643b0d553e182aa09cb1c055520dfe9defc7c7ff41d7c31955b1bad793daf"
+      "sha256": "538293709362210eefe20c04957e469d539e157e701e7eff1c670ad6a004a83d"
     },
     {
       "path": "DNA_Software/Launcher/setup-linux-public.sh",
@@ -175,11 +175,11 @@
     },
     {
       "path": "DNA_Software/Launcher/dependency_manager.py",
-      "sha256": "57e1cb1df8ff19a7159e8340205bfdfb559b5d2ac6826e6074bef66ccc073aec"
+      "sha256": "005f428cdce508178774a9278e92e4a4424ac988a02b65d841defcbeb8991499"
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
-      "sha256": "9223a5e29c9039a8b2b82ba3fb701f1286f5a8d716fe52e3a9552eaa761d0257"
+      "sha256": "8caa0c2cad2888d1440bc9a64e19430800d049d24d32931abab39517066b124e"
     },
     {
       "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -227,7 +227,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_dependencies.py",
-      "sha256": "a1d58096184bd7eee710fb0470294db55ac651513c6b5a68e88dbc3fc5fc4001"
+      "sha256": "2dbe944ffcf523e09fd4f011e978cb5d7388ae05c9eae8566f9a93e63524d673"
     },
     {
       "path": "DNA_Software/Launcher/matching.py",
@@ -263,7 +263,7 @@
     },
     {
       "path": "DNA_Software/Launcher/plugin_hub.py",
-      "sha256": "5dfd8af2a5fb06643989d91bca492b8e4a38986c990af6ff48505fa1ca95839a"
+      "sha256": "f8f2eae560f860b0292ccf541ccaee381afe750def1f083f95e9df3dcc0219a8"
     },
     {
       "path": "DNA_Software/Launcher/peddy_compat.py",
@@ -287,7 +287,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_plugins.py",
-      "sha256": "dfe79c2878f7b355c3ce81d30013313f1cd6a2c9d9aa3375c2d808267daf3ff9"
+      "sha256": "4ff5a4c2239f76093a491bf928660947a4be7b662b292cca0606465eaa4513de"
     },
     {
       "path": "DNA_Software/Launcher/test_plugin_workflows.py",
@@ -327,7 +327,7 @@
     },
     {
       "path": "DNA_Software/Launcher/local_ai.py",
-      "sha256": "5bc40d5b3a5aa2dcfe78c08a795f4c532d4741f40cc0e3f6448e92c054c7f702"
+      "sha256": "0cc39af21c3b8465b796e1e967716fc595146ca609badd0c0a6188f1cc52655e"
     },
     {
       "path": "DNA_Software/Launcher/hardware.py",
@@ -335,7 +335,7 @@
     },
     {
       "path": "DNA_Software/Launcher/local_ai_runtime.py",
-      "sha256": "420d1a621c5feb8a3241b0766a587acf6a22fd9618599f21f623bb4710f7693d"
+      "sha256": "aac993b1f46a44dfbd6fffde60f3ed0e4d28b43616bff3d055aa168e132a2d3c"
     },
     {
       "path": "DNA_Software/Launcher/ai-runtimes.json",
@@ -363,11 +363,11 @@
     },
     {
       "path": "DNA_Software/Launcher/test_local_ai.py",
-      "sha256": "9b258cc970dfcee27c1867b0022dc8f4a370770849ab5fe85c0fd1ac004222d2"
+      "sha256": "af4a78489c0ce81b7f6de9b3d5adbf83bae319b684401024b4a353ae88a03831"
     },
     {
       "path": "DNA_Software/Launcher/test_hardware.py",
-      "sha256": "3c7efd80f2063286403bdc34907f8839e31e09ab6291d5c5b6006c7642b00a70"
+      "sha256": "f3859aa17e6d8aa82696e9d40fb2282d83e772165eeb74d42dbe54b583a2f273"
     },
     {
       "path": "DNA_Software/Launcher/test_windows_arm64.py",
@@ -759,11 +759,11 @@
     },
     {
       "path": "DNA_Software/Launcher/optional_assets.py",
-      "sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad"
+      "sha256": "d77d532c836c571af87dddce9a483c9cb924085d689c6dd0340b3577a94f9f15"
     },
     {
       "path": "DNA_Software/Launcher/test_optional_assets.py",
-      "sha256": "d6277d074cd8630dda137e82a8dce4fc97d073450853f0bd434a967e52c878b7"
+      "sha256": "b1c1dc349bb0e6c19597eb7d6216471544922fc0adecb7b23844cf6f0cdee301"
     },
     {
       "path": "DNA_Software/Launcher/Notices/LEGACY-MIT-LICENSE.txt",
@@ -807,7 +807,7 @@
     },
     {
       "path": "DNA_Software/Launcher/durable_store.py",
-      "sha256": "023191bd460ebf165c5db93cd4c99d511ea5eecb3cdce7b04d205c50ce5c0a69"
+      "sha256": "ba2e5d0e98db76c3c2bbc4fc0c5ba887de34f4c870bb427e10c54092f82451e2"
     },
     {
       "path": "DNA_Software/Launcher/test_research_explorer.py",
@@ -859,7 +859,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "4388c6c573043d60f8a5c4b3ed147d9624156a6ab0abdc6ffb8b7843971041cb"
+      "sha256": "6d3d8f38d3a9d65a24a08f3b76eebc972eee489b8f4d9917deb633ba2d31653f"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -1019,7 +1019,7 @@
     },
     {
       "path": "DNA_Software/Launcher/on_demand.py",
-      "sha256": "9a198133fd934005acfbbaf71d8086a4e4ff036fb6bf42d0140a1aefe78d1bc4"
+      "sha256": "40724d509812aaa1e43c766ce514c94bdd0a39330bacb16006990800433b1882"
     },
     {
       "path": "DNA_Software/Launcher/Notices/RFMIX-LICENSE.txt",
@@ -1027,7 +1027,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_on_demand.py",
-      "sha256": "ae3aa79a305153d96fcad57d36b27f6a4e2acf1670759672b1abd8f20aa1407c"
+      "sha256": "d8bc16964e917920eea000d522c8bfe6bc3b809eb81931d514c104b2131017fd"
     },
     {
       "path": "DNA_Software/Launcher/tool_runtime.py",

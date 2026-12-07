@@ -125,7 +125,8 @@ class AssetTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "checksum"):
                     a.download(args)
                 self.assertFalse(cache.exists())
-                self.assertEqual(list(cache.parent.iterdir()), [])
+                self.assertFalse(list(cache.parent.glob("*.part")))
+                self.assertFalse(list(cache.parent.glob("tmp*")))
                 row["expected_sha256"] = digest
                 self.assertEqual(a.download(args)["path"], str(cache))
                 self.assertEqual(cache.read_bytes(), payload)

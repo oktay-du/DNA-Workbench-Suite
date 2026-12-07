@@ -24,7 +24,8 @@ import network_io
 """Explicit per-function preparation; status checks never start a WSL distro."""
 from portable_paths import distro_name
 from pathlib import Path
-import datetime, hashlib, os, platform, shlex, shutil, subprocess, sys, tarfile, urllib.request, zipfile
+import datetime, errno, hashlib, os, platform, re, shlex, shutil, stat, subprocess, sys, tarfile, urllib.request, zipfile
+from urllib.error import HTTPError
 import portable_json as json
 import portable_paths
 import tool_hosts
@@ -570,18 +571,19 @@ def install_native_pipeline(tool):
 
     target = native_pipeline_source(tool)
     if not (target / "main.nf").is_file():
-        archive = fetch(TOOLS[tool][1])
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=target.parent) as stage:
-            place_archive(archive, stage)
-            source = Path(stage) / target.name
-            if not (source / "main.nf").is_file():
-                raise ValueError("The pinned pipeline archive has no main.nf.")
-            try:
-                source.rename(target)
-            except OSError:
-                if not (target / "main.nf").is_file():
-                    raise
+        with archive_lock(target):
+            if not (target / "main.nf").is_file():
+                archive = fetch(TOOLS[tool][1])
+                with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+                    _unpack_archive(archive, Path(stage))
+                    source = Path(stage) / target.name
+                    if not (source / "main.nf").is_file():
+                        raise ValueError("The pinned pipeline archive has no main.nf.")
+                    try:
+                        source.rename(target)
+                    except OSError:
+                        if not (target / "main.nf").is_file():
+                            raise
     return {
         "tool": tool,
         "status": "Local pipeline source is available",
@@ -662,22 +664,53 @@ def skips_wsl(tool):
 
 
 def place_archive(archive, dest):
+    import tempfile
+
     dest = Path(dest)
+    with archive_lock(dest):
+        if dest.exists():
+            _unpack_archive(archive, dest)
+            return
+        # A fresh installation becomes visible only after every member is written.
+        with tempfile.TemporaryDirectory(dir=dest.parent) as temporary:
+            staged = Path(temporary) / "payload"
+            _unpack_archive(archive, staged)
+            staged.rename(dest)
+
+
+def _unpack_archive(archive, dest):
     dest.mkdir(parents=True, exist_ok=True)
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as packed:
+            root = dest.resolve()
             for entry in packed.infolist():
                 path = (dest / entry.filename).resolve()
-                if not path.is_relative_to(dest.resolve()):
+                if not path.is_relative_to(root):
                     raise ValueError("Invalid archive path")
                 if entry.is_dir():
                     path.mkdir(parents=True, exist_ok=True)
                 else:
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(packed.read(entry))
+                    _copy_zip_member(packed, entry, path)
         return
     with tarfile.open(archive) as packed:
         packed.extractall(dest, filter="data")
+
+
+def _copy_zip_member(packed, entry, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if entry.file_size >= 8 * 1024 * 1024:
+        missing = entry.file_size - shutil.disk_usage(path.parent).free
+        if missing > 0:
+            raise OSError(f"The extraction folder needs {missing:,} more free bytes.")
+    temporary = path.with_name(".dna-unpack-" + os.urandom(8).hex() + ".tmp")
+    try:
+        with packed.open(entry) as source, temporary.open("xb") as target:
+            shutil.copyfileobj(source, target, length=1024 * 1024)
+        if path.is_file():
+            temporary.chmod(path.stat().st_mode & 0o777)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def find_named(dest, name):
@@ -1336,65 +1369,213 @@ def install_opencravat_models(local):
 
 
 def fetch(artifact, license_reviewed=False):
-    import tempfile
-
     item = next(i for i in LOCK["items"] if i["id"] == artifact)
     if item.get("license_notice") and not license_reviewed:
         raise ValueError(LICENSE)
     import security_paths
 
-    p = security_paths.contained(ROOT, item["relative_path"])
-    expected = item.get("expected_sha256")
-    if not expected:
-        raise ValueError(
-            "For this download, a specified SHA256 check value is missing."
+    destination = security_paths.contained(ROOT, item["relative_path"])
+    return fetch_verified(
+        item, destination, reuse=staged_reference(ROOT, item, destination.name)
+    )
+
+
+def staged_reference(root, item, name):
+    """Locate an exact pinned copy already staged through Versions & data."""
+    import security_paths
+
+    sha = item.get("expected_sha256") or ""
+    if item.get("group") != "references" or not re.fullmatch(r"[0-9a-fA-F]{64}", sha):
+        return None
+    asset = security_paths.identifier(item["id"])
+    try:
+        return security_paths.contained(
+            root, f"References/Updates/{asset}/{sha.lower()}/{name}"
         )
-    if p.exists():
-        if hashlib.file_digest(p.open("rb"), "sha256").hexdigest() != expected:
-            raise ValueError("Existing archive deviates from the check value.")
-        return p
-    p.parent.mkdir(parents=True, exist_ok=True)
-    expected_size = item.get("expected_bytes")
-    if not expected_size:
-        with tempfile.TemporaryDirectory(dir=p.parent) as directory:
-            return fetch_verified(item, p, Path(directory) / "download.part")
-    return fetch_verified(item, p, p.with_suffix(p.suffix + ".part"))
+    except (OSError, ValueError):
+        # Reusing a separate staged copy is optional. The main cache path is
+        # independently checked and must still work if that copy is unavailable.
+        return None
 
 
-def fetch_verified(item, destination, part):
-    if part.is_symlink():
-        raise ValueError("Refusing a linked partial download.")
+def _archive_matches(path, item):
+    size = path.stat().st_size
     expected_size = item.get("expected_bytes")
-    headers = {"User-Agent": "DNAWorkbench-explicit-optional-download"}
+    if size == 0 or (expected_size and size != expected_size):
+        return False
+    with path.open("rb") as stream:
+        if (
+            hashlib.file_digest(stream, "sha256").hexdigest()
+            != item["expected_sha256"].lower()
+        ):
+            return False
+        expected_md5 = item.get("expected_md5")
+        if expected_md5:
+            stream.seek(0)
+            return (
+                hashlib.file_digest(
+                    stream, lambda: hashlib.md5(usedforsecurity=False)
+                ).hexdigest()
+                == expected_md5.lower()
+            )
+    return True
+
+
+def _cached_archive(destination, item):
+    try:
+        info = destination.lstat()
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(info.st_mode) or not _archive_matches(destination, item):
+        raise ValueError(
+            "Existing archive checksum or size differs; nothing overwritten."
+        )
+    return True
+
+
+def archive_lock(destination):
+    import durable_store
+    import security_paths
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    lock = security_paths.contained(
+        destination.parent, destination.name + ".download.lock"
+    )
+    return durable_store.exclusive_file(lock)
+
+
+def fetch_verified(item, destination, *, reuse=None, opener=None, progress=None):
+    """Download checksum-pinned content once into its managed cache location."""
+    import tempfile
+
+    import security_paths
+
+    expected = item.get("expected_sha256") or ""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        raise ValueError("A valid SHA-256 checksum is required for this download.")
+    expected_size = item.get("expected_bytes")
+    if expected_size is not None and (
+        type(expected_size) is not int or expected_size <= 0
+    ):
+        raise ValueError("Invalid pinned download size.")
+    destination = security_paths.local_path(destination)
+    if _cached_archive(destination, item):
+        return destination
+    opener = opener or network_io.open_https
+    with archive_lock(destination):
+        if _cached_archive(destination, item):
+            return destination
+        if reuse is not None and _link_staged_archive(reuse, destination, item):
+            return destination
+        if expected_size:
+            part = security_paths.contained(
+                destination.parent, destination.name + ".part"
+            )
+            return _transfer_archive(item, destination, part, opener, progress)
+        with tempfile.TemporaryDirectory(dir=destination.parent) as directory:
+            return _transfer_archive(
+                item, destination, Path(directory) / "download.part", opener, progress
+            )
+
+
+def _link_staged_archive(source, destination, item):
+    try:
+        if not source.is_file() or not _archive_matches(source, item):
+            return False
+        os.link(source, destination)
+    except FileNotFoundError:
+        return False
+    except FileExistsError:
+        return _cached_archive(destination, item)
+    except OSError as error:
+        if error.errno in (errno.EXDEV, errno.ENOTSUP, errno.ENOSYS, errno.EPERM):
+            return False
+        raise
+    return True
+
+
+def _archive_response(response, offset, expected_size):
+    headers = getattr(response, "headers", {})
+    mime = headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    if mime in ("text/html", "application/xhtml+xml"):
+        raise ValueError("The provider returned a web page instead of a download.")
+    status = getattr(response, "status", 200)
+    if status == 200:
+        return 0, expected_size
+    if status != 206 or not offset:
+        raise ValueError("Unexpected response to the archive download.")
+    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", headers.get("Content-Range", ""))
+    if not match:
+        raise ValueError("The provider returned an unexpected download range.")
+    first, last, total = map(int, match.groups())
+    if first != offset or total != expected_size or not first <= last < total:
+        raise ValueError("The provider returned an unexpected download range.")
+    return offset, last + 1
+
+
+def _transfer_archive(item, destination, part, opener, progress):
+    import durable_store
+
+    expected_size = item.get("expected_bytes")
+    headers = {
+        "User-Agent": "DNAWorkbench-explicit-optional-download",
+        "Accept-Encoding": "identity",
+    }
+    if part.exists() and not part.is_file():
+        raise ValueError("Partial download is not a regular file.")
     offset = part.stat().st_size if expected_size and part.is_file() else 0
     if expected_size and offset > expected_size:
-        raise ValueError("Partial download is larger than the pinned archive.")
+        part.unlink()
+        offset = 0
+    if expected_size and offset < expected_size:
+        missing = expected_size - offset - shutil.disk_usage(destination.parent).free
+        if missing > 0:
+            raise OSError(
+                f"The download folder needs {missing:,} more free bytes for this archive."
+            )
     if offset:
         headers["Range"] = f"bytes={offset}-"
     if not expected_size or offset != expected_size:
-        with network_io.open_https(
-            urllib.request.Request(item["url"], headers=headers), timeout=90
-        ) as response:
-            resume = offset and response.status == 206
-            if resume and response.headers.get("Content-Range") != (
-                f"bytes {offset}-{expected_size - 1}/{expected_size}"
-            ):
-                raise ValueError("The provider returned an unexpected download range.")
-            size = offset if resume else 0
-            with part.open("ab" if resume else "wb") as out:
+        request = urllib.request.Request(item["url"], headers=headers)
+        try:
+            response = opener(request, timeout=90)
+        except HTTPError as error:
+            if not offset or error.code != 416:
+                raise
+            # The same pin may now be served by a source that cannot resume.
+            error.close()
+            request.remove_header("Range")
+            offset = 0
+            response = opener(request, timeout=90)
+        with response:
+            start, limit = _archive_response(response, offset, expected_size)
+            size = start
+            if progress is not None:
+                progress(size)
+            with part.open("ab" if start else "wb") as out:
                 while chunk := response.read(1024 * 1024):
                     size += len(chunk)
-                    if expected_size and size > expected_size:
-                        raise ValueError("Download is larger than the pinned archive.")
+                    if limit is not None and size > limit:
+                        out.truncate(start)
+                        raise ValueError(
+                            "Download exceeded the advertised archive range."
+                        )
                     out.write(chunk)
+                    if progress is not None:
+                        progress(size)
+                out.flush()
+                os.fsync(out.fileno())
             if expected_size and size != expected_size:
                 raise ValueError("Incomplete download. Retry to resume it.")
-    with part.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    if digest != item["expected_sha256"]:
+    if not _archive_matches(part, item):
         part.unlink()
         raise ValueError("Download checksum is not correct.")
-    part.replace(destination)
+    try:
+        durable_store.publish_new(part, destination)
+    except FileExistsError:
+        if not _cached_archive(destination, item):
+            raise
+        part.unlink()
     return destination
 
 

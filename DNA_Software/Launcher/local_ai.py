@@ -3,7 +3,7 @@ import localization
 
 """Small local assistant with bounded evidence access and typed action proposals."""
 from pathlib import Path
-import atexit, hashlib, os, re, secrets, socket, subprocess, threading, time, urllib.request, zipfile
+import atexit, hashlib, re, secrets, socket, subprocess, threading, time, urllib.request
 
 import hardware
 import local_ai_runtime
@@ -16,6 +16,7 @@ BASE = ROOT / "DNA_Software/Windows/LocalAI"
 STATE = ROOT / "DNA_Software/UserData/Launcher/AI"
 MANIFEST = json.loads((APP / "ai-packages.json").read_text(encoding="utf-8"))
 GUARD = threading.Lock()
+INSTALL_GUARD = threading.Lock()
 SERVER = None
 PORT = None
 KEY = None
@@ -59,8 +60,13 @@ def sha(path):
 
 
 def ready():
+    marker = BASE / "installation.json"
+    model = BASE / "models" / MANIFEST["model"]["filename"]
     try:
-        installed = json.loads((BASE / "installation.json").read_bytes())
+        installed = json.loads(marker.read_bytes())
+        expected_model = (
+            model.is_file() and model.stat().st_size == MANIFEST["model"]["bytes"]
+        )
     except (OSError, ValueError):
         return False
     if not isinstance(installed, dict) or not all(
@@ -69,8 +75,7 @@ def ready():
         return False
     return (
         local_ai_runtime.executable(BASE, "cpu") is not None
-        and (BASE / "models" / MANIFEST["model"]["filename"]).is_file()
-        and (BASE / "installation.json").is_file()
+        and expected_model
         and installed.get("runtime", {}).get("version")
         == MANIFEST["runtime"]["version"]
         and installed.get("model", {}).get("sha256") == MANIFEST["model"]["sha256"]
@@ -78,6 +83,8 @@ def ready():
 
 
 def status():
+    with INSTALL_GUARD:
+        installation = dict(INSTALL)
     return {
         "installed": ready(),
         "running": SERVER is not None and SERVER.poll() is None,
@@ -87,89 +94,103 @@ def status():
             asset[1]
             for asset in local_ai_runtime.builds().get("cpu", [("", 24609139, "")])
         ),
-        "installation": dict(INSTALL),
+        "installation": installation,
         "note": "Local model. Small models may be inaccurate; verified suite evidence and typed actions remain authoritative.",
     }
 
 
+def _installation_state(**state):
+    with INSTALL_GUARD:
+        INSTALL.update(state)
+
+
+def _payload_state(path):
+    info = path.stat()
+    return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino
+
+
+def _install_payload(kind, destination):
+    import on_demand
+    import security_paths
+
+    spec = MANIFEST[kind]
+    destination = security_paths.local_path(destination)
+    before = _payload_state(destination) if destination.is_file() else None
+    if before and sha(destination) == spec["sha256"]:
+        return destination
+    staged = (
+        destination.with_name(destination.name + ".replacement")
+        if before
+        else destination
+    )
+    _installation_state(detail=kind, bytes=0)
+    pinned = {
+        "url": spec["url"],
+        "expected_sha256": spec["sha256"],
+        "expected_bytes": spec.get("bytes"),
+    }
+    on_demand.fetch_verified(
+        pinned, staged, progress=lambda size: _installation_state(bytes=size)
+    )
+    if before:
+        if _payload_state(destination) != before:
+            raise ValueError("The existing local AI file changed while downloading.")
+        staged.replace(destination)
+    return destination
+
+
+def _install_artifacts(runtime_only):
+    import durable_store
+    import on_demand
+    import security_paths
+
+    marker = security_paths.local_path(BASE / "installation.json")
+    model = security_paths.local_path(BASE / "models" / MANIFEST["model"]["filename"])
+    with on_demand.archive_lock(marker):
+        original_model = None
+        if runtime_only:
+            original_model = _payload_state(model) if model.is_file() else None
+            if original_model is None or sha(model) != MANIFEST["model"]["sha256"]:
+                raise ValueError(
+                    "The local model changed; runtime update preserves it without replacement"
+                )
+        if "cpu" in local_ai_runtime.builds():
+            local_ai_runtime.install(BASE, "cpu")
+        else:
+            archive = _install_payload("runtime", BASE / "runtime.zip")
+            on_demand.place_archive(archive, BASE / "runtime")
+        if not runtime_only:
+            _install_payload("model", model)
+        elif _payload_state(model) != original_model:
+            raise ValueError("The local model changed during runtime setup.")
+        if local_ai_runtime.executable(BASE, "cpu") is None:
+            raise ValueError("llama-server entry point missing")
+        durable_store.write(marker, MANIFEST)
+
+
 def install(*, runtime_only=False):
-    if INSTALL["state"] == "running":
+    with INSTALL_GUARD:
+        start_worker = INSTALL["state"] != "running"
+        if start_worker:
+            INSTALL.update(state="running", detail="Starting public downloads", bytes=0)
+    if not start_worker:
         return status()
-    INSTALL.update(state="running", detail="Starting public downloads")
 
     def work():
         try:
-            BASE.mkdir(parents=True, exist_ok=True)
-            native_cpu = "cpu" in local_ai_runtime.builds()
-            if native_cpu:
-                local_ai_runtime.install(BASE, "cpu")
-            for kind in ("model",) if native_cpu else ("runtime", "model"):
-                spec = MANIFEST[kind]
-                dest = BASE / (
-                    "runtime.zip" if kind == "runtime" else "models/" + spec["filename"]
-                )
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                if kind == "model" and runtime_only:
-                    if not dest.is_file() or sha(dest) != spec["sha256"]:
-                        raise ValueError(
-                            "The local model changed; runtime update preserves it without replacement"
-                        )
-                    continue
-                if not dest.is_file() or sha(dest) != spec["sha256"]:
-                    part = dest.with_suffix(dest.suffix + ".part")
-                    h = hashlib.sha256()
-                    count = 0
-                    with (
-                        network_io.open_https(
-                            urllib.request.Request(
-                                spec["url"],
-                                headers={
-                                    "User-Agent": "DNAWorkbench-local-ai-installer"
-                                },
-                            ),
-                            timeout=120,
-                        ) as response,
-                        part.open("wb") as stream,
-                    ):
-                        while True:
-                            chunk = response.read(1024 * 1024)
-                            if not chunk:
-                                break
-                            h.update(chunk)
-                            stream.write(chunk)
-                            count += len(chunk)
-                            INSTALL.update(detail=kind, bytes=count)
-                        stream.flush()
-                        os.fsync(stream.fileno())
-                    if h.hexdigest() != spec["sha256"]:
-                        raise ValueError("Download checksum mismatch: " + kind)
-                    part.replace(dest)
-                if kind == "runtime":
-                    import visual_tools
-
-                    folder = BASE / "runtime"
-                    folder.mkdir(exist_ok=True)
-                    with zipfile.ZipFile(dest) as zipped:
-                        for entry in zipped.infolist():
-                            relative = visual_tools.safe_member(entry.filename)
-                            if entry.is_dir():
-                                continue
-                            output = folder / relative
-                            output.parent.mkdir(parents=True, exist_ok=True)
-                            output.write_bytes(zipped.read(entry))
-            if local_ai_runtime.executable(BASE, "cpu") is None:
-                raise ValueError("llama-server entry point missing")
-            (BASE / "installation.json").write_text(
-                json.dumps(MANIFEST, indent=2), encoding="utf-8"
-            )
-            INSTALL.update(
+            _install_artifacts(runtime_only)
+        except Exception as error:
+            _installation_state(state="failed", detail=str(error))
+        else:
+            _installation_state(
                 state="complete", detail="Checksums verified; local model available"
             )
             prepare_runtime()
-        except Exception as error:
-            INSTALL.update(state="failed", detail=str(error))
 
-    threading.Thread(target=work, daemon=True).start()
+    try:
+        threading.Thread(target=work, daemon=True).start()
+    except RuntimeError as error:
+        _installation_state(state="failed", detail=str(error))
     return status()
 
 
@@ -197,10 +218,15 @@ def prepare_runtime():
     def work():
         try:
             local_ai_runtime.prepare(BASE)
+        except BlockingIOError:
+            pass
         finally:
             RUNTIME_PREPARATION.release()
 
-    threading.Thread(target=work, daemon=True, name="local-ai-runtime").start()
+    try:
+        threading.Thread(target=work, daemon=True, name="local-ai-runtime").start()
+    except RuntimeError:
+        RUNTIME_PREPARATION.release()
 
 
 def terminate(process):

@@ -2,6 +2,7 @@ import io, tempfile, unittest, hashlib, json, os, time
 from pathlib import Path
 from unittest.mock import patch
 import dependency_manager as dm, public_package
+import on_demand
 
 
 class DependencyTests(unittest.TestCase):
@@ -50,13 +51,19 @@ class DependencyTests(unittest.TestCase):
 
     def test_reference_update_stays_in_reference_store_and_reuses_checksum(self):
         self.item.update(group="references", relative_path="References/Demo/demo.bin")
-        with patch.object(dm, "get", return_value=io.BytesIO(b"test artifact")) as get:
+        with patch.object(
+            dm.network_io, "open_https", return_value=io.BytesIO(b"test artifact")
+        ) as get:
             first = dm.stage(["demo"])["items"][0]
             self.assertEqual(get.call_count, 1)
         self.assertTrue(
             Path(first["path"]).is_relative_to(self.base / "References/Updates")
         )
-        with patch.object(dm, "get", side_effect=AssertionError("Redundant download")):
+        with patch.object(
+            dm.network_io,
+            "open_https",
+            side_effect=AssertionError("Redundant download"),
+        ):
             second = dm.stage(["demo"])["items"][0]
         self.assertEqual(first["path"], second["path"])
         self.assertIn("reused", second["status"])
@@ -72,11 +79,59 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(Path(result["path"]), reference)
         self.assertIn("reused", result["status"])
 
+    def test_installer_reuses_staged_reference_without_copying_its_bytes(self):
+        self.item.update(group="references", relative_path="References/Demo/demo.bin")
+        with patch.object(
+            dm.network_io, "open_https", return_value=io.BytesIO(b"test artifact")
+        ):
+            staged = Path(dm.stage(["demo"])["items"][0]["path"])
+        with (
+            patch.object(on_demand, "ROOT", self.base),
+            patch.object(on_demand, "LOCK", {"items": [self.item]}),
+            patch.object(
+                dm.network_io,
+                "open_https",
+                side_effect=AssertionError("Redundant download"),
+            ),
+        ):
+            cached = on_demand.fetch("demo")
+        self.assertEqual(cached, self.base / self.item["relative_path"])
+        self.assertTrue(cached.samefile(staged))
+        self.assertEqual(cached.read_bytes(), b"test artifact")
+
+    def test_reference_staging_shares_the_catalog_download_lock(self):
+        self.item.update(group="references", relative_path="References/Demo/demo.bin")
+        with (
+            on_demand.archive_lock(self.base / self.item["relative_path"]),
+            patch.object(dm.network_io, "open_https") as network,
+        ):
+            result = dm.stage(["demo"])["items"][0]
+        self.assertEqual(result["status"], "Failed")
+        self.assertIn("Another operation", result["error"])
+        network.assert_not_called()
+
     def test_checksum_mismatch_never_activated(self):
         with patch.object(dm, "get", return_value=io.BytesIO(b"bad artifact!")):
             r = dm.stage(["demo"])["items"][0]
         self.assertEqual(r["status"], "Failed")
         self.assertFalse((self.base / self.item["relative_path"]).exists())
+        self.assertFalse(list(self.base.rglob("*.part")))
+
+    def test_tool_update_stops_an_oversized_transfer_before_writing_more(self):
+        class TooLarge(io.BytesIO):
+            def read(self, size=-1):
+                if self.tell():
+                    raise AssertionError("Size limit did not stop the transfer")
+                return super().read(size)
+
+        with patch.object(
+            dm, "get", return_value=TooLarge(b"data above pinned length")
+        ):
+            result = dm.stage(["demo"])["items"][0]
+        self.assertEqual(result["status"], "Failed")
+        self.assertIn("exceeded its published size", result["error"])
+        self.assertFalse(list(self.base.rglob("*.part")))
+        self.assertFalse(list(self.base.rglob("demo.bin")))
 
     def test_restricted_license_not_downloaded(self):
         self.item["license_notice"] = "restricted"
@@ -543,6 +598,50 @@ class DependencyTests(unittest.TestCase):
             (Path(result["path"]) / "clinvar.vcf.gz").read_bytes(), content[base]
         )
         self.assertTrue(Path(result["path"]).is_relative_to(self.base / "References"))
+
+    def test_clinvar_retry_reuses_verified_payload_after_failed_index(self):
+        import gzip
+
+        base = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz"
+        item = {"id": "clinvar", "url": base}
+        vcf = gzip.compress(b"##fileformat=VCFv4.2\n")
+        index = b"synthetic index bytes"
+        content = {base: vcf, base + ".tbi": index}
+
+        def response(url):
+            if url.endswith(".md5"):
+                return io.BytesIO(
+                    hashlib.md5(content[url[:-4]], usedforsecurity=False)
+                    .hexdigest()
+                    .encode()
+                )
+            return io.BytesIO(content[url])
+
+        def broken_index(url):
+            return (
+                io.BytesIO(b"partial response")
+                if url == base + ".tbi"
+                else response(url)
+            )
+
+        with patch.object(dm, "get", side_effect=broken_index):
+            with self.assertRaisesRegex(ValueError, "publisher MD5 differs"):
+                dm.stage_clinvar(item)
+        payload = next(self.base.rglob("clinvar.vcf.gz"))
+        self.assertEqual(payload.read_bytes(), vcf)
+        self.assertFalse((payload.parent / "manifest.json").exists())
+        self.assertFalse((payload.parent / "clinvar.vcf.gz.tbi").exists())
+        self.assertFalse(list(payload.parent.glob("tmp*")))
+
+        def retry(url):
+            self.assertNotEqual(url, base, "Previously verified VCF must be reused")
+            return response(url)
+
+        with patch.object(dm, "get", side_effect=retry):
+            result = dm.stage_clinvar(item)
+        self.assertTrue((payload.parent / "manifest.json").is_file())
+        self.assertEqual(len(result["artifacts"]), 2)
+        self.assertEqual((payload.parent / "clinvar.vcf.gz.tbi").read_bytes(), index)
 
 
 if __name__ == "__main__":

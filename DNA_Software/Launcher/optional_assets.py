@@ -3,7 +3,7 @@
 """Guided, rights-reviewed asset staging. Never executes imported files."""
 
 from pathlib import Path
-import datetime, hashlib, json, os, shutil, urllib.request, uuid
+import datetime, hashlib, json, shutil, urllib.request, uuid
 import durable_store, network_io, security_paths
 
 APP = Path(__file__).resolve().parent
@@ -135,7 +135,13 @@ def stage(args):
         dest = security_paths.contained(
             Path(row["staging_folder"]), digest[:16] + "-" + src.name
         )
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    import on_demand
+
+    with on_demand.archive_lock(dest):
+        return _stage_file(args["mode"], row, src, before, digest, dest)
+
+
+def _stage_file(mode, row, src, before, digest, dest):
     if dest.exists():
         with dest.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
@@ -155,14 +161,10 @@ def stage(args):
                 after.st_mtime_ns,
             ):
                 raise ValueError("Source changed; no import completed")
-            if os.name == "nt":
-                temp.rename(dest)
-            else:
-                os.link(temp, dest)
-                temp.unlink()
+            durable_store.publish_new(temp, dest)
         finally:
             temp.unlink(missing_ok=True)
-    if args["mode"] == "move" and src != dest:
+    if mode == "move" and src != dest:
         after = src.stat()
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
             raise ValueError(
@@ -182,20 +184,16 @@ def download(args):
     item = next(i for i in lock["items"] if i["id"] == row["id"])
     expected = row["expected_sha256"]
     cache = Path(row["cache_path"])
-    if expected and cache.exists():
-        with cache.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if digest != expected:
-            raise ValueError(
-                "Destination contains different bytes; nothing overwritten"
-            )
-        return record(row, cache, digest)
-    if expected and item.get("expected_bytes"):
+    if expected:
         import on_demand
 
-        return record(row, on_demand.fetch(row["id"]), expected)
+        pinned = item | {"expected_sha256": expected}
+        saved = on_demand.fetch_verified(
+            pinned, cache, reuse=on_demand.staged_reference(ROOT, pinned, cache.name)
+        )
+        return record(row, saved, expected.lower())
 
-    folder = cache.parent if expected else Path(row["staging_folder"])
+    folder = Path(row["staging_folder"])
     folder.mkdir(parents=True, exist_ok=True)
     part = folder / ("." + uuid.uuid4().hex + ".part")
     sha256 = hashlib.sha256()
@@ -231,20 +229,11 @@ def download(args):
         if not size or (expected_size and size != expected_size):
             raise ValueError("Download size differs from the catalog")
         digest = sha256.hexdigest()
-        if (expected and digest != expected) or (
-            md5 is not None and md5.hexdigest() != item["expected_md5"]
-        ):
+        if md5 is not None and md5.hexdigest() != item["expected_md5"]:
             raise ValueError("Download checksum differs from the catalog")
-        dest = (
-            cache
-            if expected
-            else security_paths.contained(folder, digest[:16] + "-" + cache.name)
-        )
+        dest = security_paths.contained(folder, digest[:16] + "-" + cache.name)
         try:
-            if os.name == "nt":
-                part.rename(dest)
-            else:
-                os.link(part, dest)
+            durable_store.publish_new(part, dest)
         except FileExistsError:
             with dest.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != digest:

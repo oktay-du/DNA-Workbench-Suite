@@ -98,6 +98,41 @@ class HardwareTests(unittest.TestCase):
             ):
                 self.assertEqual(runtime.install(base, "cuda").read_bytes(), b"binary")
 
+    def test_same_backend_does_not_download_while_its_install_lock_is_held(self):
+        import durable_store
+
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            target = runtime.runtime_path(base, "cuda")
+            target.parent.mkdir(parents=True)
+            with (
+                durable_store.exclusive_file(
+                    target.with_name(target.name + ".download.lock")
+                ),
+                patch.object(runtime.network_io, "open_https") as download,
+                self.assertRaises(BlockingIOError),
+            ):
+                runtime.install(base, "cuda")
+            download.assert_not_called()
+
+    def test_busy_backend_does_not_cache_a_failed_preparation(self):
+        runtime.prepare.cache_clear()
+        self.addCleanup(runtime.prepare.cache_clear)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(runtime.hardware, "gpu_vendors", return_value={"nvidia"}),
+            patch.object(runtime, "builds", return_value={"cuda": []}),
+            patch.object(
+                runtime,
+                "install",
+                side_effect=[BlockingIOError(), Path("llama-server")],
+            ),
+            patch.object(runtime, "device", return_value="CUDA0"),
+        ):
+            with self.assertRaises(BlockingIOError):
+                runtime.prepare(Path(folder))
+            self.assertEqual(runtime.prepare(Path(folder)), "cuda")
+
     def test_failed_accelerator_server_falls_back_to_cpu(self):
         with (
             tempfile.TemporaryDirectory() as folder,

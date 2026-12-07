@@ -84,17 +84,35 @@ def executable(base, backend):
 
 
 def install(base, backend):
+    import durable_store
+    import security_paths
+
     existing = executable(base, backend)
     if existing is not None:
         return existing
-    assets = builds()[backend]
     target = runtime_path(base, backend)
     target.parent.mkdir(parents=True, exist_ok=True)
+    lock = security_paths.contained(target.parent, target.name + ".download.lock")
+    with durable_store.exclusive_file(lock):
+        existing = executable(base, backend)
+        return (
+            existing
+            if existing is not None
+            else _install_runtime(base, backend, target)
+        )
+
+
+def _install_runtime(base, backend, target):
+    assets = builds()[backend]
     with TemporaryDirectory(prefix=backend + "-", dir=target.parent) as temp:
         stage = Path(temp)
         output = stage / "runtime"
         output.mkdir()
         for name, size, digest in assets:
+            if shutil.disk_usage(stage).free < size:
+                raise OSError(
+                    "The local inference runtime does not fit in the download folder."
+                )
             archive = stage / name
             with (
                 network_io.open_https(RELEASE + name, timeout=120) as response,
@@ -214,6 +232,9 @@ def prepare(base):
             binary = install(base, backend)
             if binary is not None and device(binary, backend):
                 return backend
+        except BlockingIOError:
+            # Do not cache a negative GPU result while another process installs it.
+            raise
         except (
             OSError,
             ValueError,

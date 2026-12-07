@@ -34,45 +34,105 @@ function Assert-DnaReferenceStorage {
  if($link.LinkType -ne 'Junction' -or @($link.Target).Count -ne 1){throw 'Shared reference junction missing; refusing a local copy.'}
  $actual=[IO.Path]::GetFullPath([string](@($link.Target)[0])).TrimEnd([char]92)
  if(-not $actual.Equals($expected,[StringComparison]::OrdinalIgnoreCase) -or -not(Test-Path -LiteralPath $expected -PathType Container)){throw 'Shared reference target unavailable or changed; download stopped.'}
+ return $expected
+}
+function Assert-DnaDownloadPath([string]$Path,[string]$Boundary){
+ $limit=$Boundary.TrimEnd([char]92)
+ for($current=$Path;$current -and $current -ine $limit;$current=Split-Path -Parent $current){
+  $entry=Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+  if($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+   throw 'Linked files and folders are unsupported inside a download target.'
+  }
+ }
 }
 function Fetch($item){
- if($item.group -eq 'references' -or $item.relative_path.StartsWith('References/')){Assert-DnaReferenceStorage}
- $target=Target $item.relative_path;New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)|Out-Null
- if(-not $item.expected_sha256 -and -not $item.expected_md5){throw ("No specified test value for:"+$item.name+"Check the source in the dependency menu.")}
- $algorithm=if($item.expected_sha256){'SHA256'}else{'MD5'};$expected=if($item.expected_sha256){$item.expected_sha256}else{$item.expected_md5}
- if(Test-Path -LiteralPath $target){
-  if((Get-DnaArchiveHash $target $algorithm) -ieq $expected){return $target}
-  throw ("Existing file differs; no override:"+$target)
- }
- State 'Download' $item.name
- $part=$target+'.part'
- $wasPartial=Test-Path -LiteralPath $part -PathType Leaf
- $partLength=if($wasPartial){(Get-Item -LiteralPath $part).Length}else{0}
- if($wasPartial -and $item.expected_bytes -and $partLength -ge [long]$item.expected_bytes){
-  if($partLength -eq [long]$item.expected_bytes -and (Get-DnaArchiveHash $part $algorithm) -ieq $expected){
-   Move-Item -LiteralPath $part -Destination $target
-   return $target
+ $target=Target $item.relative_path
+ $boundary=$Root
+ $reference=Target 'References'
+ $referenceStore=$reference
+ if($item.group -eq 'references' -or $target.StartsWith($reference+'\',[StringComparison]::OrdinalIgnoreCase)){
+  $shared=Assert-DnaReferenceStorage
+  if($shared -and $target.StartsWith($reference+'\',[StringComparison]::OrdinalIgnoreCase)){
+   Assert-DnaDownloadPath $shared ([IO.Path]::GetPathRoot($shared))
+   $target=Join-Path $shared $target.Substring($reference.Length+1)
+   $boundary=$shared
+   $referenceStore=$shared
   }
-  Remove-Item -LiteralPath $part
-  $wasPartial=$false
  }
- $curlArgs=@('--fail','--location','--proto','=https','--proto-redir','=https','--retry','3','--connect-timeout','30','--speed-limit','1','--speed-time','90','--output',$part)
- if($wasPartial){$curlArgs+=@('--continue-at','-')}
- & curl.exe @curlArgs $item.url
- $downloadExit=$LASTEXITCODE
- $valid=$downloadExit -eq 0 -and (Test-Path -LiteralPath $part -PathType Leaf) -and
-  (-not $item.expected_bytes -or (Get-Item -LiteralPath $part).Length -eq [long]$item.expected_bytes) -and
-  (Get-DnaArchiveHash $part $algorithm) -ieq $expected
- if($wasPartial -and ($downloadExit -eq 33 -or ($downloadExit -eq 0 -and -not $valid))){
-  Remove-Item -LiteralPath $part -ErrorAction SilentlyContinue
-  return Fetch $item
+ $part=$target+'.part'
+ $lockPath=$target+'.download.lock'
+ foreach($path in @($target,$part,$lockPath)){Assert-DnaDownloadPath $path $boundary}
+ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)|Out-Null
+ # Use the same byte-range lock as the Windows Python downloader.
+ $lock=[IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','ReadWrite')
+ try {
+  try {$lock.Lock(0,1)}catch [IO.IOException]{throw 'Another operation is using this asset. Retry when it finishes.'}
+  return Invoke-DnaArchiveDownload $item $target $part $referenceStore
+ }finally{$lock.Dispose()}
+}
+function Add-DnaStagedReference($item,[string]$target,[string]$referenceStore){
+ if($item.group -ne 'references' -or $item.id -notmatch '^[A-Za-z0-9_-]{1,120}$' -or
+    $item.id -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$' -or $item.expected_sha256 -notmatch '^[a-f0-9]{64}$'){return $false}
+ $relative='Updates/'+$item.id+'/'+$item.expected_sha256.ToLowerInvariant()+'/'+[IO.Path]::GetFileName($target)
+ $staged=Join-Path $referenceStore $relative
+ try {
+  Assert-DnaDownloadPath $staged $referenceStore
+  if(-not(Test-Path -LiteralPath $staged -PathType Leaf)){return $false}
+  if($item.expected_bytes -and (Get-Item -LiteralPath $staged).Length -ne [long]$item.expected_bytes){return $false}
+  if((Get-DnaArchiveHash $staged 'SHA256') -ine $item.expected_sha256){return $false}
+  $null=New-Item -ItemType HardLink -Path $target -Value $staged -ErrorAction Stop
+  return $true
+ }catch{
+  if(Test-Path -LiteralPath $target){throw}
+  return $false
  }
- if($downloadExit-ne 0){throw ('Download failed: '+$item.name)}
- if(-not $valid){
-  if(Test-Path -LiteralPath $part -PathType Leaf){Remove-Item -LiteralPath $part}
-  throw ("Download size or checksum mismatch: "+$item.name)
+}
+function Invoke-DnaArchiveDownload($item,[string]$target,[string]$part,[string]$referenceStore){
+ $algorithm=if($item.expected_sha256){'SHA256'}else{'MD5'}
+ $expected=if($item.expected_sha256){$item.expected_sha256}else{$item.expected_md5}
+ $pattern=if($algorithm -eq 'SHA256'){'^[a-f0-9]{64}$'}else{'^[a-f0-9]{32}$'}
+ if($expected -notmatch $pattern){throw ('A valid checksum is required for '+$item.name)}
+ if(Test-Path -LiteralPath $target){
+  if((Test-Path -LiteralPath $target -PathType Leaf) -and (Get-DnaArchiveHash $target $algorithm) -ieq $expected){return $target}
+  throw ('Existing archive differs and was preserved. '+$target)
  }
- Move-Item -LiteralPath $part -Destination $target;return $target
+ if(Add-DnaStagedReference $item $target $referenceStore){return $target}
+ State 'Download' $item.name
+ $expectedBytes=[long]$item.expected_bytes
+ $volume=[IO.Path]::GetPathRoot($target)
+ for($attempt=0;$attempt -lt 2;$attempt++){
+  $wasPartial=Test-Path -LiteralPath $part -PathType Leaf
+  $partLength=if($wasPartial){(Get-Item -LiteralPath $part).Length}else{0}
+  if($wasPartial -and $expectedBytes -gt 0 -and $partLength -ge $expectedBytes){
+   if($partLength -eq $expectedBytes -and (Get-DnaArchiveHash $part $algorithm) -ieq $expected){
+    [IO.File]::Move($part,$target);return $target
+   }
+   [IO.File]::Delete($part)
+   $wasPartial=$false
+   $partLength=0
+  }
+  if($expectedBytes -gt 0 -and $volume -match '^[A-Za-z]:\\$'){
+   $missing=$expectedBytes-$partLength-[IO.DriveInfo]::new($volume).AvailableFreeSpace
+   if($missing -gt 0){throw ('The download folder needs '+$missing+' more free bytes.')}
+  }
+  $curlArgs=@('-q','--fail','--location','--proto','=https','--proto-redir','=https','--retry','3','--connect-timeout','30','--speed-limit','1','--speed-time','90','--output',$part,'--write-out','%{http_code}')
+  if($expectedBytes -gt 0){$curlArgs+=@('--max-filesize',[string]$expectedBytes)}
+  if($wasPartial){$curlArgs+=@('--continue-at','-')}
+  $http=& curl.exe @curlArgs $item.url
+  $downloadExit=$LASTEXITCODE
+  $valid=$downloadExit -eq 0 -and (Test-Path -LiteralPath $part -PathType Leaf) -and
+   (-not $expectedBytes -or (Get-Item -LiteralPath $part).Length -eq $expectedBytes) -and
+   (Get-DnaArchiveHash $part $algorithm) -ieq $expected
+  if($valid){[IO.File]::Move($part,$target);return $target}
+  if($wasPartial -and ($downloadExit -eq 33 -or $http -eq '416' -or $downloadExit -eq 0)){
+   [IO.File]::Delete($part)
+   continue
+  }
+  if($downloadExit-ne 0){throw ('Download failed for '+$item.name)}
+  [IO.File]::Delete($part)
+  throw ('Download size or checksum mismatch for '+$item.name)
+ }
+ throw ('Download could not be verified for '+$item.name)
 }
 function Test-CoreRuntime([string]$Id,[string]$Directory){
  if(-not(Test-Path -LiteralPath $Directory -PathType Container)){return $false}

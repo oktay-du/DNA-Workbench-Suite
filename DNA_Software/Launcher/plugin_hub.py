@@ -8,6 +8,7 @@ import urllib.error
 import concurrent.futures, datetime, hashlib, os, re, subprocess, sys, threading, urllib.request, uuid, zipfile
 import portable_json as json
 import on_demand, visual_tools
+import durable_store
 
 APP = Path(__file__).parent
 ROOT = APP.parents[1]
@@ -56,10 +57,7 @@ def project(id):
 
 
 def atomic(path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
-    temp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(path)
+    durable_store.write(path, obj)
 
 
 def cached(name, default=None):
@@ -383,19 +381,44 @@ def updates(ids):
 
 
 def jobs():
+    with GUARD:
+        paths = list(STATE.glob("job-*.json"))
+        active = set(ACTIVE)
+    recent = []
+    for path in paths:
+        try:
+            recent.append((path.stat().st_mtime_ns, path))
+        except OSError:
+            continue
     result = []
-    for path in sorted(STATE.glob("job-*.json"), reverse=True)[:30]:
+    for _, path in sorted(recent, reverse=True):
         try:
             rec = json.loads(path.read_text(encoding="utf-8"))
-            if rec["state"] == "running" and rec["id"] not in ACTIVE:
-                rec["state"] = "interrupted"
-                rec["detail"] = (
-                    "Service has been terminated. Check result and protocol before restart."
+            if (
+                not isinstance(rec, dict)
+                or rec.get("id") != path.stem.removeprefix("job-")
+                or not isinstance(rec.get("state"), str)
+            ):
+                continue
+            if rec["state"] == "running" and rec["id"] not in active:
+                rec.update(
+                    state="interrupted",
+                    detail="The previous service stopped before recording the outcome. Check the installation and any saved log before retrying.",
                 )
             result.append(rec)
         except (OSError, ValueError):
-            pass
+            continue
+        if len(result) == 30:
+            break
     return result
+
+
+def _finish(path, record):
+    try:
+        atomic(path, record)
+    finally:
+        with GUARD:
+            ACTIVE.pop(record["id"], None)
 
 
 def submit(r):
@@ -472,18 +495,27 @@ def submit(r):
                     raise ValueError(
                         "Not yet a verified installation recipe for this project. Source archive / Project page use."
                     )
-                p = subprocess.run(
-                    command,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    timeout=14400
-                    if id in {"vep", "vep-cache", "open-cravat", "opencravat-models"}
-                    else 3600,
-                    env=dict(
-                        os.environ, PYTHONIOENCODING="utf-8", PYTHONNOUSERSITE="1"
-                    ),
-                )
                 log = STATE / ("job-" + job + ".log")
+                timeout = (
+                    14400
+                    if id in {"vep", "vep-cache", "open-cravat", "opencravat-models"}
+                    else 3600
+                )
+                try:
+                    p = subprocess.run(
+                        command,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        timeout=timeout,
+                        env=dict(
+                            os.environ, PYTHONIOENCODING="utf-8", PYTHONNOUSERSITE="1"
+                        ),
+                    )
+                except subprocess.TimeoutExpired as error:
+                    log.write_bytes(error.stdout or b"")
+                    raise RuntimeError(
+                        f"Installation timed out after {timeout // 60} minutes. Log saved at {log}"
+                    ) from error
                 log.write_bytes(p.stdout)
                 if p.returncode:
                     raise ValueError(
@@ -524,11 +556,20 @@ def submit(r):
         except Exception as error:
             record.update(state="failed", finished=now(), detail=str(error))
         finally:
-            atomic(path, record)
-            with GUARD:
-                ACTIVE.pop(job, None)
+            _finish(path, record)
 
-    POOL.submit(work)
+    try:
+        POOL.submit(work)
+    except RuntimeError as error:
+        record.update(
+            state="failed",
+            finished=now(),
+            detail="Background execution could not start.",
+        )
+        _finish(path, record)
+        raise RuntimeError(
+            "The plugin job could not start. Retry after restarting the service."
+        ) from error
     return {"job": job, "status": "Started in the background"}
 
 
