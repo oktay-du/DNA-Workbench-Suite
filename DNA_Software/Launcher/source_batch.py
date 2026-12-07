@@ -1,6 +1,6 @@
 """One explicit tool run over selected provider/version source groups."""
 
-import datetime, threading, time, uuid
+import datetime, threading, uuid
 import source_store, suite_api, workflow_sources, tool_inputs
 
 GUARD = threading.RLock()
@@ -316,25 +316,6 @@ def save(folder, p):
     )
 
 
-def _child_status(person, job, cancel):
-    child_folder = suite_api.job_path(person, job)
-    process = suite_api.PROCESSES.get(job)
-    active = ("Running", "Queued", "Preparing")
-    while True:
-        status = suite_api._job_json(child_folder, "status.json")
-        if status.get("status") not in active:
-            return status
-        if process is None or process.poll() is not None:
-            # A worker can finish between opening its status file and poll().
-            status = suite_api._job_json(child_folder, "status.json")
-            if status.get("status") in active:
-                raise RuntimeError("Source analysis exited without a final status.")
-            return status
-        if cancel.exists():
-            (child_folder / "abbrechen.request").touch()
-        time.sleep(0.4)
-
-
 def worker(folder, p):
     global ACTIVE, OWNER
     OWNER = threading.get_ident()
@@ -372,7 +353,7 @@ def worker(folder, p):
                     {"person": p["person"], "task": p["task"], "inputs": run["inputs"]}
                 )
                 run["job"] = child["job"]
-                status = _child_status(p["person"], child["job"], cancel)
+                status = suite_api.wait_for_job(p["person"], child["job"], cancel)
                 run["status"] = (
                     "completed" if status["status"] == "Complete" else "needs_attention"
                 )

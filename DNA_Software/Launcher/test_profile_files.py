@@ -1,6 +1,6 @@
 import unittest, tempfile, contextlib, json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import family, source_store, suite_api, profile_files as fm, profile_documents, profile_transfer, execution_journal
 
 
@@ -204,6 +204,42 @@ class ProfileFilesTests(unittest.TestCase):
             fm.apply("P1", p["token"])
         with self.assertRaises(ValueError):
             fm.preview("P2", "delete", [row["id"]])
+
+    def test_ended_worker_does_not_keep_a_profile_locked(self):
+        folder = self.job(status="Running")
+        with patch.dict(
+            suite_api.PROCESSES,
+            {
+                folder.name: Mock(poll=Mock(return_value=1)),
+            },
+        ):
+            fm.busy("P1")
+        self.assertEqual(
+            json.loads((folder / "status.json").read_text())["status"], "Failed"
+        )
+
+    def test_published_report_indexes_nested_outputs_and_repairs_missing_metadata(self):
+        import analysis_reports
+        import report_metadata
+
+        folder = self.job()
+        report = folder / "Results" / "synthetic" / "nested.txt"
+        report.parent.mkdir()
+        report.write_text("portable report fixture", encoding="utf-8")
+        first = analysis_reports.publish(folder, "P1", "test")
+        pdf = Path(first["pdf"])
+        previous = pdf.read_bytes()
+        metadata = folder / "Results" / "local-analysis-report.json"
+        metadata.unlink()
+        rebuilt = analysis_reports.publish(folder, "P1", "test")
+        self.assertTrue(rebuilt["existing"])
+        self.assertEqual(pdf.read_bytes(), previous)
+        result = report_metadata.collect(self.root, "P1")
+        self.assertEqual(result["errors"], [])
+        self.assertIn(
+            "synthetic/nested.txt",
+            [artifact["name"] for artifact in result["reports"][0]["artifacts"]],
+        )
 
     def test_running_jobs_and_name_collision_block_changes(self):
         row = self.entry("source:")

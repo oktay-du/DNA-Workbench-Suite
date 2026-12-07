@@ -1,9 +1,9 @@
 """Typed API for the native desktop shell; reuses the existing job runner."""
 
 from pathlib import Path
-import datetime, os, subprocess, sys, threading, uuid
+import datetime, os, subprocess, sys, threading, time, uuid
 import portable_json as json
-import family, source_store, inspector
+import durable_store, family, source_store, inspector
 import portable_paths
 import security_paths
 import localization
@@ -23,6 +23,7 @@ def catalog_stamp():
 
 LOCK = threading.Lock()
 PROCESSES = {}
+ACTIVE_JOB_STATES = ("Preparing", "Queued", "Running")
 
 
 def settings(r=None):
@@ -38,8 +39,6 @@ def settings(r=None):
         if r.get("design", "studio") not in ("studio", "archive"):
             raise ValueError("Unknown design theme")
         path.parent.mkdir(parents=True, exist_ok=True)
-        import durable_store
-
         durable_store.write(
             path,
             {k: r[k] for k in ("language", "theme")}
@@ -103,6 +102,85 @@ def _job_json(folder, name):
     return value
 
 
+def _active_job(status):
+    state = status.get("status")
+    return state in ACTIVE_JOB_STATES or (
+        state == "Preview" and not status.get("finished")
+    )
+
+
+def _native_job_status(folder):
+    status = _job_json(folder, "status.json")
+    if not _active_job(status):
+        return status
+    process = PROCESSES.get(folder.name)
+    inspection = (folder / "check-request.json").is_file()
+    if process is None and not inspection:
+        return status
+    exit_code = process.poll() if process is not None else None
+    if process is not None and exit_code is None:
+        return status
+
+    # The worker can finish writing after the first read and before poll().
+    status = _job_json(folder, "status.json")
+    if not _active_job(status):
+        return status
+    if (
+        inspection
+        and exit_code in (None, 0)
+        and (
+            security_paths.contained(folder, "Results/check-summary.json").is_file()
+            and security_paths.contained(folder, "inputs.json").is_file()
+        )
+    ):
+        status.update(
+            status="Complete",
+            kind="analysis",
+            outputs=["check-summary.json"],
+        )
+        if process is None:
+            return status  # A legacy inspection may still have a live worker.
+    elif process is None:
+        return status
+    else:
+        label = "Inspection process" if inspection else "Job process"
+        status.update(
+            status="Failed",
+            error=f"{label} exited with code {exit_code} before recording a final status.",
+        )
+    status["finished"] = datetime.datetime.now().astimezone().isoformat()
+    try:
+        durable_store.write(security_paths.contained(folder, "status.json"), status)
+    except OSError:
+        # Read-only jobs can still show the worker outcome.
+        pass
+    return status
+
+
+def _request_cancellation(folder):
+    path = security_paths.contained(folder, "abbrechen.request")
+    try:
+        with path.open("x", encoding="ascii") as stream:
+            stream.write(datetime.datetime.now().astimezone().isoformat())
+    except FileExistsError:
+        pass
+
+
+def wait_for_job(person, job, cancel):
+    """Wait for a suite-owned child, including its report/seal write after completion."""
+    folder = job_path(person, job)
+    process = PROCESSES.get(job)
+    if process is not None:
+        while process.poll() is None:
+            if cancel.exists():
+                _request_cancellation(folder)
+            time.sleep(0.5)
+    status = _native_job_status(folder)
+    if _active_job(status):
+        raise RuntimeError("Job has no tracked worker and no final status.")
+    return status
+
+
 def _job_log(path, limit=MAX_JOB_LOG):
     with path.open("rb") as stream:
         size = stream.seek(0, os.SEEK_END)
@@ -124,7 +202,7 @@ def _profile_jobs(pid, transfers):
     rows = []
     for _, folder in sorted(candidates, reverse=True):
         try:
-            value = _job_json(folder, "status.json")
+            value = _native_job_status(folder)
             value["person"] = pid
             value["job"] = folder.name
             rows.append(value)
@@ -273,31 +351,47 @@ def refresh_tick():
                     ),
                 )
                 continue
-            request.update(
-                status="running",
-                running_since=datetime.datetime.now().astimezone().isoformat(),
-            )
-            profile_pipeline.atomic(marker, request)
             path = job_path(pid, request["job"])
-            if (path / "abbrechen.request").exists():
-                profile_pipeline.atomic(marker, dict(request, status="cancelled"))
-                continue
+            with LOCK:
+                current = json.loads(marker.read_text(encoding="utf-8"))
+                if (
+                    current.get("nonce") != request.get("nonce")
+                    or current.get("status") != "queued_by_user"
+                ):
+                    continue
+                if (path / "abbrechen.request").exists():
+                    profile_pipeline.atomic(marker, dict(current, status="cancelled"))
+                    continue
+                request = dict(
+                    current,
+                    status="running",
+                    running_since=datetime.datetime.now().astimezone().isoformat(),
+                )
+                profile_pipeline.atomic(marker, request)
             result = start(
                 {"person": pid, "task": "profile_refresh", "inputs": {}},
                 queued_job=request["job"],
             )
-            current = json.loads(marker.read_text(encoding="utf-8"))
-            if (
-                current.get("nonce") == request.get("nonce")
-                and current.get("status") == "running"
-            ):
-                profile_pipeline.atomic(marker, dict(current, job=result["job"]))
+            with LOCK:
+                current = json.loads(marker.read_text(encoding="utf-8"))
+                if (
+                    current.get("nonce") == request.get("nonce")
+                    and current.get("status") == "running"
+                ):
+                    profile_pipeline.atomic(marker, dict(current, job=result["job"]))
             return
         except Exception as error:
             try:
-                profile_pipeline.atomic(
-                    marker, dict(request, status="failed", error=str(error))
-                )
+                with LOCK:
+                    current = json.loads(marker.read_text(encoding="utf-8"))
+                    if (
+                        isinstance(current, dict)
+                        and current.get("nonce") == request.get("nonce")
+                        and current.get("status") != "cancelled"
+                    ):
+                        profile_pipeline.atomic(
+                            marker, dict(current, status="failed", error=str(error))
+                        )
             except (OSError, ValueError) as write_error:
                 __import__("logging").getLogger(__name__).warning(
                     "Cannot persist failed refresh: %s", write_error
@@ -306,8 +400,6 @@ def refresh_tick():
 
 def start_refresh_service():
     def loop():
-        import time
-
         while True:
             try:
                 refresh_tick()
@@ -450,9 +542,14 @@ def start(r, queued_job=None):
     preview = r.get("preview") is True
     import result_cache
 
-    result_identity = result_cache.fingerprint(ROOT, pid, task, values)
-    if not preview and not r.get("rerun", False) and not queued_job:
-        cached = result_cache.lookup(ROOT, pid, task, values, jobs(pid))
+    can_reuse = (
+        not preview
+        and not r.get("rerun", False)
+        and not queued_job
+        and result_cache.eligible(task)
+    )
+    if can_reuse:
+        cached = result_cache.lookup(ROOT, pid, task, values)
         if cached["previous"]:
             return {
                 "job": cached["previous"]["job"],
@@ -466,8 +563,11 @@ def start(r, queued_job=None):
     with LOCK:
         if any(proc.poll() is None for proc in PROCESSES.values()):
             raise ValueError("An order is already underway; wait for its completion.")
-        if not preview and not r.get("rerun", False) and not queued_job:
-            cached = result_cache.lookup(ROOT, pid, task, values, jobs(pid))
+        result_identity = result_cache.fingerprint(ROOT, pid, task, values)
+        if can_reuse:
+            cached = result_cache.lookup(
+                ROOT, pid, task, values, current=result_identity
+            )
             if cached["previous"]:
                 return {
                     "job": cached["previous"]["job"],
@@ -485,6 +585,10 @@ def start(r, queued_job=None):
             + uuid.uuid4().hex[:6]
         )
         folder = job_path(pid, name)
+        if queued_job is not None and (folder / "abbrechen.request").exists():
+            raise InterruptedError(
+                "The queued renewal was cancelled before it started."
+            )
         folder.mkdir(parents=True, exist_ok=queued_job is not None)
         request = folder / "inputs.json"
         request.write_text(
@@ -507,30 +611,37 @@ def start(r, queued_job=None):
         job = engine.Job(request)
         try:
             job.validate()
+            command = [sys.executable, str(APP / "engine.py"), str(request)] + (
+                ["--preview"] if preview else []
+            )
+            with (folder / "startfehler.log").open("ab") as log:
+                proc = subprocess.Popen(
+                    command,
+                    stdout=subprocess.DEVNULL,
+                    stderr=log,
+                    stdin=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    env=dict(
+                        os.environ, PYTHONNOUSERSITE="1", PYTHONIOENCODING="utf-8"
+                    ),
+                )
+        except (ValueError, OSError) as error:
+            job.state.update(status="Failed", finished=engine.NOW(), error=str(error))
+            try:
+                job.save()
+            except Exception:
+                __import__("logging").getLogger(__name__).exception(
+                    "Cannot persist failed job launch"
+                )
+            raise
         finally:
             job.log_handle.close()
-        command = [sys.executable, str(APP / "engine.py"), str(request)] + (
-            ["--preview"] if preview else []
-        )
-        log = (folder / "startfehler.log").open("ab")
-        try:
-            proc = subprocess.Popen(
-                command,
-                stdout=subprocess.DEVNULL,
-                stderr=log,
-                stdin=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                env=dict(os.environ, PYTHONNOUSERSITE="1", PYTHONIOENCODING="utf-8"),
-            )
-        finally:
-            log.close()
         PROCESSES[name] = proc
     return {"job": name, "person": pid, "status": "started", "task": task["id"]}
 
 
 def inspect(r):
     import batch_intake
-    import durable_store
 
     batch_intake.assert_idle()
     import workflows
@@ -723,24 +834,40 @@ def dispatch(action, r):
                     if outcome["requested"]
                     else "not-running"
                 }
-            (path / "abbrechen.request").write_text(datetime.datetime.now().isoformat())
-            file = path / "status.json"
-            if file.is_file():
-                status = json.loads(file.read_text(encoding="utf-8"))
-                if status.get("status") == "Queued":
-                    status["status"] = "Cancelled"
-                    file.write_text(
-                        json.dumps(status, ensure_ascii=False), encoding="utf-8"
-                    )
-                    import profile_pipeline
+            with LOCK:
+                try:
+                    if r["job"].startswith("transfer_"):
+                        import profile_transfer
 
-                    marker = profile_pipeline.queue_path(r["person"])
-                    if marker.is_file():
-                        pending = json.loads(marker.read_text(encoding="utf-8"))
-                        if pending.get("job") == r["job"]:
-                            profile_pipeline.atomic(
-                                marker, dict(pending, status="cancelled")
-                            )
+                        status = profile_transfer.read_status(path)
+                    else:
+                        status = _native_job_status(path)
+                except FileNotFoundError:
+                    return {"status": "not-running"}
+                if not _active_job(status):
+                    return {"status": "not-running"}
+                _request_cancellation(path)
+                if status["status"] == "Queued":
+                    durable_store.write(
+                        security_paths.contained(path, "status.json"),
+                        status
+                        | {
+                            "status": "Cancelled",
+                            "finished": datetime.datetime.now()
+                            .astimezone()
+                            .isoformat(),
+                        },
+                    )
+                    if status.get("task") == "profile_refresh":
+                        import profile_pipeline
+
+                        marker = profile_pipeline.queue_path(r["person"])
+                        if marker.is_file():
+                            pending = json.loads(marker.read_text(encoding="utf-8"))
+                            if pending.get("job") == r["job"]:
+                                profile_pipeline.atomic(
+                                    marker, dict(pending, status="cancelled")
+                                )
             return {"status": "cancel-requested"}
         out = {}
         for name, key in [
@@ -757,7 +884,7 @@ def dispatch(action, r):
                     out[key] = profile_transfer.read_status(path)
                 else:
                     out[key] = (
-                        _job_json(path, name) if key == "status" else _job_log(file)
+                        _native_job_status(path) if key == "status" else _job_log(file)
                     )
         out["folder"] = str(path / "Results")
         import workflow_sources
@@ -768,22 +895,7 @@ def dispatch(action, r):
             else []
         )
         if (path / "check-request.json").is_file():
-            proc = PROCESSES.get(r["job"])
             status = out.setdefault("status", {})
-            exit_code = proc.poll() if proc is not None else None
-            if status.get("status") == "Running":
-                if exit_code not in (None, 0):
-                    status.update(
-                        status="Failed",
-                        error=f"Inspection process exited with code {exit_code}.",
-                    )
-                elif (proc is None or exit_code == 0) and (
-                    security_paths.contained(
-                        path, "Results/check-summary.json"
-                    ).is_file()
-                    and security_paths.contained(path, "inputs.json").is_file()
-                ):
-                    status["status"] = "Complete"
             if status.get("status") == "Complete" and not status.get("manual_review"):
                 out["checks"] = []
                 for item in sorted(path.glob("*_inspection.json")):

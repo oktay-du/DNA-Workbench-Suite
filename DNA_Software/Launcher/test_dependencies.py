@@ -1,4 +1,4 @@
-import io, tempfile, unittest, hashlib, json, os, time
+import io, tempfile, unittest, hashlib, json, os, threading, time
 from pathlib import Path
 from unittest.mock import patch
 import dependency_manager as dm, public_package
@@ -376,6 +376,86 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(Path(result["path"]).read_bytes(), data)
         self.assertFalse((self.base / "DNA_Launcher.exe").exists())
 
+    def test_preview_prefers_a_verified_windows_asset_over_a_newer_missing_one(self):
+        dm.LOCK.update(app_version="2.1.2", release_repository="example/suite")
+        stable = "v2.1.3"
+        url = f"https://github.com/example/suite/releases/download/{stable}/DNA_Launcher.exe"
+        releases = [
+            None,
+            {"tag_name": "v2.2.0-rc.1", "prerelease": True, "assets": []},
+            {
+                "tag_name": stable,
+                "assets": [
+                    None,
+                    {
+                        "name": "DNA_Launcher.exe",
+                        "browser_download_url": url,
+                        "digest": 123,
+                        "size": 42,
+                    },
+                    {
+                        "name": "DNA_Launcher.exe",
+                        "browser_download_url": url,
+                        "digest": "sha256:" + "a" * 64,
+                        "size": 42,
+                    },
+                ],
+            },
+        ]
+        with patch.object(
+            dm, "app_get", return_value=io.BytesIO(json.dumps(releases).encode())
+        ):
+            result = dm.check_updates(["app"], include_preview=True)["items"]["app"]
+        self.assertEqual(result["latest"], stable)
+        self.assertEqual(result["assets"][0]["size"], 42)
+
+    def test_app_check_limits_release_metadata(self):
+        dm.LOCK.update(app_version="2.1.2", release_repository="example/suite")
+        with patch.object(
+            dm, "app_get", return_value=io.BytesIO(b" " * (4 * 1024 * 1024 + 1))
+        ):
+            result = dm.check_updates(["app"])["items"]["app"]
+        self.assertIn("metadata exceeds", result["status"])
+
+    def test_overlapping_checks_merge_different_package_results(self):
+        standby = threading.Event()
+        go = threading.Event()
+        first = dict(
+            self.item, id="first", group="references", url="https://example.org/first"
+        )
+        second = dict(
+            self.item, id="second", group="references", url="https://example.org/second"
+        )
+        dm.LOCK["items"] = [first, second]
+
+        def fetch(url, _method):
+            if url == first["url"]:
+                standby.set()
+                if not go.wait(5):
+                    raise TimeoutError("Synthetic check did not resume")
+            response = io.BytesIO()
+            response.headers = {"ETag": url}
+            return response
+
+        with patch.object(dm, "get", side_effect=fetch):
+            worker = threading.Thread(target=dm.check_updates, args=(["first"],))
+            worker.start()
+            try:
+                self.assertTrue(standby.wait(5))
+                dm.check_updates(["second"])
+            finally:
+                go.set()
+                worker.join(timeout=5)
+        self.assertFalse(worker.is_alive())
+        items = dm.load(self.state / "updates.json", {})["items"]
+        self.assertEqual(
+            {key: value["etag"] for key, value in items.items()},
+            {
+                "first": first["url"],
+                "second": second["url"],
+            },
+        )
+
     def test_app_stage_rejects_mismatched_body_and_discards_partial_file(self):
         dm.LOCK.update(app_version="1.0.13", release_repository="example/suite")
         dm.write(
@@ -522,9 +602,14 @@ class DependencyTests(unittest.TestCase):
                 def replace(source, target):
                     if name == "swap blocked" and source == staged:
                         raise PermissionError("Launcher held open")
-                    if name == "manifest write failed" and target == manifest:
-                        raise PermissionError("Manifest held open")
                     return real_replace(source, target)
+
+                real_write = dm.write
+
+                def write(path, value):
+                    if name == "manifest write failed" and path == manifest:
+                        raise PermissionError("Manifest held open")
+                    return real_write(path, value)
 
                 def boot(path):
                     if path.read_bytes() == b"new":
@@ -546,6 +631,7 @@ class DependencyTests(unittest.TestCase):
                     patch.object(dm, "APP", root),
                     patch.object(dm.os, "link", side_effect=link),
                     patch.object(Path, "replace", replace),
+                    patch.object(dm, "write", side_effect=write),
                     patch.object(dm, "bootstrap_launcher", side_effect=boot),
                 ):
                     args = (launcher, staged, {"latest": "v2.0.2"}, result)

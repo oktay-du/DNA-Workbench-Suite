@@ -1,4 +1,4 @@
-import unittest, tempfile, contextlib, time
+import unittest, tempfile, contextlib, time, hashlib, zipfile
 from pathlib import Path
 from unittest.mock import patch
 import batch_intake as b, source_store as s, family, suite_api, profile_transfer, profile_collections, profile_pipeline
@@ -251,6 +251,27 @@ class BatchTests(unittest.TestCase):
             ("Index", "sidecar"),
         ]:
             self.assertEqual(b.route({"kind": kind}, "x")[0], task)
+
+    def test_archive_import_clears_its_workspace_and_keeps_the_original(self):
+        p = self.base / "synthetic.zip"
+        with zipfile.ZipFile(p, "w") as archive:
+            archive.writestr("sequence/data.fa", ">synthetic\nACGT\n")
+            archive.writestr("extras/blob.bin", "unsupported portable fixture")
+        original = p.read_bytes()
+        job = self.root / "synthetic-archive-job"
+        job.mkdir()
+        item = {
+            "sha256": hashlib.sha256(original).hexdigest(),
+            "name": p.name,
+            "provider": "Test",
+        }
+        children = b.expand_archive("A", item, p, job, lambda _message: None)
+        self.assertEqual(len(children), 1)
+        self.assertTrue(Path(children[0]["path"]).is_file())
+        self.assertEqual(p.read_bytes(), original)
+        self.assertFalse(list((job / "ArchiveWork").iterdir()))
+        again = b.expand_archive("A", item, p, job, lambda _message: None)
+        self.assertEqual(again[0]["path"], children[0]["path"])
 
     def test_profile_backup_accepts_new_owned_source_layout(self):
         p = self.file("raw.txt")

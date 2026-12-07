@@ -346,6 +346,7 @@ def _file_digest(path):
 def install_appimage_payload(source, destination):
     """Refresh only checksum-allowlisted application files; preserve runtime data."""
     import security_paths
+    import stat
     import tempfile
 
     source, destination = Path(source).resolve(), Path(destination).resolve()
@@ -360,6 +361,7 @@ def install_appimage_payload(source, destination):
         {"path": "DNA_Software/Launcher/release-integrity.json", "sha256": digest}
     ]
     validated = []
+    repair_mode = []
     existing = set()
     for row in entries:
         name = row["path"]
@@ -393,12 +395,17 @@ def install_appimage_payload(source, destination):
         src = security_paths.contained(source, name)
         target = security_paths.contained(destination, name)
         expected = row["sha256"]
+        mode = 0o755 if src.stat().st_mode & 0o111 else 0o644
         if target.is_file() and _file_digest(target) == expected:
+            if os.name != "nt" and stat.S_IMODE(target.stat().st_mode) != mode:
+                repair_mode.append((target, mode))
             continue
         if _file_digest(src) != expected:
             raise ValueError("AppImage payload checksum mismatch")
-        validated.append((src, target, name, expected))
-    for src, target, name, expected in validated:
+        validated.append((src, target, name, expected, mode))
+    for target, mode in repair_mode:
+        target.chmod(mode)
+    for src, target, name, expected, mode in validated:
         if target.is_file():
             backup = security_paths.contained(
                 destination, "DNA_Software/Backups/AppImage/" + digest[:16] + "/" + name
@@ -416,7 +423,7 @@ def install_appimage_payload(source, destination):
                 if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                     raise ValueError("AppImage payload checksum mismatch")
                 os.fsync(stream.fileno())
-            os.chmod(temporary, 0o755 if src.stat().st_mode & 0o111 else 0o644)
+            os.chmod(temporary, mode)
             os.replace(temporary, target)
         finally:
             Path(temporary).unlink(missing_ok=True)

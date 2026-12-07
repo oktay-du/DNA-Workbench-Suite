@@ -93,9 +93,37 @@ def fingerprint(root, person, task, values):
         try:
             p = security_paths.local_path(p)
             files.append({"field": field, "path": str(p), **_file_state(p)})
+            return p
         except (OSError, ValueError):
             complete = False
             files.append({"field": field, "path": str(p), "missing": True})
+            return None
+
+    def companions(path, field):
+        suffix = path.suffix.lower()
+        if suffix == ".pgen":
+            compressed = path.with_suffix(".pvar.zst")
+            file(path.with_suffix(".psam"), field)
+            file(
+                compressed if compressed.is_file() else path.with_suffix(".pvar"), field
+            )
+        extensions = {
+            ".bam": (".bai", ".csi"),
+            ".cram": (".crai", ".csi"),
+            ".bcf": (".csi",),
+            ".fa": (".fai",),
+            ".fasta": (".fai",),
+            ".fna": (".fai",),
+        }.get(suffix, ())
+        if path.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
+            extensions = (".tbi", ".csi")
+        for extension in extensions:
+            candidates = [path.with_name(path.name + extension)]
+            if suffix in (".bam", ".cram"):
+                candidates.append(path.with_suffix(extension))
+            for candidate in candidates:
+                if candidate.exists() or candidate.is_symlink():
+                    file(candidate, field)
 
     for f in task.get("fields", []):
         if f["kind"] not in ("file", "folder"):
@@ -106,7 +134,9 @@ def fingerprint(root, person, task, values):
             if not p:
                 continue
             if f["kind"] == "file":
-                file(p, f["key"])
+                path = file(p, f["key"])
+                if path is not None:
+                    companions(path, f["key"])
             else:
                 try:
                     folder = security_paths.local_path(p)
@@ -260,8 +290,9 @@ def sealed_outputs_unchanged(folder, seal):
     }
 
 
-def lookup(root, person, task, values, history):
-    current = fingerprint(root, person, task, values)
+def lookup(root, person, task, values, history=(), *, current=None):
+    if current is None:
+        current = fingerprint(root, person, task, values)
     result = {
         "key": current["key"],
         "complete": current["complete"],
@@ -278,6 +309,8 @@ def lookup(root, person, task, values, history):
     if not eligible(task):
         result["status"] = "action"
         return result
+    if not current["complete"]:
+        return result
     from workflow_sources import result_files
 
     known = {j["job"]: j for j in history}
@@ -285,6 +318,8 @@ def lookup(root, person, task, values, history):
     for path in base.glob("*/status.json"):
         try:
             job_id = security_paths.identifier(path.parent.name)
+            if job_id in known:
+                continue
             row = _metadata(base, f"{job_id}/status.json")
             if row.get("task") == task["id"]:
                 known.setdefault(job_id, dict(row, job=job_id))
@@ -302,12 +337,7 @@ def lookup(root, person, task, values, history):
         try:
             req = _metadata(folder, "inputs.json")
             saved = req.get("result_identity")
-            if (
-                not saved
-                or not saved.get("complete")
-                or saved["key"] != current["key"]
-                or not current["complete"]
-            ):
+            if not saved or not saved.get("complete") or saved["key"] != current["key"]:
                 continue
             seal = _metadata(folder, "result-seal.json")
             if not sealed_outputs_unchanged(folder, seal):

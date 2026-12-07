@@ -77,8 +77,13 @@ def _artifacts(payload, job):
                 "invalid_field",
                 "Report metadata field is missing or has the wrong type",
             )
-        name = item.get("name")
-        if not isinstance(name, str) or not name or "/" in name or "\\" in name:
+        raw_name = item.get("name")
+        name = raw_name.replace("\\", "/") if isinstance(raw_name, str) else ""
+        if (
+            ":" in name
+            or "\x00" in name
+            or any(part in ("", ".", "..") for part in name.split("/"))
+        ):
             raise ReportMetaError(
                 "invalid_field",
                 "Report metadata field is missing or has the wrong type",

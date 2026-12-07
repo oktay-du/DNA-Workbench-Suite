@@ -219,6 +219,29 @@ class ReportFtsTests(unittest.TestCase):
             ).endswith('"summary"')
         )
 
+    def test_turkish_dotted_capital_i_matches_a_report_filename(self):
+        write_report(self.root, "Alex", "job_tr", "summary", "inceleme.txt")
+        result = report_fts.search(
+            self.root, "Alex", "İNCELEME", backend="python", store=self.store
+        )
+        self.assertEqual([hit["job"] for hit in result["hits"]], ["job_tr"])
+
+    def test_index_without_a_persisted_count_is_rebuilt(self):
+        import sqlite3
+        from contextlib import closing
+
+        report_fts.sync(self.root, "Alex", backend="python", store=self.store)
+        with closing(sqlite3.connect(report_fts.db_path(self.root, "Alex"))) as db, db:
+            db.execute("DELETE FROM meta WHERE key='indexed'")
+        rebuilt = report_fts.sync(self.root, "Alex", backend="python", store=self.store)
+        self.assertTrue(rebuilt["changed"])
+        self.assertEqual(rebuilt["indexed"], 1)
+        existing = report_fts.sync(
+            self.root, "Alex", backend="python", store=self.store
+        )
+        self.assertFalse(existing["changed"])
+        self.assertEqual(existing["indexed"], 1)
+
     def test_equal_rank_results_have_a_stable_job_order(self):
         for job in ("job_c", "job_b"):
             write_report(self.root, "Alex", job, "identical", "common.txt")

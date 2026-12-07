@@ -874,19 +874,17 @@ def main():
 
         runtime_security.start_in_background()
         if "--embedded" in sys.argv:
-            path = Path(sys.argv[sys.argv.index("--embedded") + 1])
-            path.parent.mkdir(parents=True, exist_ok=True)
-            temp = path.with_suffix(".tmp")
-            temp.write_text(
-                json.dumps(
-                    {
-                        "url": "http://127.0.0.1:" + str(server.server_port),
-                        "pid": __import__("os").getpid(),
-                    }
-                ),
-                encoding="utf-8",
+            import durable_store
+            import security_paths
+
+            path = security_paths.local_path(sys.argv[sys.argv.index("--embedded") + 1])
+            durable_store.write(
+                path,
+                {
+                    "url": "http://127.0.0.1:" + str(server.server_port),
+                    "pid": __import__("os").getpid(),
+                },
             )
-            temp.replace(path)
 
             def monitor_owner():
                 try:

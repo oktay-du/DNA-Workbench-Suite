@@ -148,6 +148,65 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(jobs[0]["status"], "Failed")
         self.assertEqual(jobs[0]["error"], "Synthetic launch failure")
 
+    def test_engine_launch_failure_records_a_terminal_job(self):
+        with (
+            patch.object(
+                suite_api.subprocess,
+                "Popen",
+                side_effect=OSError("Synthetic engine launch failure"),
+            ),
+            self.assertRaisesRegex(OSError, "Synthetic engine launch failure"),
+        ):
+            suite_api.start({"person": "P001_Test", "task": "report", "preview": True})
+        job = suite_api.jobs("P001_Test")[0]
+        self.assertEqual(job["status"], "Failed")
+        self.assertEqual(job["error"], "Synthetic engine launch failure")
+        self.assertTrue(job["finished"])
+
+    def test_job_list_and_detail_use_the_tracked_workers_exit_status(self):
+        folder, args = self.job_fixture(status="Running")
+        self.job_fixture("historical", status="Running")
+        with patch.dict(
+            suite_api.PROCESSES,
+            {
+                args["job"]: Mock(poll=Mock(return_value=7)),
+            },
+        ):
+            rows = {row["job"]: row for row in suite_api.jobs("P001_Test")}
+            result = suite_api.dispatch("job", args)["status"]
+        self.assertEqual(rows["historical"]["status"], "Running")
+        self.assertEqual(rows[args["job"]]["status"], "Failed")
+        self.assertEqual(result["status"], "Failed")
+        self.assertIn("code 7", result["error"])
+        self.assertEqual(json.loads((folder / "status.json").read_text()), result)
+
+    def test_job_exit_preserves_a_worker_status_written_during_poll(self):
+        folder, args = self.job_fixture(status="Running")
+        final = {"status": "Complete", "outputs": ["synthetic.txt"]}
+
+        def finish():
+            (folder / "status.json").write_text(json.dumps(final), encoding="utf-8")
+            return 0
+
+        with patch.dict(suite_api.PROCESSES, {args["job"]: Mock(poll=finish)}):
+            self.assertEqual(suite_api.dispatch("job", args)["status"], final)
+
+    def test_completed_job_cannot_be_cancelled(self):
+        folder, args = self.job_fixture(status="Complete")
+        self.assertEqual(suite_api.dispatch("cancel", args), {"status": "not-running"})
+        self.assertFalse((folder / "abbrechen.request").exists())
+
+    def test_double_cancellation_keeps_the_original_request(self):
+        import os
+
+        folder, args = self.job_fixture(status="Running")
+        suite_api.dispatch("cancel", args)
+        marker = folder / "abbrechen.request"
+        original = 1_700_000_000_000_000_000
+        os.utime(marker, ns=(original, original))
+        suite_api.dispatch("cancel", args)
+        self.assertEqual(marker.stat().st_mtime_ns, original)
+
     def test_stopped_inspection_does_not_begin_reading_files(self):
         folder = self.root / "synthetic-inspection"
         with patch.object(suite_api.inspector, "inspect") as inspect:

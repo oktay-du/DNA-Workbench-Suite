@@ -5,7 +5,7 @@ import security_paths
 No startup scan, implicit archive import, inferred owner or fabricated tool result.
 """
 from pathlib import Path
-import contextlib, datetime, hashlib, json, os, re, shutil, threading, time, uuid
+import contextlib, datetime, hashlib, json, os, re, shutil, threading, uuid
 import fast_gzip as gzip
 import suite_api, source_store, inspector
 
@@ -650,6 +650,7 @@ def accept(r):
 def process(folder, v):
     global ACTIVE, OWNER
     OWNER = threading.get_ident()
+    cancel = folder / "abbrechen.request"
 
     def log(s):
         v["log"].append(now() + " " + s)
@@ -676,6 +677,9 @@ def process(folder, v):
             declared_build,
             declared_version,
         ), items in groups.items():
+            if cancel.exists():
+                v["phase"] = "cancelled"
+                return
             paths = [x["path"] for x in items]
             expected = {str(Path(x["path"]).resolve()): x["sha256"] for x in items}
             try:
@@ -689,6 +693,7 @@ def process(folder, v):
                     build=declared_build,
                     version=declared_version,
                     log=log,
+                    cancel=cancel.exists,
                 )
                 fresh = source_store.listing(person)
                 for x in items:
@@ -874,30 +879,16 @@ def process(folder, v):
                             {"person": person, "task": task, "inputs": vals}
                         )
                         result.update(tool_job=job["job"], task=task)
-                        while True:
-                            state = json.loads(
-                                (
-                                    suite_api.job_path(person, job["job"])
-                                    / "status.json"
-                                ).read_text(encoding="utf-8")
-                            )
-                            if state["status"] not in (
-                                "Running",
-                                "Queued",
-                                "Preparing",
-                            ):
-                                break
-                            if (folder / "abbrechen.request").exists():
-                                (
-                                    suite_api.job_path(person, job["job"])
-                                    / "abbrechen.request"
-                                ).touch()
-                            time.sleep(0.5)
-                        result["status"] = (
-                            "completed"
-                            if state["status"] == "Complete"
-                            else "needs_attention"
+                        state = suite_api.wait_for_job(
+                            person, job["job"], folder / "abbrechen.request"
                         )
+                        status = state["status"]
+                        result["status"] = {
+                            "Complete": "completed",
+                            "Cancelled": "cancelled",
+                        }.get(status, "needs_attention")
+                        if state.get("error"):
+                            result["reason"] = state["error"]
                         if (
                             task in ("chip_vcf", "variant_convert")
                             and state["status"] == "Complete"
@@ -925,6 +916,8 @@ def process(folder, v):
             # conversion from raw reads is implied by a SNP comparison.
             if v["follow_tools"]:
                 for person in sorted({x["person"] for x in v["accepted"]}):
+                    if (folder / "abbrechen.request").exists():
+                        break
                     if any(
                         x.get("details", {}).get("called_points", 0) > 0
                         and x.get("details", {}).get("variant_types", {}).get("SNV", 1)
@@ -944,20 +937,9 @@ def process(folder, v):
                                     },
                                 }
                             )
-                            while True:
-                                s = json.loads(
-                                    (
-                                        suite_api.job_path(person, job["job"])
-                                        / "status.json"
-                                    ).read_text(encoding="utf-8")
-                                )
-                                if s["status"] not in (
-                                    "Running",
-                                    "Queued",
-                                    "Preparing",
-                                ):
-                                    break
-                                time.sleep(0.5)
+                            s = suite_api.wait_for_job(
+                                person, job["job"], folder / "abbrechen.request"
+                            )
                             v.setdefault("source_comparisons", []).append(
                                 {
                                     "person": person,
@@ -986,6 +968,8 @@ def process(folder, v):
                 )
                 else "completed"
             )
+        if (folder / "abbrechen.request").exists():
+            v["phase"] = "cancelled"
     except Exception as e:
         v.update(phase="failed", error=str(e))
     finally:
@@ -997,8 +981,29 @@ def process(folder, v):
                 OWNER = None
 
 
+def _clear_archive_workspace(temp, paths, log):
+    """Remove only the outputs and receipts of this extraction."""
+    empty = {temp}
+    for path in paths:
+        try:
+            relative = Path(path).relative_to(temp).as_posix()
+            owned = security_paths.contained(temp, relative)
+            owned.unlink(missing_ok=True)
+            empty.update(
+                parent for parent in owned.parents if parent.is_relative_to(temp)
+            )
+        except (ValueError, OSError) as error:
+            log("Temporary archive output could not be removed: " + str(error))
+    for directory in sorted(empty, key=lambda path: len(path.parts), reverse=True):
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+
+
 def expand_archive(person, item, path, folder, log):
     parent = item["sha256"]
+    cancel = (folder / "abbrechen.request").exists
     rows = source_store.listing(person)
     existing = [
         r for r in rows if r.get("container_sha256") == parent and r["available"]
@@ -1009,9 +1014,7 @@ def expand_archive(person, item, path, folder, log):
         import archive_io
 
         temp = folder / "ArchiveWork" / (parent + "_" + uuid.uuid4().hex[:8])
-        members = archive_io.unpack(
-            path, temp, lambda: (folder / "abbrechen.request").exists()
-        )
+        members = archive_io.unpack(path, temp, cancel)
         paths = [p for p in members if source_store.classify(Path(p).name) != "Other"]
         atomic(
             folder / "checks" / ("archive_" + parent + ".json"),
@@ -1024,6 +1027,7 @@ def expand_archive(person, item, path, folder, log):
             },
         )
         if not paths:
+            _clear_archive_workspace(temp, members, log)
             raise ValueError(
                 "No supported archive payloads. Original archive retained."
             )
@@ -1034,6 +1038,7 @@ def expand_archive(person, item, path, folder, log):
             "Archive payloads " + parent[:12],
             storage_mode="move",
             log=log,
+            cancel=cancel,
         )
         payloads = [
             r for r in source_store.listing(person) if r["id"] in imported["ids"]
@@ -1045,6 +1050,8 @@ def expand_archive(person, item, path, folder, log):
                     (parent, r["id"], members[r["original_path"]], now()),
                 )
             db.commit()
+        receipts = [op["receipt"] for op in imported["operations"] if op.get("receipt")]
+        _clear_archive_workspace(temp, (*members, *receipts), log)
     children = []
     for r in payloads:
         # Each payload is checked independently, then follows the same typed routing.

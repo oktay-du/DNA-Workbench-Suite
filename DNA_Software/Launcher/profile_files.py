@@ -343,26 +343,28 @@ def signature(data):
 
 def busy(person, ignore=""):
     from profile_transfer import read_status
+    from suite_api import _native_job_status, _active_job
 
     transfer_root = root() / "DNA_Projects/ProfileTransfers"
-    paths = list((root() / "Projects/Launcher" / person).glob("*/status.json"))
+    local_jobs = security_paths.profile_jobs(root(), person)
+    paths = list(local_jobs.glob("*/status.json"))
     paths.extend(transfer_root.glob("*/status.json"))
     for p in paths:
         if p.parent.name == ignore:
             continue
         try:
-            s = (
+            status = (
                 read_status(p.parent)
                 if p.parent.parent == transfer_root
-                else json.loads(p.read_text(encoding="utf-8"))
+                else _native_job_status(p.parent)
             )
-            if s.get("person") == person and s.get("status") in ACTIVE:
-                raise ValueError(
-                    "Wait for running/queued profile jobs before changing files: "
-                    + p.parent.name
-                )
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             continue
+        if status.get("person") == person and _active_job(status):
+            raise ValueError(
+                "Wait for running/queued profile jobs before changing files: "
+                + p.parent.name
+            )
 
 
 def validate_name(name):

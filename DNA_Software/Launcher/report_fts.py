@@ -17,7 +17,7 @@ import report_meta_access
 import report_metadata
 
 _TOKEN = re.compile(r"[\w]{2,}", re.UNICODE)
-_INDEX_FORMAT = "2"
+_INDEX_FORMAT = "3"
 _STOP = {
     "the",
     "and",
@@ -130,7 +130,10 @@ def _connect(path):
 
 def _fts_query(raw):
     tokens = []
-    normalized = unicodedata.normalize("NFC", str(raw or "")).lower()
+    # unicode61 folds the Turkish dotted capital I to 'i' without splitting the word.
+    normalized = (
+        unicodedata.normalize("NFC", str(raw or "")).lower().replace("i\u0307", "i")
+    )
     for match in _TOKEN.finditer(normalized):
         cleaned = match.group()
         if cleaned in _STOP or not any(letter.isalnum() for letter in cleaned):
@@ -177,13 +180,21 @@ def sync(root, person, backend=None, store=None):
 
 
 def _current_index(db, path, person, revision):
-    current = db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()
-    if not current or current["value"] != _INDEX_FORMAT + ":" + revision:
+    meta = dict(
+        db.execute("SELECT key, value FROM meta WHERE key IN ('revision', 'indexed')")
+    )
+    if meta.get("revision") != _INDEX_FORMAT + ":" + revision:
+        return None
+    try:
+        indexed = int(meta["indexed"])
+    except (KeyError, ValueError):
+        return None
+    if indexed < 0:
         return None
     return {
         "person": person,
         "revision": revision,
-        "indexed": db.execute("SELECT count(*) FROM report_fts").fetchone()[0],
+        "indexed": indexed,
         "changed": False,
         "path": str(path),
     }
@@ -201,10 +212,10 @@ def _sync(db, path, person, document):
         "INSERT INTO report_fts(job, task, body) VALUES (?, ?, ?)",
         [(row["job"], row["task"], row["body"]) for row in rows],
     )
-    db.execute(
-        "INSERT INTO meta(key, value) VALUES('revision', ?) "
+    db.executemany(
+        "INSERT INTO meta(key, value) VALUES(?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        (index_stamp,),
+        [("revision", index_stamp), ("indexed", str(len(rows)))],
     )
     return {
         "person": person,

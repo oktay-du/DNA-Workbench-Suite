@@ -4,7 +4,8 @@ The window is the desktop owner. It does not open the system browser.
 """
 
 from pathlib import Path
-import json, shutil, subprocess, sys, tempfile, time, urllib.parse, threading, collections
+from contextlib import suppress
+import json, subprocess, sys, tempfile, time, urllib.parse, threading, collections
 
 
 def embedded_command(info_path, python=None):
@@ -142,16 +143,13 @@ def open_webkit(url):
         return False
 
     web.connect("decide-policy", policy)
-    filter_directory = tempfile.TemporaryDirectory(prefix="dna-webkit-filter-")
-    install_webkit_filter(web, url, WebKit2, GLib, filter_directory.name)
-    web.load_uri(url)
-    window.add(web)
-    window.connect("destroy", Gtk.main_quit)
-    window.show_all()
-    try:
+    with tempfile.TemporaryDirectory(prefix="dna-webkit-filter-") as filter_directory:
+        install_webkit_filter(web, url, WebKit2, GLib, filter_directory)
+        web.load_uri(url)
+        window.add(web)
+        window.connect("destroy", Gtk.main_quit)
+        window.show_all()
         Gtk.main()
-    finally:
-        filter_directory.cleanup()
 
 
 def open_macos(url):
@@ -164,33 +162,49 @@ def open_macos(url):
     subprocess.run([str(viewer), url], check=True)
 
 
-def run():
-    folder = Path(tempfile.mkdtemp(prefix="dna-desktop-"))
-    info_path = folder / "service.json"
-    process = subprocess.Popen(
-        embedded_command(info_path),
-        stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
-    stderr_thread = drain_service_stderr(process)
-    try:
-        service = wait_for_service(info_path, process)
-        url = workspace_url(service["url"])
-        if sys.platform == "darwin":
-            open_macos(url)
-        else:
-            open_webkit(url)
-    finally:
-        if process.poll() is None and process.stdin is not None:
+def _stop_service(process):
+    if process.stdin is not None:
+        with suppress(OSError, ValueError):
             process.stdin.close()
-        try:
-            process.wait(timeout=8)
-        except subprocess.TimeoutExpired:
+    try:
+        process.wait(timeout=8)
+    except subprocess.TimeoutExpired:
+        with suppress(ProcessLookupError):
             process.terminate()
+        try:
             process.wait(timeout=5)
-        stderr_thread.join(2)
-        shutil.rmtree(folder, ignore_errors=True)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                process.kill()
+            process.wait(timeout=5)
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix="dna-desktop-") as directory:
+        info_path = Path(directory) / "service.json"
+        process = subprocess.Popen(
+            embedded_command(info_path),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        stderr_thread = None
+        try:
+            stderr_thread = drain_service_stderr(process)
+            service = wait_for_service(info_path, process)
+            url = workspace_url(service["url"])
+            if sys.platform == "darwin":
+                open_macos(url)
+            else:
+                open_webkit(url)
+        finally:
+            try:
+                _stop_service(process)
+            finally:
+                if stderr_thread is not None:
+                    stderr_thread.join(2)
+                if process.stderr is not None:
+                    process.stderr.close()
 
 
 def main(argv=None):

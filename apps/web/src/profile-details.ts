@@ -18,16 +18,20 @@ export function profileDetails(context: PanelContext) {
   const picture = el("input", { type: "file", accept: "image/png,image/jpeg" });
   const upload = actionButton("Profile photo", () => void context.guard(async () => {
     const file = picture.files?.[0];
-    if (!file || !loadedPerson || loadedPerson !== context.person()) return;
+    const person = loadedPerson;
+    if (!file || !person || person !== context.person()) return;
     if (file.size > 3 * 1024 * 1024) throw new Error("Photo limit: 3 MB");
     const data = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error(context.t("Failed")));
+      reader.onerror = reader.onabort = () => reject(new Error(context.t("Failed")));
       reader.readAsDataURL(file);
     });
-    await context.client.execute("profile.photo", { person: loadedPerson, data_url: data });
+    if (person !== context.person()) return;
+    await context.client.execute("profile.photo", { person, data_url: data });
+    if (person !== context.person()) return;
     picture.value = "";
+    syncPhoto();
     await load();
     status.textContent = context.t("Saved for this workspace.");
   }));
@@ -81,9 +85,14 @@ export function profileDetails(context: PanelContext) {
       profilePhoto.hidden = true;
     }
     syncSave();
+    syncPhoto();
   }
 
-  picture.addEventListener("change", () => { upload.disabled = !picture.files?.length; });
+  function syncPhoto(): void {
+    upload.disabled = !loadedPerson || loadedPerson !== context.person() || !picture.files?.length;
+  }
+
+  picture.addEventListener("change", syncPhoto);
   form.addEventListener("input", syncSave);
   form.addEventListener("submit", (event) => {
     event.preventDefault();

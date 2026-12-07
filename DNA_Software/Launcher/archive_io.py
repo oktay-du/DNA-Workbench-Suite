@@ -2,10 +2,11 @@
 7z/RAR/Zstandard are recognized but require an explicitly installed adapter.
 """
 
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+import logging, tempfile
 import zipfile, tarfile, bz2, lzma, shutil, stat
 import fast_gzip as gzip
-import tool_contracts, security_paths
+import durable_store, tool_contracts, security_paths
 
 
 def unpack(path, destination, cancel=lambda: False):
@@ -14,10 +15,33 @@ def unpack(path, destination, cancel=lambda: False):
     dest.mkdir(parents=True, exist_ok=True)
     meta = tool_contracts.probe(path)
     pack = meta["compression"]
-    limit = max(0, shutil.disk_usage(dest).free - 1024**3)
+    limit = min(
+        max(0, shutil.disk_usage(dest).free - 1024**3),
+        max(path.stat().st_size, 1) * 2000,
+    )
     written = 0
     names = set()
     mapping = {}
+    published = []
+    directories = []
+
+    def check_cancel():
+        if cancel():
+            raise InterruptedError("Extraction cancelled; original archive retained.")
+
+    def make_member_directory(directory):
+        missing = []
+        while directory != dest and not directory.is_dir():
+            missing.append(directory)
+            directory = directory.parent
+        for parent in reversed(missing):
+            try:
+                parent.mkdir()
+            except FileExistsError:
+                if not parent.is_dir():
+                    raise
+            else:
+                directories.append(parent)
 
     def safe(name):
         p = PurePosixPath(name)
@@ -66,76 +90,110 @@ def unpack(path, destination, cancel=lambda: False):
         )
         if not target.resolve().is_relative_to(dest.resolve()):
             raise ValueError("Unsafe extraction destination.")
-        target.parent.mkdir(parents=True, exist_ok=True)
+        check_cancel()
+        if size is not None and written + size > limit:
+            raise ValueError(
+                "Archive expansion exceeds free-space or expansion safety limit."
+            )
+        make_member_directory(target.parent)
         if target.exists():
             raise ValueError(
                 "Extracted destination already exists; no overwrite performed."
             )
-        part = target.with_name(target.name + ".extracting")
+        part = None
         count = 0
         try:
-            with part.open("xb") as out:
+            with tempfile.NamedTemporaryFile(
+                dir=target.parent,
+                prefix=".archive-",
+                suffix=".extracting",
+                delete=False,
+            ) as out:
+                part = Path(out.name)
                 while block := stream.read(8 * 1024**2):
-                    if cancel():
-                        raise InterruptedError(
-                            "Extraction cancelled; original archive retained."
-                        )
+                    check_cancel()
                     count += len(block)
                     written += len(block)
-                    if written > limit or written > max(path.stat().st_size, 1) * 2000:
+                    if written > limit:
                         raise ValueError(
                             "Archive expansion exceeds free-space or expansion safety limit."
                         )
                     out.write(block)
             if size is not None and count != size:
                 raise ValueError("Incomplete extracted member.")
-            part.rename(target)
+            check_cancel()
+            try:
+                durable_store.publish_new(part, target)
+            except FileExistsError as error:
+                raise ValueError(
+                    "Extracted destination already exists; no overwrite performed."
+                ) from error
+            published.append(target)
             mapping[str(target)] = str(p)
-        except BaseException:
-            part.unlink(missing_ok=True)
-            raise
+        finally:
+            if part is not None:
+                part.unlink(missing_ok=True)
 
-    if pack == "zip":
-        with zipfile.ZipFile(path) as z:
-            members = [m for m in z.infolist() if not m.is_dir()]
-            if len(members) > 10000:
-                raise ValueError("Archive exceeds 10,000 members.")
-            for m in members:
-                if stat.S_ISLNK(m.external_attr >> 16) or m.flag_bits & 1:
-                    raise ValueError(
-                        "Encrypted or linked ZIP members require manual review."
-                    )
-                with z.open(m) as stream:
-                    write(m.filename, stream, m.file_size)
-    elif pack == "tar" or meta.get("container") == "tar":
-        with tarfile.open(path, "r:*") as z:
-            count = 0
-            for m in z:
-                count += 1
-                if count > 10000:
+    try:
+        if pack == "zip":
+            with zipfile.ZipFile(path) as z:
+                members = z.infolist()
+                if len(members) > 10000:
                     raise ValueError("Archive exceeds 10,000 members.")
-                if m.isdir():
-                    continue
-                if not m.isfile():
-                    raise ValueError("Archive links/devices are not allowed.")
-                with z.extractfile(m) as stream:
-                    write(m.name, stream, m.size)
-    elif pack in ("gzip", "bgzf", "bzip2", "xz"):
-        opener = {
-            "gzip": gzip.open,
-            "bgzf": gzip.open,
-            "bzip2": bz2.open,
-            "xz": lzma.open,
-        }[pack]
-        name = path.name.rsplit(".", 1)[0]
-        with opener(path, "rb") as stream:
-            write(name, stream)
-    else:
-        raise ValueError(
-            "Recognized compression "
-            + pack
-            + " has no installed portable extraction adapter. Decode locally to ZIP/TAR or regular files; original retained."
-        )
-    if not mapping:
-        raise ValueError("Archive has no regular payloads.")
+                for m in members:
+                    check_cancel()
+                    if m.is_dir():
+                        continue
+                    if stat.S_ISLNK(m.external_attr >> 16) or m.flag_bits & 1:
+                        raise ValueError(
+                            "Encrypted or linked ZIP members require manual review."
+                        )
+                    with z.open(m) as stream:
+                        write(m.filename, stream, m.file_size)
+        elif pack == "tar" or meta.get("container") == "tar":
+            with tarfile.open(path, "r:*") as z:
+                count = 0
+                for m in z:
+                    check_cancel()
+                    count += 1
+                    if count > 10000:
+                        raise ValueError("Archive exceeds 10,000 members.")
+                    if m.isdir():
+                        continue
+                    if not m.isfile():
+                        raise ValueError("Archive links/devices are not allowed.")
+                    with z.extractfile(m) as stream:
+                        write(m.name, stream, m.size)
+        elif pack in ("gzip", "bgzf", "bzip2", "xz"):
+            opener = {
+                "gzip": gzip.open,
+                "bgzf": gzip.open,
+                "bzip2": bz2.open,
+                "xz": lzma.open,
+            }[pack]
+            name = path.name.rsplit(".", 1)[0]
+            with opener(path, "rb") as stream:
+                write(name, stream)
+        else:
+            raise ValueError(
+                "Recognized compression "
+                + pack
+                + " has no installed portable extraction adapter. Decode locally to ZIP/TAR or regular files; original retained."
+            )
+        if not mapping:
+            raise ValueError("Archive has no regular payloads.")
+    except BaseException:
+        for target in reversed(published):
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                logging.getLogger(__name__).warning(
+                    "Could not remove an incomplete extraction output: %s", target
+                )
+        for directory in reversed(directories):
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+        raise
     return mapping

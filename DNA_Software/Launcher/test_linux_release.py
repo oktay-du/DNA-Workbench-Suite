@@ -117,6 +117,40 @@ class LinuxReleaseTests(unittest.TestCase):
                 (references / "synthetic.fa").read_bytes(), b"synthetic reference"
             )
 
+    @unittest.skipIf(os.name == "nt", "AppImage executable permissions require POSIX")
+    def test_appimage_repairs_executable_permissions_without_copying_the_binary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, destination = root / "image", root / "installed"
+            app = source / "DNA_Software/Launcher"
+            app.mkdir(parents=True)
+            binary = source / "bin/dna-workbench"
+            binary.parent.mkdir()
+            binary.write_bytes(b"synthetic native binary")
+            binary.chmod(0o755)
+            manifest = app / "release-integrity.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "files": [
+                            {
+                                "path": "bin/dna-workbench",
+                                "sha256": hashlib.sha256(
+                                    binary.read_bytes()
+                                ).hexdigest(),
+                            }
+                        ]
+                    }
+                )
+            )
+            release_tools.install_appimage_payload(source, destination)
+            installed = destination / "bin/dna-workbench"
+            inode = installed.stat().st_ino
+            installed.chmod(0o644)
+            release_tools.install_appimage_payload(source, destination)
+            self.assertEqual(stat.S_IMODE(installed.stat().st_mode), 0o755)
+            self.assertEqual(installed.stat().st_ino, inode)
+
     def test_staged_appimage_has_fresh_integrity_and_restores_managed_files(self):
         from unittest.mock import patch
         import public_package

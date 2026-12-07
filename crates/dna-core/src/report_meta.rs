@@ -256,7 +256,11 @@ fn artifacts_of(value: Option<&Value>, job: &str) -> Result<Vec<Artifact>, FileE
                 "Report metadata field is missing or has the wrong type",
             ));
         };
-        if name.is_empty() || name.contains('/') || name.contains('\\') {
+        let name = name.replace('\\', "/");
+        if name.contains(':')
+            || name.contains('\0')
+            || name.split('/').any(|part| matches!(part, "" | "." | ".."))
+        {
             return Err(file_error(
                 job,
                 "invalid_field",
@@ -282,7 +286,7 @@ fn artifacts_of(value: Option<&Value>, job: &str) -> Result<Vec<Artifact>, FileE
             }
         };
         artifacts.push(Artifact {
-            name: name.to_string(),
+            name,
             bytes,
             sha256,
         });

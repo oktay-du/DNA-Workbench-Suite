@@ -36,6 +36,9 @@ async function boot(): Promise<void> {
       const message = document.createElement("p");
       message.textContent =
         "Open DNA_Launcher.exe. When the workspace is ready, reconnect this preview. For headless use, start dna_cli.py serve.";
+      const detail = document.createElement("p");
+      detail.setAttribute("role", "status");
+      detail.textContent = status?.error ?? "";
       const retry = document.createElement("button");
       retry.type = "button";
       retry.textContent = "Reconnect";
@@ -46,7 +49,7 @@ async function boot(): Promise<void> {
           retry.disabled = false;
         });
       });
-      panel.append(heading, message, retry);
+      panel.append(heading, message, detail, retry);
       root.append(panel);
       return;
     }

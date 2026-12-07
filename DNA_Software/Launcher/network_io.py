@@ -95,6 +95,7 @@ def open_windows_release(url):
         "objects.githubusercontent.com",
         "github-releases.githubusercontent.com",
     }
+    metadata_request = urllib.parse.urlsplit(url).hostname == "api.github.com"
     for _ in range(6):
         host = urllib.parse.urlsplit(url).hostname
         if host not in hosts:
@@ -105,6 +106,7 @@ def open_windows_release(url):
         command = [
             windows_executable("curl.exe"),
             "-q",
+            "--globoff",
             "--silent",
             "--show-error",
             "--noproxy",
@@ -118,7 +120,11 @@ def open_windows_release(url):
             "--connect-timeout",
             "25",
             "--max-time",
-            "180",
+            "180" if metadata_request else "3600",
+            "--speed-limit",
+            "1",
+            "--speed-time",
+            "60",
             "--user-agent",
             "DNAWorkbench-updater",
             "--url",

@@ -294,6 +294,10 @@ class WindowsReportMetaSmokeTests(unittest.TestCase):
         rust_doc = json.loads(completed.stdout.decode("utf-8"))
         python_doc = report_metadata.collect(folder, "Alex")
         self.assertEqual(rust_doc["reports"], python_doc["reports"])
+        self.assertEqual(
+            [artifact["name"] for artifact in rust_doc["reports"][0]["artifacts"]],
+            ["a.txt", "multiqc/detail.html", "pgs/sample/score/report.html"],
+        )
         self.assertEqual(rust_doc["errors"], python_doc["errors"])
         self.assertNotIn("backend", rust_doc)
 
@@ -309,7 +313,11 @@ class WindowsReportMetaSmokeTests(unittest.TestCase):
                 "person": "Alex",
                 "task": "vcf_qc",
                 "job": "job_a",
-                "artifacts": [{"name": "a.txt", "bytes": 3, "sha256": "cd" * 32}],
+                "artifacts": [
+                    {"name": "a.txt", "bytes": 3, "sha256": "cd" * 32},
+                    {"name": r"multiqc\detail.html", "bytes": 17},
+                    {"name": "pgs/sample/score/report.html", "bytes": 42},
+                ],
             },
         )
         write_report(
@@ -336,7 +344,11 @@ class RustParityTests(unittest.TestCase):
                 "person": "Alex",
                 "task": "vcf_qc",
                 "job": "job_a",
-                "artifacts": [{"name": "a.txt", "bytes": 3, "sha256": "cd" * 32}],
+                "artifacts": [
+                    {"name": "a.txt", "bytes": 3, "sha256": "cd" * 32},
+                    {"name": r"multiqc\detail.html", "bytes": 17},
+                    {"name": "pgs/sample/score/report.html", "bytes": 42},
+                ],
             },
         )
 
@@ -348,6 +360,10 @@ class RustParityTests(unittest.TestCase):
         rust_doc = report_metadata.read(self.root, "Alex", backend="rust")
         self.assertEqual(rust_doc["backend"], "rust")
         self.assertEqual(rust_doc["reports"], python_doc["reports"])
+        self.assertEqual(
+            [artifact["name"] for artifact in rust_doc["reports"][0]["artifacts"]],
+            ["a.txt", "multiqc/detail.html", "pgs/sample/score/report.html"],
+        )
         self.assertEqual(rust_doc["errors"], python_doc["errors"])
         auto = report_metadata.read(self.root, "Alex", backend="auto")
         self.assertEqual(auto["backend"], "rust")

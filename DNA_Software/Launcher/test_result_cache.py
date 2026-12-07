@@ -98,6 +98,43 @@ class ResultCacheTests(unittest.TestCase):
         Path(self.values["b"]).write_text("changed")
         self.assertFalse(self.lookup()["verified"])
 
+    def test_plink_cache_follows_the_selected_companion_files(self):
+        path = self.root / "cohort.pgen"
+        path.write_bytes(b"synthetic PLINK file")
+        samples = path.with_suffix(".psam")
+        variants = path.with_suffix(".pvar")
+        samples.write_text("synthetic samples")
+        variants.write_text("synthetic variants")
+
+        def identity():
+            return rc.fingerprint(
+                self.root, "P1", self.task, dict(self.values, a=str(path))
+            )
+
+        original = identity()
+        self.assertTrue(original["complete"])
+        samples.write_text("changed samples")
+        self.assertNotEqual(identity()["key"], original["key"])
+        compressed = path.with_suffix(".pvar.zst")
+        before_switch = identity()
+        compressed.write_bytes(b"synthetic compressed variants")
+        self.assertNotEqual(identity()["key"], before_switch["key"])
+        with_compressed = identity()
+        variants.write_text("unused plain variant file")
+        self.assertEqual(identity()["key"], with_compressed["key"])
+        samples.unlink()
+        self.assertFalse(identity()["complete"])
+
+    def test_new_optional_variant_index_changes_cache_identity(self):
+        source = self.root / "example.vcf.gz"
+        source.write_bytes(b"synthetic fixture")
+        selection = dict(self.values, a=str(source))
+        original = rc.fingerprint(self.root, "P1", self.task, selection)
+        Path(str(source) + ".tbi").write_bytes(b"synthetic index")
+        updated = rc.fingerprint(self.root, "P1", self.task, selection)
+        self.assertTrue(updated["complete"])
+        self.assertNotEqual(updated["key"], original["key"])
+
     def test_existing_unrelated_import_does_not_change_explicit_selection(self):
         (self.root / "new-unselected.vcf").write_text("new")
         self.assertTrue(self.lookup()["verified"])

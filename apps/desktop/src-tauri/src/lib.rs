@@ -1,10 +1,11 @@
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::Manager;
 
 const MAX_CONTROL_BYTES: u64 = 16 * 1024;
 const MAX_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
@@ -25,6 +26,9 @@ struct HostStatus {
     legacy_default: bool,
     bridge: bool,
 }
+
+#[derive(Clone, Default)]
+struct ControlSession(Arc<Mutex<Option<PathBuf>>>);
 
 #[derive(Clone, Debug)]
 struct InternalControl {
@@ -96,13 +100,19 @@ fn load_control(path: &Path) -> Result<InternalControl, String> {
         .and_then(Value::as_str)
         .ok_or_else(|| "control.json missing token".to_string())?
         .to_string();
-    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_graphic()) {
+    if token.is_empty()
+        || token.len() > 256
+        || !token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+    {
         return Err("control.json missing or invalid token".into());
     }
     let instance = value
         .get("instance")
         .and_then(Value::as_str)
-        .unwrap_or("")
+        .filter(|value| !value.is_empty())
+        .ok_or("control.json missing instance")?
         .to_string();
     Ok(InternalControl {
         url,
@@ -118,18 +128,75 @@ fn load_control(path: &Path) -> Result<InternalControl, String> {
     })
 }
 
-fn find_control() -> Result<(PathBuf, InternalControl), String> {
+fn verified_control(control: &InternalControl) -> Result<(), String> {
+    let response = ureq::AgentBuilder::new()
+        .try_proxy_from_env(false)
+        .redirects(0)
+        .timeout(Duration::from_secs(1))
+        .build()
+        .post(&format!("{}/agent/ping", control.url))
+        .set("X-DNA-Token", &control.token)
+        .send_json(serde_json::json!({}))
+        .map_err(|_| "The workspace service is unavailable or the session has expired")?;
+    if response.status() != 200 {
+        return Err("The workspace service did not accept the local session".into());
+    }
+    let body = read_json(response.into_reader(), MAX_CONTROL_BYTES)?;
+    if body.get("instance").and_then(Value::as_str) != Some(&control.instance) {
+        return Err("The control file belongs to an older workspace instance".into());
+    }
+    Ok(())
+}
+
+fn find_control(
+    paths: Vec<PathBuf>,
+    verify: impl Fn(&InternalControl) -> Result<(), String>,
+) -> Result<(PathBuf, InternalControl), String> {
     let mut last = "control.json not found; start dna_cli.py serve or DNA_Launcher.exe".to_string();
-    for path in candidate_control_paths() {
-        if !path.is_file() {
+    let mut seen = HashSet::new();
+    for path in paths {
+        let Ok(key) = path.canonicalize() else {
+            continue;
+        };
+        if !key.is_file() || !seen.insert(key) {
             continue;
         }
-        match load_control(&path) {
+        match load_control(&path).and_then(|info| {
+            verify(&info)?;
+            Ok(info)
+        }) {
             Ok(info) => return Ok((path, info)),
             Err(error) => last = format!("{} ({})", error, path.display()),
         }
     }
     Err(last)
+}
+
+impl ControlSession {
+    fn resolve(&self) -> Result<InternalControl, String> {
+        let selected = self
+            .0
+            .lock()
+            .map_err(|_| "Workspace connection unavailable")?;
+        let path = selected
+            .as_ref()
+            .ok_or("Connect to a local workspace first")?;
+        load_control(path)
+    }
+
+    fn connect(&self) -> Result<InternalControl, String> {
+        let mut selected = self
+            .0
+            .lock()
+            .map_err(|_| "Workspace connection unavailable")?;
+        let candidates = selected
+            .as_ref()
+            .map(|path| vec![path.clone()])
+            .unwrap_or_else(candidate_control_paths);
+        let (path, control) = find_control(candidates, verified_control)?;
+        *selected = Some(path);
+        Ok(control)
+    }
 }
 
 fn public_control(info: &InternalControl) -> ControlInfo {
@@ -142,21 +209,21 @@ fn public_control(info: &InternalControl) -> ControlInfo {
 }
 
 #[tauri::command]
-fn host_status() -> HostStatus {
-    match find_control() {
-        Ok((_path, control)) => HostStatus {
-            control: Some(public_control(&control)),
-            error: None,
-            legacy_default: true,
-            bridge: true,
-        },
-        Err(error) => HostStatus {
-            control: None,
-            error: Some(error),
-            legacy_default: true,
-            bridge: true,
-        },
-    }
+async fn host_status(session: tauri::State<'_, ControlSession>) -> Result<HostStatus, String> {
+    let session = session.inner().clone();
+    let result = tauri::async_runtime::spawn_blocking(move || session.connect())
+        .await
+        .map_err(|error| format!("Local connection worker failed: {error}"))?;
+    let (control, error) = match result {
+        Ok(control) => (Some(public_control(&control)), None),
+        Err(error) => (None, Some(error)),
+    };
+    Ok(HostStatus {
+        control,
+        error,
+        legacy_default: true,
+        bridge: true,
+    })
 }
 
 fn http_agent() -> ureq::Agent {
@@ -169,16 +236,26 @@ fn http_agent() -> ureq::Agent {
 }
 
 #[tauri::command]
-async fn suite_execute(command: String, arguments: Value) -> Result<Value, String> {
+async fn suite_execute(
+    command: String,
+    arguments: Value,
+    session: tauri::State<'_, ControlSession>,
+) -> Result<Value, String> {
+    let session = session.inner().clone();
     // Loopback requests can wait for inference. Keep the WebView thread free
     // so it can dispatch ai.stop while another command is still running.
-    tauri::async_runtime::spawn_blocking(move || execute_blocking(command, arguments))
-        .await
-        .map_err(|error| format!("Local command worker failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        execute_blocking(session.resolve()?, command, arguments)
+    })
+    .await
+    .map_err(|error| format!("Local command worker failed: {error}"))?
 }
 
-fn execute_blocking(command: String, arguments: Value) -> Result<Value, String> {
-    let (_path, control) = find_control()?;
+fn execute_blocking(
+    control: InternalControl,
+    command: String,
+    arguments: Value,
+) -> Result<Value, String> {
     let endpoint = format!("{}/agent/execute", control.url.trim_end_matches('/'));
     let body = serde_json::json!({
         "command": command,
@@ -227,9 +304,11 @@ fn command_reply(status: u16, body: impl Read) -> Result<Value, String> {
 async fn suite_report_stream(
     arguments: Value,
     events: tauri::ipc::Channel<Value>,
+    session: tauri::State<'_, ControlSession>,
 ) -> Result<(), String> {
+    let session = session.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let (_path, control) = find_control()?;
+        let control = session.resolve()?;
         let response = ureq::AgentBuilder::new()
             .try_proxy_from_env(false)
             .redirects(0)
@@ -361,6 +440,51 @@ mod tests {
     }
 
     #[test]
+    fn discovery_skips_the_stale_synthetic_workspace() {
+        let mut old = NamedTempFile::new().unwrap();
+        let mut live = NamedTempFile::new().unwrap();
+        writeln!(
+            old,
+            r#"{{"url":"http://127.0.0.1:9","token":"demo","instance":"old"}}"#
+        )
+        .unwrap();
+        writeln!(
+            live,
+            r#"{{"url":"http://127.0.0.1:9","token":"demo","instance":"live"}}"#
+        )
+        .unwrap();
+        let (_, control) = find_control(
+            vec![old.path().to_owned(), live.path().to_owned()],
+            |control| {
+                (control.instance == "live")
+                    .then_some(())
+                    .ok_or_else(|| "not live".into())
+            },
+        )
+        .unwrap();
+        assert_eq!(control.instance, "live");
+    }
+
+    #[test]
+    fn connected_session_reads_the_restarted_service_at_the_same_path() {
+        let mut control = NamedTempFile::new().unwrap();
+        let path = control.path().to_owned();
+        let session = ControlSession::default();
+        assert!(session.resolve().is_err());
+        *session.0.lock().unwrap() = Some(path);
+        writeln!(
+            control,
+            r#"{{"url":"http://127.0.0.1:8","token":"fresh","instance":"new"}}"#
+        )
+        .unwrap();
+        let resolved = session.resolve().unwrap();
+        assert_eq!(
+            (resolved.instance.as_str(), resolved.token.as_str()),
+            ("new", "fresh")
+        );
+    }
+
+    #[test]
     fn load_control_reads_loopback_token() {
         let mut file = NamedTempFile::new().expect("temp");
         writeln!(
@@ -381,18 +505,13 @@ mod tests {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(ControlSession::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             host_status,
             suite_execute,
             suite_report_stream
         ])
-        .setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window;
-            }
-            Ok(())
-        })
         .run(tauri::generate_context!())
         .expect("error while running DNA Workbench desktop preview");
 }

@@ -241,7 +241,7 @@ namespace DnaWorkbench
         string editingPerson = ""; bool dpiReady;
         readonly HashSet<string> sourceSelection = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         TaskInfo selected; Process worker; bool previewing;
-        Process familyServer; string familyBase = "", pendingPath = "/"; Panel workspace; WebView2 familyView; int viewGeneration;
+        Process familyServer; Task<string> familyStart; string familyBase = "", pendingPath = "/"; Panel workspace; WebView2 familyView; int viewGeneration;
         private static readonly string[] first = new string[] { "Import" };
 
         public Workbench(StartupContext startup = null)
@@ -283,12 +283,7 @@ namespace DnaWorkbench
                 timer.Stop();
                 if (familyView != null)
                     familyView.Dispose();
-                if (familyServer != null)
-                    try
-                    {
-                        familyServer.StandardInput.Close();
-                    }
-                    catch { }
+                StopFamilyServer();
             };
             LoadPreferences();
             RenderCards();
@@ -1027,37 +1022,7 @@ namespace DnaWorkbench
                 message.TextAlign = ContentAlignment.MiddleCenter;
                 workspace.Controls.Add(message);
                 bar.BringToFront();
-                if (familyServer == null || familyServer.HasExited)
-                {
-                    string folder = Path.Combine(root, "DNA_Software", "UserData", "Launcher", "Sitzungen", Guid.NewGuid().ToString("N"));
-                    Directory.CreateDirectory(folder);
-                    string info = Path.Combine(folder, "service.json");
-                    var start = new ProcessStartInfo(python, Quote(Path.Combine(appdir, "family.py")) + " --embedded " + Quote(info)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardError = true, WorkingDirectory = root };
-                    start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-                    start.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
-                    familyServer = new Process { StartInfo = start };
-                    familyServer.ErrorDataReceived += delegate (object s, DataReceivedEventArgs e)
-                    {
-                        if (e.Data != null)
-                            try
-                            {
-                                File.AppendAllText(Path.Combine(folder, "dienst.log"), e.Data + Environment.NewLine);
-                            }
-                            catch { }
-                    };
-                    familyServer.Start();
-                    familyServer.BeginErrorReadLine();
-                    for (int i = 0; i < 150 && !File.Exists(info); i++)
-                    {
-                        if (familyServer.HasExited)
-                            throw new InvalidOperationException("The local family service could not start." + folder);
-                        await Task.Delay(200);
-                    }
-                    if (!File.Exists(info))
-                        throw new InvalidOperationException("Time-out at the start of the local family service.");
-                    var config = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(info));
-                    familyBase = V(config, "url");
-                }
+                await EnsureFamilyServerAsync();
                 if (generation != viewGeneration || workspace == null || workspace.IsDisposed)
                     return;
 #if DNA_WINDOWS_ARM64
@@ -1165,6 +1130,89 @@ namespace DnaWorkbench
                 message.Dispose();
             }
             catch (Exception e) { if (generation != viewGeneration || IsDisposed) return; MessageBox.Show(this, "The integrated view could not start:\n" + e.Message, "DNA Workbench"); CloseWorkspace(); }
+        }
+        async Task EnsureFamilyServerAsync()
+        {
+            if (familyStart == null)
+            {
+                if (familyServer != null && !familyServer.HasExited && !String.IsNullOrEmpty(familyBase))
+                    return;
+                StopFamilyServer();
+                familyStart = StartFamilyServerAsync();
+            }
+            var starting = familyStart;
+            try { familyBase = await starting; }
+            finally
+            {
+                if (Object.ReferenceEquals(starting, familyStart))
+                    familyStart = null;
+            }
+        }
+        async Task<string> StartFamilyServerAsync()
+        {
+            string folder = Path.Combine(root, "DNA_Software", "UserData", "Launcher", "Sitzungen", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string info = Path.Combine(folder, "service.json");
+            var start = new ProcessStartInfo(python, Quote(Path.Combine(appdir, "family.py")) + " --embedded " + Quote(info))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = root
+            };
+            start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            start.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
+            var server = new Process { StartInfo = start };
+            familyServer = server;
+            server.ErrorDataReceived += delegate (object sender, DataReceivedEventArgs e)
+            {
+                if (e.Data != null)
+                    try { File.AppendAllText(Path.Combine(folder, "dienst.log"), e.Data + Environment.NewLine); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+            };
+            try
+            {
+                server.Start();
+                server.BeginErrorReadLine();
+                for (int i = 0; i < 150 && !File.Exists(info); i++)
+                {
+                    if (server.HasExited)
+                        throw new InvalidOperationException("The local family service could not start. " + folder);
+                    await Task.Delay(200);
+                    if (IsDisposed || Disposing || familyServer != server)
+                        throw new OperationCanceledException();
+                }
+                if (!File.Exists(info))
+                    throw new InvalidOperationException("Time-out at the start of the local family service.");
+                var config = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(info, Encoding.UTF8));
+                Uri endpoint;
+                if (!Uri.TryCreate(V(config, "url"), UriKind.Absolute, out endpoint) ||
+                    endpoint.Scheme != "http" || endpoint.Host != "127.0.0.1" ||
+                    endpoint.Port <= 0 || endpoint.PathAndQuery != "/" ||
+                    !String.IsNullOrEmpty(endpoint.UserInfo) || !String.IsNullOrEmpty(endpoint.Fragment))
+                    throw new InvalidOperationException("Invalid local family service endpoint.");
+                return endpoint.GetLeftPart(UriPartial.Authority);
+            }
+            catch
+            {
+                if (familyServer == server)
+                    StopFamilyServer();
+                throw;
+            }
+        }
+        void StopFamilyServer()
+        {
+            var server = familyServer;
+            familyServer = null;
+            familyBase = "";
+            if (server == null)
+                return;
+            try { server.StandardInput.Close(); }
+            catch (InvalidOperationException) { }
+            catch (IOException) { }
+            finally { server.Dispose(); }
         }
         void CloseWorkspace()
         {

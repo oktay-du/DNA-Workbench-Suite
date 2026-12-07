@@ -75,6 +75,21 @@ class DesktopHostTests(unittest.TestCase):
                 process.wait()
             process.stderr.close()
 
+    def test_shutdown_escalates_for_an_unresponsive_embedded_service(self):
+        import subprocess
+
+        process = Mock()
+        process.wait.side_effect = [
+            subprocess.TimeoutExpired("synthetic service", 8),
+            subprocess.TimeoutExpired("synthetic service", 5),
+            0,
+        ]
+        desktop_host._stop_service(process)
+        process.stdin.close.assert_called_once()
+        process.terminate.assert_called_once()
+        process.kill.assert_called_once()
+        self.assertEqual(process.wait.call_count, 3)
+
     def test_wait_for_service_reads_the_ready_file(self):
         folder = Path(tempfile.mkdtemp())
         info = folder / "service.json"

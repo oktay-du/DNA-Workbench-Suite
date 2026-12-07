@@ -123,8 +123,9 @@ class SourceBatchTests(unittest.TestCase):
         with patch.object(
             suite_api, "PROCESSES", {"job_fixture": Mock(poll=Mock(return_value=1))}
         ):
-            with self.assertRaisesRegex(RuntimeError, "without a final status"):
-                source_batch._child_status("P1", "job_fixture", folder / "cancel")
+            status = suite_api.wait_for_job("P1", "job_fixture", folder / "cancel")
+        self.assertEqual(status["status"], "Failed")
+        self.assertIn("code 1", status["error"])
 
     def test_unknown_comparison_pairing_not_automated(self):
         self.assertFalse(source_batch.groups("P1", "identity")["batch_supported"])

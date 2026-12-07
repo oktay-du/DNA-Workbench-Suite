@@ -2989,12 +2989,6 @@ class Job:
             "Started" if self.task["kind"] == "launch" else "Complete"
         )
         self.state["finished"] = NOW()
-        self.state["outputs"] = [
-            str(p.relative_to(self.out))
-            for p in self.out.rglob("*")
-            if p.is_file() and not p.is_symlink()
-        ]
-        self.save()
         if self.task["kind"] != "launch" and self.task["id"] not in (
             "import",
             "archive_index",
@@ -3007,7 +3001,7 @@ class Job:
                 import analysis_reports
 
                 self.state["research_report"] = analysis_reports.publish(
-                    self.folder, self.person, self.task["id"]
+                    self.folder, self.person, self.task["id"], status=self.state
                 )
             except Exception as report_error:
                 self.state["research_report"] = {
@@ -3021,7 +3015,11 @@ class Job:
         if self.task["kind"] != "launch":
             import result_cache
 
-            result_cache.seal(self.folder)
+            try:
+                result_cache.seal(self.folder)
+            except (OSError, ValueError) as error:
+                self.state["cache_warning"] = str(error)
+                self.log("Could not seal results for reuse: " + str(error))
         self.state["outputs"] = [
             str(p.relative_to(self.out))
             for p in self.out.rglob("*")

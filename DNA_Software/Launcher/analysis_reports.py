@@ -1,27 +1,37 @@
 """Source-labelled research PDFs for completed local tests; no invented diagnosis."""
 
 from pathlib import Path
-import json, hashlib, html
+import json, hashlib, html, tempfile
+import durable_store, report_metadata, result_cache, security_paths
 
 
-def publish(folder, person, task, title=None):
+def publish(folder, person, task, title=None, *, status=None):
     import source_store, profile_identity, profile_documents
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib import colors
 
-    folder = Path(folder).resolve()
-    out = folder / "Results"
-    out.mkdir(exist_ok=True)
-    base = (source_store.ROOT / "Projects/Launcher" / person).resolve()
-    if not folder.is_relative_to(base):
-        raise ValueError("Report output must belong to this profile")
-    request = json.loads((folder / "inputs.json").read_text(encoding="utf-8-sig"))
-    status = json.loads((folder / "status.json").read_text(encoding="utf-8-sig"))
+    base = security_paths.profile_jobs(source_store.ROOT, person)
+    folder = security_paths.contained(
+        base, Path(folder).absolute().relative_to(base).as_posix()
+    )
+    out = security_paths.contained(folder, "Results")
+    if status is None:
+        status = json.loads(
+            security_paths.contained(folder, "status.json").read_text(
+                encoding="utf-8-sig"
+            )
+        )
     if status.get("status") != "Complete":
         raise ValueError("Only completed local tests can be published")
-    pdf = out / "local-analysis-report.pdf"
-    if pdf.is_file():
+    request = json.loads(
+        security_paths.contained(folder, "inputs.json").read_text(encoding="utf-8-sig")
+    )
+    out.mkdir(exist_ok=True)
+    pdf = security_paths.contained(out, "local-analysis-report.pdf")
+    metadata = security_paths.contained(out, "local-analysis-report.json")
+    already_published = pdf.is_file()
+    if already_published and metadata.is_file():
         profile_documents.index_file(
             person,
             pdf,
@@ -84,15 +94,20 @@ def publish(folder, person, task, title=None):
     story.append(para("Original outputs", "Heading2"))
     artifacts = []
     budget = 24000
-    for p in sorted(out.rglob("*")):
-        if (
-            not p.is_file()
-            or p.is_symlink()
-            or p.name.startswith(("local-analysis-report.", "result-seal."))
-        ):
-            continue
+    files, complete_inventory = result_cache._tree(out)
+    report_files = [
+        path
+        for path in files
+        if not path.name.startswith(
+            ("local-analysis-report.", "result-seal.", ".analysis-")
+        )
+    ]
+    truncated = (
+        not complete_inventory or len(report_files) > report_metadata.MAX_ARTIFACTS
+    )
+    for p in report_files[: report_metadata.MAX_ARTIFACTS]:
         stat = p.stat()
-        item = {"name": str(p.relative_to(out)), "bytes": stat.st_size}
+        item = {"name": p.relative_to(out).as_posix(), "bytes": stat.st_size}
         # Never rescan large genome files just to create an overview PDF.
         if stat.st_size <= 8 * 1024**2:
             with p.open("rb") as f:
@@ -120,6 +135,12 @@ def publish(folder, person, task, title=None):
             budget -= len(text)
             story.append(para(text))
             story.append(Spacer(1, 9))
+    if truncated:
+        story.append(
+            para(
+                "This report shows a bounded inventory. Review the job Results folder for all artifacts."
+            )
+        )
     story.extend(
         [
             para("Interpretation and limitations", "Heading2"),
@@ -128,7 +149,6 @@ def publish(folder, person, task, title=None):
             ),
         ]
     )
-    temp = pdf.with_suffix(".partial.pdf")
 
     def footer(canvas, doc):
         canvas.setFillColor(colors.HexColor("#64748b"))
@@ -136,26 +156,40 @@ def publish(folder, person, task, title=None):
         canvas.drawString(40, 24, "DNA Workbench · OD · Local research report")
         canvas.drawRightString(555, 24, str(doc.page))
 
-    SimpleDocTemplate(
-        str(temp), leftMargin=40, rightMargin=40, topMargin=40, bottomMargin=42
-    ).build(story, onFirstPage=footer, onLaterPages=footer)
-    temp.replace(pdf)
-    (out / "local-analysis-report.json").write_text(
-        json.dumps(
-            {
-                "schema": 1,
-                "kind": "analysis_output",
-                "person": person,
-                "profile_uuid": ident["uuid"],
-                "task": task,
-                "job": folder.name,
-                "completed": status.get("finished"),
-                "artifacts": artifacts,
-                "review": "unreviewed_local_analysis",
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
+    if not already_published:
+        with tempfile.NamedTemporaryFile(
+            dir=out, prefix=".analysis-", suffix=".partial.pdf", delete=False
+        ) as stream:
+            temporary = Path(stream.name)
+        try:
+            SimpleDocTemplate(
+                str(temporary),
+                leftMargin=40,
+                rightMargin=40,
+                topMargin=40,
+                bottomMargin=42,
+            ).build(story, onFirstPage=footer, onLaterPages=footer)
+            try:
+                durable_store.publish_new(temporary, pdf)
+            except FileExistsError:
+                if not pdf.is_file():
+                    raise
+        finally:
+            temporary.unlink(missing_ok=True)
+    durable_store.write(
+        metadata,
+        {
+            "schema": 1,
+            "kind": "analysis_output",
+            "person": person,
+            "profile_uuid": ident["uuid"],
+            "task": task,
+            "job": folder.name,
+            "completed": status.get("finished"),
+            "artifacts": artifacts,
+            "artifacts_truncated": truncated,
+            "review": "unreviewed_local_analysis",
+        },
     )
     profile_documents.index_file(
         person,
@@ -166,7 +200,7 @@ def publish(folder, person, task, title=None):
         copy=False,
         log=lambda x: None,
     )
-    return {"pdf": str(pdf), "existing": False}
+    return {"pdf": str(pdf), "existing": already_published}
 
 
 def publish_all(person, log=print):

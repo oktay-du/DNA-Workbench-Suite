@@ -1,7 +1,7 @@
 """Explicit shared workflow DAG, built on the existing validated task runner/cache."""
 
 from pathlib import Path
-import contextlib, datetime, json, threading, time, uuid
+import contextlib, datetime, json, threading, uuid
 import source_store, suite_api, workflow_sources, result_cache, profile_identity
 
 GUARD = threading.RLock()
@@ -568,20 +568,8 @@ def worker(folder, state):
                         )
                         step["job"] = child["job"]
                         save(folder, state)
-                        while True:
-                            proc = suite_api.PROCESSES.get(child["job"])
-                            if proc is None or proc.poll() is not None:
-                                break
-                            if (folder / "abbrechen.request").exists():
-                                (
-                                    suite_api.job_path(person, child["job"])
-                                    / "abbrechen.request"
-                                ).touch()
-                            time.sleep(0.5)
-                        s = json.loads(
-                            (
-                                suite_api.job_path(person, child["job"]) / "status.json"
-                            ).read_text(encoding="utf-8")
+                        s = suite_api.wait_for_job(
+                            person, child["job"], folder / "abbrechen.request"
                         )
                         if s["status"] != "Complete":
                             raise ValueError(s.get("error") or s["status"])

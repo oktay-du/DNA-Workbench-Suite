@@ -636,8 +636,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     if (!window.confirm(t("Request cancellation"))) return;
     void withGuard(async () => {
       const job = jobChoices.value;
-      await client.execute("job.cancel", { person: selectedPerson(), job });
-      cancellationRequested.add(job);
+      const reply = await client.execute<{ status: string }>("job.cancel", { person: selectedPerson(), job });
+      if (reply.status === "cancel-requested") cancellationRequested.add(job);
+      else cancellationRequested.delete(job);
       syncJobSelection(false);
       renderJobFeedback();
       await loadJobs();
@@ -801,9 +802,13 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   askBtn.addEventListener("click", () =>
     withGuard(async () => {
-      const result = await client.ask(selectedPerson(), question.value);
+      const person = selectedPerson();
+      const asked = question.value;
+      const result = await client.ask(person, asked);
+      if (person !== selectedPerson() || result.person !== person) return;
       renderSources(result.sources);
       answer.textContent = result.answer;
+      recordExchange(asked, result.answer);
       metaBox.replaceChildren(
         el("div", {
           text: `ask cache=${result.cache || "—"} backend=${result.backend || "—"} confirmed=${result.confirmed}`,
@@ -920,6 +925,11 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     })();
   });
 
+  function recordExchange(asked: string, reply: string): void {
+    lastExchange = reply.trim() ? `Question: ${asked}\n\nUnconfirmed answer: ${reply}` : "";
+    saveExchange.disabled = !lastExchange;
+  }
+
   streamBtn.addEventListener("click", () =>
     withGuard(async () => {
       const generation = streamGeneration;
@@ -947,8 +957,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
             terminal = "done";
             streaming = false;
             answer.textContent = event.answer ?? answer.textContent;
-            lastExchange = `Question: ${asked}\n\nUnconfirmed answer: ${answer.textContent ?? ""}`;
-            saveExchange.disabled = false;
+            recordExchange(asked, answer.textContent ?? "");
             renderSources(event.sources || []);
             metaBox.replaceChildren(el("div", {
               text: `stream adapter=${event.adapter || "—"} cache=${event.cache || "—"} confirmed=${event.confirmed}`,

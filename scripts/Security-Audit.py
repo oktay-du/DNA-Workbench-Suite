@@ -72,6 +72,36 @@ def reviewed_sarif(issue, reviews):
     )
 
 
+def review_queue(issues, reviews, tool):
+    """Record the exact locations awaiting review without accepting stale approvals."""
+    reviewed_keys = {
+        (row["path"], row["rule"], row["code_sha256"])
+        for row in reviews
+        if row.get("tool", "Bandit") == tool and row.get("reason") and row.get("tests")
+    }
+    queue = []
+    for issue in issues:
+        if tool == "Bearer":
+            identity = sarif_identity(issue)
+            region = issue["locations"][0]["physicalLocation"]["region"]
+            line = region["startLine"]
+        else:
+            identity = review_identity(issue)
+            line = issue["line_number"]
+        path, rule, digest = identity
+        queue.append(
+            {
+                "tool": tool,
+                "path": path,
+                "line": line,
+                "rule": rule,
+                "code_sha256": digest,
+                "review": "source-changed" if identity in reviewed_keys else "missing",
+            }
+        )
+    return queue
+
+
 def bandit_sarif(report):
     rules = {}
     findings = []
@@ -192,6 +222,7 @@ def main():
         collections.Counter(issue["issue_severity"] for issue in unresolved)
     )
     write(output / "bandit.sarif", bandit_sarif(report))
+    pending_reviews = review_queue(unresolved, reviews, "Bandit")
     if args.bearer:
         target = output / "bearer.sarif"
         target.unlink(missing_ok=True)
@@ -226,10 +257,23 @@ def main():
             pending = [item for item in findings if not reviewed_sarif(item, reviews)]
             summary["bearer_findings"] = len(findings)
             summary["bearer_reviewed"] = len(findings) - len(pending)
+            pending_reviews.extend(review_queue(pending, reviews, "Bearer"))
             if pending:
                 summary["errors"].append(
                     str(len(pending)) + " unreviewed Bearer findings"
                 )
+    write(
+        output / "unreviewed-findings.json",
+        sorted(
+            pending_reviews,
+            key=lambda row: (row["tool"], row["path"], row["line"], row["rule"]),
+        ),
+    )
+    summary["review_queue"] = dict(
+        collections.Counter(
+            row["tool"] + "/" + row["review"] for row in pending_reviews
+        )
+    )
     requirements = [
         ROOT / "requirements-dev.txt",
         ROOT / "requirements-desktop.txt",

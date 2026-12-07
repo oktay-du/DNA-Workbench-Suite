@@ -1,4 +1,5 @@
 from system_tools import windows_executable
+import durable_store
 import network_io
 import security_paths
 import hardware
@@ -25,10 +26,7 @@ REVIEW_LIFETIME = 600
 
 
 def write(path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    durable_store.write(path, obj)
 
 
 def load(path, default):
@@ -75,18 +73,21 @@ def app_asset(release):
     repo = LOCK["release_repository"]
     tag = urllib.parse.quote(release["tag_name"], safe="")
     url = f"https://github.com/{repo}/releases/download/{tag}/DNA_Launcher.exe"
-    return next(
-        (
-            asset
-            for asset in release.get("assets", [])
-            if asset.get("name") == "DNA_Launcher.exe"
+    assets = release.get("assets")
+    for asset in assets if isinstance(assets, list) else ():
+        if not isinstance(asset, dict):
+            continue
+        digest = asset.get("digest")
+        if (
+            asset.get("name") == "DNA_Launcher.exe"
             and asset.get("browser_download_url") == url
-            and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", asset.get("digest") or "")
+            and isinstance(digest, str)
+            and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest)
             and type(asset.get("size")) is int
             and 0 < asset["size"] <= 256 * 1024 * 1024
-        ),
-        None,
-    )
+        ):
+            return asset
+    return None
 
 
 def check_app(item, result, include_preview):
@@ -97,10 +98,20 @@ def check_app(item, result, include_preview):
     with app_get(
         endpoint + ("?per_page=20" if include_preview else "/latest")
     ) as response:
-        data = json.load(response)
+        limit = 4 * 1024 * 1024
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("Application release metadata exceeds the supported size")
+        data = json.loads(raw)
+    if not isinstance(data, list if include_preview else dict):
+        raise ValueError("Unexpected application release metadata")
     eligible = []
     for release in data if include_preview else [data]:
-        if release.get("draft") or (release.get("prerelease") and not include_preview):
+        if (
+            not isinstance(release, dict)
+            or release.get("draft")
+            or (release.get("prerelease") and not include_preview)
+        ):
             continue
         try:
             key = app_version(release["tag_name"])
@@ -115,6 +126,16 @@ def check_app(item, result, include_preview):
         return
     key, release = max(eligible, key=lambda candidate: candidate[0])
     asset = app_asset(release)
+    if include_preview and not asset and key > installed:
+        for candidate_key, candidate in sorted(
+            eligible, key=lambda entry: entry[0], reverse=True
+        ):
+            if candidate_key <= installed:
+                break
+            candidate_asset = app_asset(candidate)
+            if candidate_asset:
+                key, release, asset = candidate_key, candidate, candidate_asset
+                break
     result.update(latest=release["tag_name"], release_url=release.get("html_url", ""))
     if key > installed:
         if asset is None:
@@ -284,8 +305,13 @@ def check_updates(ids, include_preview=False):
     for item in selected:
         key, value = one(item)
         results[key] = value
-    previous.update(results)
-    write(STATE / "updates.json", {"checked": NOW(), "items": previous})
+    # Another check may have completed while these requests were in flight.
+    with durable_store.LOCK:
+        current = load(STATE / "updates.json", {}).get("items", {})
+        for key, value in results.items():
+            if value["checked"] >= str(current.get(key, {}).get("checked", "")):
+                current[key] = value
+        write(STATE / "updates.json", {"checked": NOW(), "items": current})
     return {"checked": len(results), "items": results}
 
 

@@ -1,5 +1,6 @@
 import unittest, tempfile, gzip, bz2, lzma, zipfile, tarfile, io, json
 from pathlib import Path
+from unittest.mock import patch
 import tool_contracts as c, source_store, suite_api, archive_io
 
 
@@ -164,6 +165,51 @@ class Contracts(unittest.TestCase):
             archive_io.unpack(p, self.root / "out", lambda: True)
         self.assertTrue(p.exists())
         self.assertFalse(list((self.root / "out").glob("*.extracting")))
+
+    def test_cancel_after_first_member_leaves_destination_reusable(self):
+        archive = self.root / "retry.zip"
+        dest = self.root / "out"
+        first = dest / "first/retry__one.txt"
+        dest.mkdir()
+        existing = dest / "keep.txt"
+        existing.write_text("existing")
+        with zipfile.ZipFile(archive, "w") as stream:
+            stream.writestr("first/one.txt", "one")
+            stream.writestr("second/two.txt", "two")
+        with self.assertRaises(InterruptedError):
+            archive_io.unpack(archive, dest, first.exists)
+        self.assertEqual(list(dest.iterdir()), [existing])
+        self.assertEqual(
+            set(archive_io.unpack(archive, dest).values()),
+            {
+                "first/one.txt",
+                "second/two.txt",
+            },
+        )
+        self.assertEqual(existing.read_text(), "existing")
+
+    def test_concurrent_archive_publication_preserves_the_other_file(self):
+        archive = self.root / "retry.zip"
+        dest = self.root / "out"
+        with zipfile.ZipFile(archive, "w") as stream:
+            stream.writestr("one.txt", "first")
+        publish = archive_io.durable_store.publish_new
+
+        def competing_publish(part, target):
+            target.write_text("already published")
+            publish(part, target)
+
+        with (
+            patch.object(
+                archive_io.durable_store,
+                "publish_new",
+                side_effect=competing_publish,
+            ),
+            self.assertRaisesRegex(ValueError, "already exists"),
+        ):
+            archive_io.unpack(archive, dest)
+        self.assertEqual(list(dest.iterdir()), [dest / "retry__one.txt"])
+        self.assertEqual((dest / "retry__one.txt").read_text(), "already published")
 
     def test_repacking_is_explicit_and_does_not_change_reference(self):
         import engine, json
