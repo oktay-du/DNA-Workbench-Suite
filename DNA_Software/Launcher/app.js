@@ -650,7 +650,12 @@ if (window.chrome?.webview)
       pendingFiles.delete(message.requestId);
       if (!pending) return;
       if (message.error) pending.reject(Error(t(message.error)));
-      else pending.resolve(Array.isArray(message.files) ? message.files.filter((file) => typeof file === "string") : []);
+      else
+        pending.resolve(
+          Array.isArray(message.files)
+            ? message.files.filter((file) => typeof file === "string")
+            : []
+        );
       return;
     }
     if (message.action === "suite-view") {
@@ -659,8 +664,11 @@ if (window.chrome?.webview)
     }
     if (message.action === "suite-navigate")
       run(async () => {
-        if (message.person && message.person !== currentPerson() &&
-            state?.people.some((p) => p.id === message.person)) {
+        if (
+          message.person &&
+          message.person !== currentPerson() &&
+          state?.people.some((p) => p.id === message.person)
+        ) {
           $("profile").value = message.person;
           const change = profileChangeEpoch + 1;
           await changeProfile(false);
@@ -1412,7 +1420,8 @@ function qualityReportFrame(pid, job, file = "multiqc_report.html") {
     encodeURIComponent(pid) +
     "/" +
     encodeURIComponent(job) +
-    "/" + file.split("/").map(encodeURIComponent).join("/");
+    "/" +
+    file.split("/").map(encodeURIComponent).join("/");
   return frame;
 }
 function latestQualityJob() {
@@ -1987,7 +1996,8 @@ async function jobsPageDetail(id, pid) {
     d.append(el("summary", t("Command")), el("pre", result.command, "code-block"));
     c.append(d);
   }
-  const reportFiles = (result.artifacts || []).map(({ name }) => name)
+  const reportFiles = (result.artifacts || [])
+    .map(({ name }) => name)
     .filter((name) => multiqcReports.has(name));
   if (result.status?.status === "Complete" && reportFiles.length) {
     c.dataset.reportKey = reportKey;

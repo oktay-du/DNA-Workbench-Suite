@@ -315,7 +315,7 @@
     },
     {
       "path": "DNA_Software/Launcher/app.js",
-      "sha256": "21c6b309db630995ce4aeeb99061b437754ef96ea5ee1aa9a0042de75dbb02c2"
+      "sha256": "7cd695c156efbfab9b6bc4863fd9796076a9f8df2c35ce91ed3734c846b164b8"
     },
     {
       "path": "DNA_Software/Launcher/shared-ui.js",
@@ -471,7 +471,7 @@
     },
     {
       "path": "DNA_Software/Launcher/catalog-ui.js",
-      "sha256": "e90458e31bbd19d9bd90e92d658c3714042a467b7332cc04538bb0325b2f8d4d"
+      "sha256": "6e39a3afc5a06a0ea1b9cc17c49ca3e85b0e285e2432b974cd16f7ebef3774c2"
     },
     {
       "path": "DNA_Software/Launcher/genocat-catalog.json",

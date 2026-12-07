@@ -92,6 +92,11 @@ export default [
   { ignores: ["**/node_modules/**", "**/.cache/**"] },
   ...browserConfigs,
   {
+    files: ["site/*.js"],
+    languageOptions: { sourceType: "script", globals: globals.browser },
+    rules: js.configs.recommended.rules,
+  },
+  {
     files: ["eslint.config.mjs", "tools/quality/*.mjs"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
     rules: js.configs.recommended.rules,

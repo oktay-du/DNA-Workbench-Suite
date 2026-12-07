@@ -50,6 +50,7 @@ const context = vm.createContext({
   route: "jobs",
   activeJob: "older-job",
   activeJobOwner: "older-profile",
+  jobDetailRequest: 0,
   jobTimer: null,
   table: () => ({}),
   clearTimeout() {},

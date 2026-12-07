@@ -69,10 +69,11 @@
     }
   };
   window.attachTaskPicture = async function (host, task) {
-    if (!indexPromise) indexPromise = cmd("tools.media_index").catch(() => {
-      indexPromise = null;
-      return null;
-    });
+    if (!indexPromise)
+      indexPromise = cmd("tools.media_index").catch(() => {
+        indexPromise = null;
+        return null;
+      });
     const index = await indexPromise;
     if (!host.isConnected) return;
     const terms = (task.tools + " " + task.id).toLowerCase();
@@ -125,10 +126,21 @@
       adapter?.installable && adapter.installed !== true ? 0 : adapter?.installed ? 1 : 2;
     const tools = [...data.tools].sort((a, b) => installPriority(a) - installPriority(b));
     const normalize = (value) => value.normalize("NFD").toLowerCase().replace(/\p{M}/gu, "");
-    const searchIndex = tools.map((tool) => [tool, normalize([
-      tool.name, tool.summary, tool.id,
-      ...["supported_files", "genome_layout", "access_format"].flatMap((key) => tool.metadata[key] || []),
-    ].filter(Boolean).join(" "))]);
+    const searchIndex = tools.map((tool) => [
+      tool,
+      normalize(
+        [
+          tool.name,
+          tool.summary,
+          tool.id,
+          ...["supported_files", "genome_layout", "access_format"].flatMap(
+            (key) => tool.metadata[key] || []
+          ),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      ),
+    ]);
     const draw = () => {
       grid.replaceChildren();
       const terms = normalize(search.value.trim()).split(/\s+/);

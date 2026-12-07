@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 const files = [
   ...readdirSync(app).map((name) => path.join(app, name)),
   ...readdirSync(path.join(root, "site"))
-    .filter((name) => /\.(html|css)$/.test(name))
+    .filter((name) => /\.(html|css|js)$/.test(name))
     .map((name) => path.join(root, "site", name)),
 ];
 const save = (name, value) =>
