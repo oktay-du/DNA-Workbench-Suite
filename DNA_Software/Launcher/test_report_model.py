@@ -125,6 +125,36 @@ class ReportModelTests(unittest.TestCase):
         self.assertEqual(events[-1]["event"], "cancelled")
         self.assertNotIn("done", [event["event"] for event in events])
 
+    def test_stop_cancels_a_stream_waiting_after_source_disclosure(self):
+        import local_ai
+
+        with (
+            patch.object(local_ai, "SERVER", None),
+            patch.object(report_model, "model_status", return_value={"ready": True}),
+            patch.object(report_model, "_model_deltas") as connect,
+        ):
+            events = report_model.stream_events(self.root, "Alex", "Summarize")
+            self.assertEqual(next(events)["event"], "start")
+            self.assertEqual(next(events)["event"], "source")
+            local_ai.stop()
+            self.assertEqual([row["event"] for row in events], ["cancelled"])
+            connect.assert_not_called()
+
+    def test_stop_after_final_added_token_does_not_report_success(self):
+        cancel = threading.Event()
+        stream = report_model.stream_events(
+            self.root,
+            "Alex",
+            "Summarize",
+            cancel=cancel,
+            completer=lambda *_: "Synthetic answer",
+        )
+        for event in stream:
+            if event.get("text", "").strip() == "This is not a diagnosis.":
+                cancel.set()
+                break
+        self.assertEqual([row["event"] for row in stream], ["cancelled"])
+
     def test_measure_records_host_environment(self):
         metrics = report_model.measure_stream(
             self.root,
@@ -176,7 +206,7 @@ class ReportModelTests(unittest.TestCase):
     def test_model_yields_visible_text_before_completion_and_hides_split_tags(self):
         waiting_for_more = []
 
-        def deltas(system, user):
+        def deltas(system, user, cancel):
             yield "Source job_a. <thi"
             waiting_for_more.append(True)
             yield "nk>hidden reasoning</th"

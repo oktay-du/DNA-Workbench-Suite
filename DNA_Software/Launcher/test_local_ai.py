@@ -225,7 +225,9 @@ class LocalAITests(unittest.TestCase):
         with (
             patch.object(local_ai, "KEY", "synthetic-test-token"),
             patch.object(local_ai, "ready", return_value=True),
-            patch.object(local_ai, "start"),
+            patch.object(
+                local_ai, "start", return_value=(9000, "synthetic-test-token")
+            ),
             patch.object(
                 local_ai.network_io, "open_loopback", return_value=response
             ) as send,
@@ -253,6 +255,17 @@ class LocalAITests(unittest.TestCase):
         self.assertIn("file_count", prompt)
         self.assertIs(result["evidence"], self.context)
         self.assertEqual(result["mode"], "local-model")
+
+    def test_queued_request_cannot_restart_the_model_after_stop(self):
+        old_request = local_ai.start_signal()
+        with patch.object(local_ai, "SERVER", None):
+            local_ai.stop()
+            self.assertTrue(old_request.is_set())
+            self.assertFalse(local_ai.start_signal().is_set())
+            with patch.object(local_ai, "ready", return_value=True) as check:
+                with self.assertRaises(InterruptedError):
+                    local_ai.start(cancel=old_request)
+                check.assert_not_called()
 
     def test_missing_ancestry_never_calls_model(self):
         with patch.object(
@@ -291,8 +304,11 @@ class LocalAITests(unittest.TestCase):
             [
                 {"type": "shell", "command": "anything"},
                 {"type": "navigate", "route": "https://external"},
-                {"type": "task", "task": "unknown"},
                 {"type": "task", "task": "kinship"},
+                {"type": "task", "task": []},
+                {"type": "command", "command": "app.versions", "arguments": {}},
+                {"type": "navigate", "route": {}},
+                {"type": "task", "task": "unknown"},
             ]
         )
         self.assertEqual(r, [{"type": "task", "task": "kinship"}])

@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import time
 from tempfile import TemporaryDirectory
 import zipfile
 
@@ -207,22 +208,48 @@ def select_device(output, backend):
     return max(choices)[2] if choices else None
 
 
-def device(binary, backend):
+def device(binary, backend, *, cancelled=None):
+    if cancelled is not None and cancelled():
+        return None
     try:
-        result = subprocess.run(
+        with subprocess.Popen(
             [str(binary), "--list-devices"],
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             encoding="utf-8",
             errors="replace",
-            timeout=15,
             cwd=binary.parent,
             env=environment(binary),
             creationflags=HIDDEN,
-        )
+        ) as probe:
+            deadline = time.monotonic() + 15
+            try:
+                while cancelled is None or not cancelled():
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    try:
+                        output, _ = probe.communicate(
+                            timeout=remaining
+                            if cancelled is None
+                            else min(remaining, 0.2)
+                        )
+                        if cancelled is not None and cancelled():
+                            return None
+                        return (
+                            select_device(output, backend)
+                            if probe.returncode == 0
+                            else None
+                        )
+                    except subprocess.TimeoutExpired:
+                        pass
+            finally:
+                if probe.poll() is None:
+                    probe.kill()
     except (OSError, subprocess.SubprocessError):
-        return None
-    return select_device(result.stdout, backend) if result.returncode == 0 else None
+        pass
+    return None
 
 
 @lru_cache(maxsize=8)

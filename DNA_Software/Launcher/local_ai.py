@@ -16,7 +16,9 @@ BASE = ROOT / "DNA_Software/Windows/LocalAI"
 STATE = ROOT / "DNA_Software/UserData/Launcher/AI"
 MANIFEST = json.loads((APP / "ai-packages.json").read_text(encoding="utf-8"))
 GUARD = threading.Lock()
+START_STATE = threading.Lock()
 START_CANCELLED = threading.Event()
+STOPPING = 0
 INSTALL_GUARD = threading.Lock()
 SERVER = None
 PORT = None
@@ -86,9 +88,10 @@ def ready():
 def status():
     with INSTALL_GUARD:
         installation = dict(INSTALL)
+    process = SERVER
     return {
         "installed": ready(),
-        "running": SERVER is not None and SERVER.poll() is None,
+        "running": process is not None and process.poll() is None,
         "model": MANIFEST["model"]["name"],
         "download_bytes": MANIFEST["model"]["bytes"]
         + sum(
@@ -240,28 +243,44 @@ def terminate(process):
             process.wait()
 
 
+def start_signal():
+    with START_STATE:
+        return START_CANCELLED
+
+
 def stop():
-    global SERVER
-    START_CANCELLED.set()
-    with GUARD:
-        try:
+    global SERVER, PORT, KEY, START_CANCELLED, STOPPING
+    with START_STATE:
+        STOPPING += 1
+        START_CANCELLED.set()
+    try:
+        with GUARD:
             if SERVER is not None:
                 terminate(SERVER)
                 SERVER = None
-        finally:
-            START_CANCELLED.clear()
+            PORT = KEY = None
+    finally:
+        with START_STATE:
+            STOPPING -= 1
+            if not STOPPING:
+                START_CANCELLED = threading.Event()
 
 
 atexit.register(stop)
 
 
-def start():
+def start(cancel=None):
     global SERVER, PORT, KEY
+    request = start_signal()
+
+    def cancelled():
+        return request.is_set() or (cancel is not None and cancel.is_set())
+
     with GUARD:
-        if START_CANCELLED.is_set():
+        if cancelled():
             raise InterruptedError("Local AI startup cancelled.")
         if SERVER is not None and SERVER.poll() is None:
-            return
+            return PORT, KEY
         if not ready():
             raise ValueError(
                 "Lokales Modell zuerst installieren / install the local model first."
@@ -278,26 +297,28 @@ def start():
             ),
             "cpu",
         ):
-            if START_CANCELLED.is_set():
+            if cancelled():
                 raise InterruptedError("Local AI startup cancelled.")
             binary = local_ai_runtime.executable(BASE, backend)
             if binary is None:
                 continue
             device = (
-                None if backend == "cpu" else local_ai_runtime.device(binary, backend)
+                None
+                if backend == "cpu"
+                else local_ai_runtime.device(binary, backend, cancelled=cancelled)
             )
             if backend != "cpu" and device is None:
                 continue
             try:
-                SERVER = start_server(binary, device)
-                return
+                SERVER = start_server(binary, device, cancelled=cancelled)
+                return PORT, KEY
             except (OSError, ValueError, subprocess.SubprocessError):
-                if backend == "cpu" or START_CANCELLED.is_set():
+                if backend == "cpu" or cancelled():
                     raise
         raise ValueError("Local model runtime is unavailable")
 
 
-def start_server(binary, device):
+def start_server(binary, device, *, cancelled):
     command = [
         str(binary),
         "-m",
@@ -320,7 +341,7 @@ def start_server(binary, device):
         "auto" if device else "0",
         "--no-webui",
     ]
-    if START_CANCELLED.is_set():
+    if cancelled():
         raise InterruptedError("Local AI startup cancelled.")
     with (STATE / "runtime.log").open("ab") as log:
         process = subprocess.Popen(
@@ -335,7 +356,7 @@ def start_server(binary, device):
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
-            if START_CANCELLED.is_set():
+            if cancelled():
                 raise InterruptedError("Local AI startup cancelled.")
             if process.poll() is not None:
                 raise ValueError(
@@ -349,11 +370,14 @@ def start_server(binary, device):
                     ),
                     timeout=1,
                 ) as response:
-                    if response.status == 200:
-                        return process
+                    ready_reply = response.status == 200
             except (OSError, ValueError):
-                pass
-            START_CANCELLED.wait(0.25)
+                ready_reply = False
+            if cancelled():
+                raise InterruptedError("Local AI startup cancelled.")
+            if ready_reply:
+                return process
+            start_signal().wait(0.25)
         raise ValueError("Local model startup timed out")
     except BaseException:
         terminate(process)
@@ -421,40 +445,21 @@ def evidence(pid, query=""):
 
 
 def safe_actions(actions):
+    """Model text may propose views and workflow forms. Explicit commands are parsed separately."""
     allowed = {t["id"] for t in suite_api.CAT()["tasks"]}
     out = []
     for action in actions[:5] if isinstance(actions, list) else []:
         if not isinstance(action, dict):
             continue
-        if action.get("type") == "navigate" and action.get("route") in ROUTES:
-            out.append({"type": "navigate", "route": action["route"]})
-        elif action.get("type") == "task" and action.get("task") in allowed:
-            out.append({"type": "task", "task": action["task"]})
-        elif action.get("type") == "command":
-            import command_bus
-
-            spec = next(
-                (
-                    c
-                    for c in command_bus.definitions()
-                    if c["id"] == action.get("command")
-                ),
-                None,
-            )
-            if spec:
-                try:
-                    command_bus.validate(
-                        action.get("arguments", {}), spec["inputSchema"]
-                    )
-                except ValueError:
-                    continue
-                out.append(
-                    {
-                        "type": "command",
-                        "command": spec["id"],
-                        "arguments": action.get("arguments", {}),
-                    }
-                )
+        kind = action.get("type")
+        if kind == "navigate":
+            route = action.get("route")
+            if isinstance(route, str) and route in ROUTES:
+                out.append({"type": "navigate", "route": route})
+        elif kind == "task":
+            task = action.get("task")
+            if isinstance(task, str) and task in allowed:
+                out.append({"type": "task", "task": task})
     return out
 
 
@@ -488,6 +493,7 @@ def model_context(context):
 
 
 def chat(r):
+    cancel = start_signal()
     pid = suite_api.checked_person(r["person"])
     message = str(r.get("message", "")).strip()[:2000]
     language = r.get("language", "en")
@@ -790,7 +796,7 @@ def chat(r):
             "evidence": context,
             "mode": "suite-guide",
         }
-    start()
+    port, key = start(cancel=cancel)
     tasks = suite_api.CAT()["tasks"]
     words = set(re.findall(r"\w+", message.lower()))
     ranked = sorted(
@@ -854,18 +860,27 @@ def chat(r):
         "chat_template_kwargs": {"enable_thinking": False},
     }
     raw = json.dumps(request).encode()
+    if cancel.is_set():
+        raise InterruptedError("Local AI request cancelled.")
     req = urllib.request.Request(
-        "http://127.0.0.1:" + str(PORT) + "/v1/chat/completions",
+        "http://127.0.0.1:" + str(port) + "/v1/chat/completions",
         data=raw,
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + KEY},
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
     )
     with network_io.open_loopback(req, timeout=120) as response:
-        result = json.load(response)
+        raw = response.read(262145)
+    if cancel.is_set():
+        raise InterruptedError("Local AI request cancelled.")
+    if len(raw) > 262144:
+        raise ValueError("Local model response exceeded 256 KiB.")
+    result = json.loads(raw)
     content = result["choices"][0]["message"]["content"]
     content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
     try:
         parsed = json.loads(content)
-        answer = str(parsed.get("answer", ""))[:6000]
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("answer"), str):
+            raise ValueError("Expected a model answer object.")
+        answer = parsed["answer"][:6000]
         actions = safe_actions(parsed.get("actions", []))
     except (ValueError, TypeError):
         answer = content[:6000]

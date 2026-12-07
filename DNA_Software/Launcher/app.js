@@ -2200,10 +2200,12 @@ async function aiPage() {
                 : title(state.catalog.tasks.find((x) => x.id === action.task)),
             async () => {
               if (action.type === "command") {
+                const personAtAction = currentPerson();
                 const result = await window.dnaAgent.execute(
                   action.command,
                   action.arguments || {}
                 );
+                if (currentPerson() !== personAtAction || !messages.isConnected) return;
                 chatHistory.push({
                   role: "assistant",
                   text: JSON.stringify(result, null, 2),

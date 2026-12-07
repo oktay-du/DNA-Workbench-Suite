@@ -240,6 +240,27 @@ class HardwareTests(unittest.TestCase):
             self.assertIsNone(local_ai.SERVER)
             candidate.terminate.assert_called_once()
 
+    def test_device_probe_is_terminated_after_cancellation(self):
+        import subprocess
+        import threading
+        from unittest.mock import MagicMock
+
+        cancel = threading.Event()
+        process = MagicMock()
+        process.__enter__.return_value = process
+        process.poll.return_value = None
+
+        def read(*, timeout):
+            cancel.set()
+            raise subprocess.TimeoutExpired("fixture", timeout)
+
+        process.communicate.side_effect = read
+        with patch.object(runtime.subprocess, "Popen", return_value=process):
+            self.assertIsNone(
+                runtime.device(Path("llama-server"), "cuda", cancelled=cancel.is_set)
+            )
+        process.kill.assert_called_once()
+
     def test_failed_accelerator_server_falls_back_to_cpu(self):
         with (
             tempfile.TemporaryDirectory() as folder,

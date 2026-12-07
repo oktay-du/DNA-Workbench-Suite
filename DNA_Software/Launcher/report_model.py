@@ -28,7 +28,7 @@ def model_status():
         status = local_ai.status()
     except Exception as error:
         return {"ready": False, "detail": str(error), "adapter": "unavailable"}
-    ready = bool(local_ai.ready())
+    ready = bool(status.get("installed"))
     return {
         "ready": ready,
         "detail": status.get("detail") or status.get("state") or "",
@@ -139,10 +139,10 @@ def _model_prompt(question, sources, memory=()):
     return system, user
 
 
-def _model_deltas(system, user):
+def _model_deltas(system, user, cancel):
     import local_ai
 
-    local_ai.start()
+    port, key = local_ai.start(cancel=cancel)
     request = {
         "messages": [
             {"role": "system", "content": system},
@@ -158,15 +158,17 @@ def _model_deltas(system, user):
 
     raw = json.dumps(request).encode()
     req = urllib.request.Request(
-        "http://127.0.0.1:" + str(local_ai.PORT) + "/v1/chat/completions",
+        "http://127.0.0.1:" + str(port) + "/v1/chat/completions",
         data=raw,
         headers={
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + local_ai.KEY,
+            "Authorization": "Bearer " + key,
         },
     )
+    if cancel.is_set():
+        return
     with network_io.open_loopback(req, timeout=120) as response:
-        while line := response.readline(65537):
+        while not cancel.is_set() and (line := response.readline(65537)):
             if len(line) > 65536:
                 raise ValueError("Local model sent an oversized event.")
             if not line.startswith(b"data:"):
@@ -181,17 +183,18 @@ def _model_deltas(system, user):
                 content = choice.get("delta", {}).get("content")
                 if isinstance(content, str) and content:
                     yield content
-        raise ValueError("Local model disconnected before completing the stream.")
+        if not cancel.is_set():
+            raise ValueError("Local model disconnected before completing the stream.")
 
 
-def _answer_pieces(question, sources, completer, memory=()):
+def _answer_pieces(question, sources, completer, memory, cancel):
     system, user = _model_prompt(question, sources, memory)
     if completer is not None:
         yield from _chunk_text(_strip_think(completer(system, user))[:4000])
         return
     raw = ""
     emitted = 0
-    with closing(_model_deltas(system, user)) as deltas:
+    with closing(_model_deltas(system, user, cancel)) as deltas:
         for delta in deltas:
             raw += delta
             if len(raw) > 16000:
@@ -213,12 +216,22 @@ def stream_events(
     require_model=False,
     use_memory=False,
 ):
+    if cancel is None:
+        import local_ai
+
+        cancel = local_ai.start_signal()
     text = str(question or "").strip()
     if not text:
         raise report_metadata.ReportMetaError("empty_question", "Enter a question.")
+    if cancel.is_set():
+        yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
     document = report_meta_access.cached_read(
         root, person, backend=backend, store=store
     )
+    if cancel.is_set():
+        yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
     sources = [
         {
             "person": person,
@@ -266,18 +279,23 @@ def stream_events(
         "model": status.get("model"),
     }
     for source in sources:
-        if cancel is not None and cancel.is_set():
+        if cancel.is_set():
             yield {"event": "cancelled", "person": person, "confirmed": False}
             return
         yield {"event": "source", "source": source, "confirmed": False}
 
+    if cancel.is_set():
+        yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
     started = time.perf_counter()
     first_token_ms = None
     pieces = []
     try:
-        with closing(_answer_pieces(text, sources, completer, memory)) as answer:
+        with closing(
+            _answer_pieces(text, sources, completer, memory, cancel)
+        ) as answer:
             for piece in answer:
-                if cancel is not None and cancel.is_set():
+                if cancel.is_set():
                     yield {"event": "cancelled", "person": person, "confirmed": False}
                     return
                 if not piece:
@@ -287,7 +305,7 @@ def stream_events(
                 pieces.append(piece)
                 yield {"event": "token", "text": piece, "confirmed": False}
     except Exception as error:
-        if cancel is not None and cancel.is_set():
+        if cancel.is_set():
             yield {"event": "cancelled", "person": person, "confirmed": False}
             return
         yield {
@@ -312,7 +330,7 @@ def stream_events(
         )
         return
     elapsed_ms = int((time.perf_counter() - started) * 1000)
-    if cancel is not None and cancel.is_set():
+    if cancel.is_set():
         yield {"event": "cancelled", "person": person, "confirmed": False}
         return
     current = "".join(pieces)
@@ -327,6 +345,9 @@ def stream_events(
         prefix = "" if current and current[-1].isspace() else " "
         yield {"event": "token", "text": prefix + disclaimer, "confirmed": False}
         answer += " " + disclaimer
+    if cancel.is_set():
+        yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
     yield {
         "event": "done",
         "person": person,
