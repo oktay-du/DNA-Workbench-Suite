@@ -6,6 +6,7 @@ import sys, os, uuid, hashlib, sqlite3, shutil, secrets, datetime, subprocess, c
 import threading
 import portable_json as json
 import family, source_store, person_profile, profile_identity, profile_documents
+import profile_memory
 
 ROOT = source_store.ROOT
 APP = Path(__file__).parent
@@ -141,6 +142,7 @@ def metadata(person):
             )
         ]
         others.update(v for b in bound for v in b.values() if v != person)
+        memory = profile_memory.entries(person, db=db)
     neighbors = []
     for id in sorted(others):
         try:
@@ -170,12 +172,13 @@ def metadata(person):
         "routes": routes,
         "neighbors": neighbors,
         "bindings": bound,
+        "saved_ai_context": memory,
     }
 
 
-def fingerprint(person):
+def fingerprint(person, *, snapshot=None):
     # Relative source hashes + portable metadata + database revision/size prevent date-only decisions.
-    value = metadata(person)
+    value = metadata(person) if snapshot is None else dict(snapshot)
     value["sources"] = [
         {
             k: r.get(k)
@@ -247,7 +250,7 @@ def export_profile(person, destination=None, log=print, cancel=lambda: False):
         )
     data = metadata(person)
     uid = data["identity"]["uuid"]
-    before = fingerprint(person)
+    before = fingerprint(person, snapshot=data)
     parent = (
         security_paths.local_path(destination)
         if destination
@@ -449,6 +452,8 @@ def validate_folder(folder, log=print, cancel=lambda: False):
     if f"Projects/Databases/{old}/sources.sqlite".casefold() not in seen:
         raise ValueError("Backup source database missing")
     validate_source_paths(m, data)
+    if "saved_ai_context" in data:
+        profile_memory.backup_entries(data["saved_ai_context"])
     return root, m, data
 
 
@@ -809,6 +814,10 @@ def _import_profile(folder, token, replace=False, log=print, cancel=lambda: Fals
                     data["identity"]["revision"],
                 ),
             )
+            if "saved_ai_context" in data:
+                profile_memory.restore(
+                    db, pid, profile_memory.backup_entries(data["saved_ai_context"])
+                )
             if data.get("sample_profile"):
                 db.execute(
                     "CREATE TABLE IF NOT EXISTS sample_profiles(person TEXT PRIMARY KEY,version TEXT)"

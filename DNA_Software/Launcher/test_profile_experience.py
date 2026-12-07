@@ -48,6 +48,40 @@ class ProfileExperienceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             person_profile.photo("p", "data:image/svg+xml;base64,PHN2Zz4=")
 
+    def test_profile_details_and_identity_commit_together(self):
+        first = person_profile.read("p")["identity"]
+        update = person_profile.save("p", {"notes": "Synthetic local note"})
+        self.assertEqual(update["identity"]["uuid"], first["uuid"])
+        self.assertEqual(update["identity"]["revision"], first["revision"] + 1)
+        with patch("profile_identity.touch", side_effect=RuntimeError("test rollback")):
+            with self.assertRaisesRegex(RuntimeError, "test rollback"):
+                person_profile.save(
+                    "p", {"name": "Failed edit", "notes": "not committed"}
+                )
+        restored = person_profile.read("p")
+        self.assertEqual(restored["identity"], update["identity"])
+        self.assertEqual(restored["name"], "Test Person")
+        self.assertEqual(restored["notes"], "Synthetic local note")
+
+    def test_simultaneous_profile_photo_and_notes_preserve_both_edits(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        photo = (
+            "data:image/png;base64,"
+            + base64.b64encode(b"\x89PNG\r\n\x1a\nFIXTURE").decode()
+        )
+        initial = person_profile.read("p")["identity"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            notes = pool.submit(person_profile.save, "p", {"notes": "changed"})
+            picture = pool.submit(person_profile.photo, "p", photo)
+            notes.result(timeout=10)
+            picture.result(timeout=10)
+        current = person_profile.read("p")
+        self.assertEqual(current["notes"], "changed")
+        self.assertEqual(current["photo"], photo)
+        self.assertEqual(current["identity"]["revision"], initial["revision"] + 2)
+        self.assertNotIn("photo", person_profile.read("q"))
+
     def test_duplicate_names_and_indices_are_preserved(self):
         paths = []
         for folder, text in [("a", "one"), ("b", "two")]:

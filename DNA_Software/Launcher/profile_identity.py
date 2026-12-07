@@ -55,12 +55,18 @@ def schema(db):
     )
 
 
-def ensure(person):
+def ensure(person, *, db=None):
     person = security_paths.identifier(person)
-    with family.connect() as db:
+    with family.connect() if db is None else contextlib.nullcontext(db) as db:
+        schema(db)
+        existing = db.execute(
+            "SELECT i.* FROM profile_identities i JOIN people p ON p.id=i.person WHERE i.person=?",
+            (person,),
+        ).fetchone()
+        if existing:
+            return dict(existing)
         if not db.execute("SELECT 1 FROM people WHERE id=?", (person,)).fetchone():
             raise ValueError("Unknown profile")
-        schema(db)
         stamp = now()
         value = (
             str(uuid.UUID(person[2:]))
@@ -78,12 +84,18 @@ def ensure(person):
         )
 
 
-def touch(person):
-    ensure(person)
-    with family.connect() as db:
+def touch(person, *, db=None):
+    with family.connect() if db is None else contextlib.nullcontext(db) as db:
+        identity = ensure(person, db=db)
+        stamp = now()
         db.execute(
             "UPDATE profile_identities SET updated=?,revision=revision+1 WHERE person=?",
-            (now(), person),
+            (stamp, person),
+        )
+        return dict(
+            db.execute(
+                "SELECT * FROM profile_identities WHERE person=?", (identity["person"],)
+            ).fetchone()
         )
 
 

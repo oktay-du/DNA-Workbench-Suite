@@ -15,7 +15,7 @@
     },
     {
       "path": "DNA_Software/Launcher/profile_memory.py",
-      "sha256": "63f6a0c9a51a052129acc0507204e431d768613ab5cb74fc45cd82c4e760dae9"
+      "sha256": "1312e09c0ffd50e6155b23cd9c6f502bddbb9cac86842bef75ffeda5e81152de"
     },
     {
       "path": "DNA_Software/Launcher/test_runtime_security.py",
@@ -839,11 +839,11 @@
     },
     {
       "path": "DNA_Software/Launcher/profile_identity.py",
-      "sha256": "a660d0f3865a15f5ce36e2e24fde5bd0fa3bc80354f2025df047e8919e8cafc4"
+      "sha256": "e8d642715376b0df0ff2a96b3715930f7993bafd9ad2935526093d0194fa7e2c"
     },
     {
       "path": "DNA_Software/Launcher/profile_transfer.py",
-      "sha256": "2b2db301e134a8f9ef88468a68d6e3c64adc082d8e15e87dc9f217c8cd3c7d74"
+      "sha256": "c6b002f494c24ce4fb06d2935d92b12dc2170f8f8f57ccfc8c2214d5b5060876"
     },
     {
       "path": "DNA_Software/Launcher/profile_documents.py",
@@ -855,7 +855,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_profile_transfer.py",
-      "sha256": "4e5aa2e66b7f4a9896d3cc98df5e3dc4b687f89b24dd96d445f6b4f79ad86936"
+      "sha256": "e71c63e572d2e4fe592f3bad357eda4bab7166a1e5765f72485724021995941c"
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
@@ -899,7 +899,7 @@
     },
     {
       "path": "DNA_Software/Launcher/person_profile.py",
-      "sha256": "354bfdd6c98e9125bec7cdb1b337936092c13ba0579e1967eb870133e980955d"
+      "sha256": "2eabe874d2974ec5b5485f06242381fa9be4b2d57e3267c479c8c4ffee6615f9"
     },
     {
       "path": "DNA_Software/Launcher/profile-page.js",
@@ -911,7 +911,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_profile_experience.py",
-      "sha256": "22256283580bb380d4324752e74eac01d95ac4358c99b3b928946e03a92862a1"
+      "sha256": "f75d3c0f524dd5724f6609093f8911e997b0a6892a7cb56f55aac9988fbc61db"
     },
     {
       "path": "DNA_Software/Launcher/PROFILES_AND_EXPORTS.md",

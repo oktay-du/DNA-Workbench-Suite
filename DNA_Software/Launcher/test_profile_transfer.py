@@ -6,6 +6,9 @@ from unittest.mock import Mock, patch
 import family, source_store, suite_api, person_profile, profile_identity, profile_transfer, profile_documents
 
 
+import profile_memory
+
+
 class ProfileTransferTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -202,6 +205,7 @@ class ProfileTransferTests(unittest.TestCase):
         with self.workspace("a"):
             p = self.create()
             uid = profile_identity.ensure(p)["uuid"]
+            profile_memory.save(p, "Synthetic saved exchange", kind="exchange")
             out = profile_transfer.export_profile(
                 p, self.base / "backup", log=lambda _: None
             )["folder"]
@@ -218,6 +222,11 @@ class ProfileTransferTests(unittest.TestCase):
             self.assertTrue(profile_documents.search(pid, "lactose"))
             self.assertEqual(len(profile_documents.facts(pid)), 1)
             self.assertEqual(person_profile.read(pid)["notes"], "Keep family details")
+            saved = profile_memory.entries(pid)
+            self.assertEqual(
+                [(row["kind"], row["text"]) for row in saved],
+                [("exchange", "Synthetic saved exchange")],
+            )
 
     def test_existing_uuid_needs_confirm_and_new_local_edit_invalidates_check(self):
         with self.workspace("a"):
@@ -235,6 +244,46 @@ class ProfileTransferTests(unittest.TestCase):
                     out, check["token"], True, log=lambda _: None
                 )
             self.assertEqual(person_profile.read(p)["name"], "Newer local name")
+
+    def test_legacy_transfer_without_memory_preserves_local_notes(self):
+        with self.workspace("a"):
+            p = self.create()
+            export = profile_transfer.export_profile(
+                p, self.base / "backup", log=lambda _: None
+            )
+            folder = Path(export["folder"])
+            profile_json = folder / "profile.json"
+            old_data = json.loads(profile_json.read_text(encoding="utf-8"))
+            del old_data["saved_ai_context"]
+            profile_transfer.atomic(profile_json, old_data)
+            manifest = folder / "profile-transfer.json"
+            content = json.loads(manifest.read_text(encoding="utf-8"))
+            content["profile_sha256"] = profile_transfer.sha(profile_json)
+            profile_transfer.atomic(manifest, content)
+
+            profile_memory.save(p, "Local note after older export")
+            check = profile_transfer.check_import(folder, log=lambda _: None)
+            profile_transfer.import_profile(
+                folder, check["token"], True, log=lambda _: None
+            )
+            self.assertEqual(
+                profile_memory.entries(p)[0]["text"], "Local note after older export"
+            )
+
+    def test_memory_edited_after_preview_requires_new_confirmation(self):
+        with self.workspace("a"):
+            p = self.create()
+            profile_memory.save(p, "Saved in the export")
+            out = profile_transfer.export_profile(
+                p, self.base / "backup", log=lambda _: None
+            )["folder"]
+            check = profile_transfer.check_import(out, log=lambda _: None)
+            profile_memory.save(p, "Written after checking the backup")
+            with self.assertRaisesRegex(ValueError, "changed after preview"):
+                profile_transfer.import_profile(
+                    out, check["token"], True, log=lambda _: None
+                )
+            self.assertEqual(len(profile_memory.entries(p)), 2)
 
     def test_explicit_restore_keeps_pre_import_backup_and_family_stubs(self):
         with self.workspace("a"):

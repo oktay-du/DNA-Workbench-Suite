@@ -1,5 +1,7 @@
 """Explicitly saved local AI context attached to one managed profile."""
 
+import contextlib
+import datetime
 import secrets
 
 import family
@@ -25,9 +27,9 @@ def _owned(db, person):
         raise ValueError("Select an existing profile.")
 
 
-def entries(person):
+def entries(person, *, db=None):
     person = security_paths.identifier(person)
-    with family.connect() as db:
+    with family.connect() if db is None else contextlib.nullcontext(db) as db:
         schema(db)
         _owned(db, person)
         return [
@@ -38,6 +40,44 @@ def entries(person):
                 (person,),
             )
         ]
+
+
+def backup_entries(value):
+    """Validate the optional version-1 transfer field before activation."""
+    if not isinstance(value, list) or len(value) > MAX_ENTRIES:
+        raise ValueError("Invalid saved AI context in the profile backup.")
+    rows = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            raise ValueError("Invalid saved AI context in the profile backup.")
+        kind, text, job, updated = (
+            entry.get(k) for k in ("kind", "text", "job", "updated")
+        )
+        if (
+            kind not in KINDS
+            or not isinstance(text, str)
+            or not text.strip()
+            or len(text) > MAX_TEXT
+            or not isinstance(job, str)
+            or not isinstance(updated, str)
+            or len(updated) > 64
+        ):
+            raise ValueError("Invalid saved AI context in the profile backup.")
+        if job:
+            security_paths.identifier(job)
+        datetime.datetime.fromisoformat(updated)
+        rows.append((kind, text, job, updated))
+    return rows
+
+
+def restore(db, person, rows):
+    schema(db)
+    _owned(db, person)
+    db.execute("DELETE FROM profile_ai_memory WHERE person=?", (person,))
+    db.executemany(
+        "INSERT INTO profile_ai_memory VALUES (?,?,?,?,?,?)",
+        ((secrets.token_hex(16), person, *row) for row in rows),
+    )
 
 
 def save(person, text, kind="note", entry="", job=""):
