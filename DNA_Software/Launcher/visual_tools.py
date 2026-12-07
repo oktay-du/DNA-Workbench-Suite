@@ -4,7 +4,7 @@ import durable_store, network_io, security_paths
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 from html.parser import HTMLParser
-import base64, datetime, hashlib, io, mimetypes, os, re, subprocess, sys, tarfile, urllib.request, uuid, zipfile
+import base64, datetime, hashlib, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile
 import fast_gzip as gzip
 import portable_json as json
 
@@ -270,6 +270,134 @@ def safe_member(name):
     return p
 
 
+def _visual_archive(item, tool):
+    from on_demand import archive_lock
+
+    npm = item["kind"] == "npm"
+    suffix = ".tgz" if npm else ".zip"
+    directory = security_paths.contained(BASE, "Downloads")
+    destination = security_paths.contained(
+        directory, tool + "-" + item["version"] + suffix
+    )
+
+    def verify(stream, output=None, limit=120_000_000):
+        sha = hashlib.sha256()
+        integrity = hashlib.sha512() if npm else None
+        size = 0
+        while block := stream.read(1024 * 1024):
+            size += len(block)
+            if size > limit:
+                raise ValueError("Viewer archive exceeds the size or free-space limit.")
+            sha.update(block)
+            if integrity is not None:
+                integrity.update(block)
+            if output is not None:
+                output.write(block)
+        if integrity is not None:
+            actual = "sha512-" + base64.b64encode(integrity.digest()).decode("ascii")
+            matches = actual == item.get("integrity")
+        else:
+            matches = sha.hexdigest() == item.get("sha256")
+        if not size or not matches:
+            raise ValueError("Viewer archive checksum is not correct.")
+        return sha.hexdigest()
+
+    def identity(path):
+        info = path.stat()
+        return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+    with archive_lock(destination):
+        previous = None
+        if destination.exists():
+            if not destination.is_file():
+                raise ValueError("The viewer archive path is not a regular file.")
+            previous = identity(destination)
+            try:
+                with destination.open("rb") as stream:
+                    checksum = verify(stream)
+            except ValueError:
+                pass  # Keep the old copy until a replacement passes the pin.
+            else:
+                if identity(destination) != previous:
+                    raise ValueError("Viewer archive changed during verification.")
+                return destination, checksum
+        available = min(120_000_000, shutil.disk_usage(directory).free)
+        if available <= 0:
+            raise OSError("No free space for the viewer archive.")
+        with tempfile.TemporaryDirectory(
+            prefix=".viewer-download-", dir=directory
+        ) as folder:
+            part = Path(folder) / ("viewer" + suffix)
+            request = urllib.request.Request(
+                item["url"], headers={"User-Agent": "DNAWorkbench-visual-catalog/1"}
+            )
+            with (
+                network_io.open_https(request, timeout=40) as response,
+                part.open("xb") as output,
+            ):
+                sha = verify(response, output, available)
+                output.flush()
+                os.fsync(output.fileno())
+            if previous is None:
+                durable_store.publish_new(part, destination)
+            else:
+                if identity(destination) != previous:
+                    raise ValueError("Viewer archive changed during verification.")
+                part.replace(destination)
+    return destination, sha
+
+
+def _unpack_viewer(source, directory, *, npm):
+    budget = min(1024**3, shutil.disk_usage(directory).free)
+    names = set()
+
+    def unpack(visible_name, size, stream):
+        nonlocal budget
+        path = security_paths.contained(directory, safe_member(visible_name).as_posix())
+        key = path.relative_to(directory).as_posix().casefold()
+        if key in names:
+            raise ValueError("Viewer archive contains duplicate file names.")
+        if size < 0 or size > budget:
+            raise ValueError("Viewer extraction exceeds the size or free-space limit.")
+        names.add(key)
+        budget -= size
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as output:
+            shutil.copyfileobj(stream, output, length=1024 * 1024)
+        if path.stat().st_size != size:
+            raise ValueError("Incomplete viewer archive member.")
+
+    if npm:
+        with tarfile.open(source, mode="r|gz") as archive:
+            for number, entry in enumerate(archive, 1):
+                if number > 20000:
+                    raise ValueError("Viewer archive contains too many files.")
+                if not entry.isfile():
+                    continue
+                name = entry.name.removeprefix("package/")
+                safe_member(name)
+                if (
+                    name.startswith("dist/")
+                    or "license" in name.lower()
+                    or name in ("package.json", "NOTICE")
+                ):
+                    with archive.extractfile(entry) as stream:
+                        unpack(name, entry.size, stream)
+    else:
+        with zipfile.ZipFile(source) as archive:
+            entries = archive.infolist()
+            if len(entries) > 20000:
+                raise ValueError("Viewer archive contains too many files.")
+            for entry in entries:
+                safe_member(entry.filename)
+                if entry.is_dir():
+                    continue
+                if stat.S_ISLNK(entry.external_attr >> 16):
+                    raise ValueError("Viewer archive contains a linked file.")
+                with archive.open(entry) as stream:
+                    unpack(entry.filename, entry.file_size, stream)
+
+
 def install(tool):
     if tool not in LOCK:
         raise ValueError(
@@ -278,10 +406,16 @@ def install(tool):
     item = LOCK[tool]
     if item["kind"] == "pip" and os.name != "nt":
         raise ValueError("This installation recipe requires Windows.")
-    dest = BASE / tool
-    dest.mkdir(parents=True, exist_ok=True)
-    if installed(tool):
-        return {"status": "Bereits eingerichtet", "tool": tool}
+    from on_demand import archive_lock
+
+    dest = security_paths.contained(BASE, tool)
+    with archive_lock(dest / "installation.json"):
+        if installed(tool):
+            return {"status": "Bereits eingerichtet", "tool": tool}
+        return _install(tool, item, dest)
+
+
+def _install(tool, item, dest):
     if item["kind"] == "pip":
         venv = dest / "venv"
         subprocess.run(
@@ -297,24 +431,24 @@ def install(tool):
         temp = dest / "temp"
         temp.mkdir(exist_ok=True)
         env["TMP"] = env["TEMP"] = str(temp)
-        p = subprocess.run(
-            [
-                str(python),
-                "-m",
-                "pip",
-                "install",
-                "--only-binary=:all:",
-                "--disable-pip-version-check",
-                "--report",
-                str(dest / "pip-report.json"),
-                "-r",
-                str(APP / "Locks" / (tool + "-windows.txt")),
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            env=env,
-        )
-        (dest / "install.log").write_bytes(p.stdout)
+        with (dest / "install.log").open("wb") as log:
+            p = subprocess.run(
+                [
+                    str(python),
+                    "-m",
+                    "pip",
+                    "install",
+                    "--only-binary=:all:",
+                    "--disable-pip-version-check",
+                    "--report",
+                    str(dest / "pip-report.json"),
+                    "-r",
+                    str(APP / "Locks" / (tool + "-windows.txt")),
+                ],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=env,
+            )
         if p.returncode:
             raise ValueError(
                 "Installation fehlgeschlagen; siehe " + str(dest / "install.log")
@@ -335,58 +469,28 @@ def install(tool):
         )
         files = {item["entry"]: digest(python)}
     else:
-        data = get(item["url"], 120_000_000)
-        sha = hashlib.sha256(data).hexdigest()
-        if "integrity" in item:
-            actual = (
-                "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
-            )
-            if actual != item["integrity"]:
-                raise ValueError("Packet checksum is not correct.")
-        elif sha != item["sha256"]:
-            raise ValueError("Packet checksum is not correct.")
-        archives = BASE / "Downloads"
-        archives.mkdir(exist_ok=True)
-        (
-            archives
-            / (
-                tool
-                + "-"
-                + item["version"]
-                + (".tgz" if item["kind"] == "npm" else ".zip")
-            )
-        ).write_bytes(data)
-        if item["kind"] == "npm":
-            with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-                for entry in archive:
-                    if not entry.isfile():
-                        continue
-                    name = entry.name.removeprefix("package/")
-                    relative = safe_member(name)
-                    if not (
-                        name.startswith("dist/")
-                        or "license" in name.lower()
-                        or name in ("package.json", "NOTICE")
-                    ):
-                        continue
-                    p = dest / relative
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    p.write_bytes(archive.extractfile(entry).read())
-        else:
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                for entry in archive.infolist():
-                    relative = safe_member(entry.filename)
-                    if entry.is_dir():
-                        continue
-                    p = dest / relative
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    p.write_bytes(archive.read(entry))
-        if not (dest / item["entry"]).is_file():
-            raise ValueError(
-                "Paketstruktur unerwartet; Einstiegspunkt fehlt: " + item["entry"]
-            )
-        files = {item["entry"]: digest(dest / item["entry"])}
-        item = dict(item, archive_sha256=sha)
+        packed, checksum = _visual_archive(item, tool)
+        with tempfile.TemporaryDirectory(prefix=".viewer-extract-", dir=BASE) as folder:
+            stage = Path(folder)
+            _unpack_viewer(packed, stage, npm=item["kind"] == "npm")
+            entry = security_paths.contained(stage, item["entry"])
+            if not entry.is_file():
+                raise ValueError(
+                    "Viewer archive is missing its entry point: " + item["entry"]
+                )
+            files = {item["entry"]: digest(entry)}
+            targets = [
+                (
+                    file,
+                    security_paths.contained(dest, file.relative_to(stage).as_posix()),
+                )
+                for file in stage.rglob("*")
+                if file.is_file()
+            ]
+            for source, target in targets:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source.replace(target)
+        item = dict(item, archive_sha256=checksum)
     atomic(
         dest / "installation.json", dict(item, tool=tool, installed=now(), files=files)
     )

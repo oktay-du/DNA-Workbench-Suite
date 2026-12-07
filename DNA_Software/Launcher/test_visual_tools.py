@@ -42,6 +42,138 @@ class VisualToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             vis.install("discovery-random")
 
+    def test_viewer_install_reuses_verified_archive_for_repair(self):
+        import hashlib
+        import io
+        import zipfile
+
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as zipped:
+            zipped.writestr("index.html", "<h1>Fixture viewer</h1>")
+            zipped.writestr("assets/view.js", "const fixture = true;")
+        data = stream.getvalue()
+        package = {
+            "kind": "zip",
+            "entry": "index.html",
+            "version": "fixture",
+            "url": "https://example.invalid/fixture.zip",
+            "sha256": hashlib.sha256(data).hexdigest(),
+        }
+        with (
+            patch.object(vis, "BASE", self.root / "viewers"),
+            patch.dict(vis.LOCK, {"fixture": package}),
+            patch.object(
+                vis.network_io, "open_https", return_value=io.BytesIO(data)
+            ) as request,
+        ):
+            vis.install("fixture")
+            self.assertTrue(vis.installed("fixture"))
+            artifact = vis.BASE / "fixture/assets/view.js"
+            self.assertEqual(artifact.read_text(), "const fixture = true;")
+            (vis.BASE / "fixture/index.html").unlink()
+            self.assertFalse(vis.installed("fixture"))
+            vis.install("fixture")
+            self.assertTrue(vis.installed("fixture"))
+            request.assert_called_once()
+            self.assertEqual(len(list((vis.BASE / "Downloads").glob("*.zip"))), 1)
+            self.assertEqual(list(vis.BASE.glob(".viewer-extract-*")), [])
+
+    def test_failed_viewer_download_does_not_publish_a_cache_or_receipt(self):
+        import io
+
+        package = {
+            "kind": "zip",
+            "entry": "index.html",
+            "version": "fixture",
+            "url": "https://example.invalid/fixture.zip",
+            "sha256": "0" * 64,
+        }
+        with (
+            patch.object(vis, "BASE", self.root / "viewers"),
+            patch.dict(vis.LOCK, {"fixture": package}),
+            patch.object(
+                vis.network_io, "open_https", return_value=io.BytesIO(b"altered bytes")
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                vis.install("fixture")
+            self.assertFalse(vis.installed("fixture"))
+            self.assertEqual(list((vis.BASE / "Downloads").glob("*.zip")), [])
+            self.assertEqual(
+                list((vis.BASE / "Downloads").glob(".viewer-download-*")), []
+            )
+
+    def test_npm_viewer_checks_integrity_and_extracts_only_distribution_files(self):
+        import base64
+        import hashlib
+        import io
+        import tarfile
+
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w:gz") as archive:
+            for name, content in (
+                ("dist/main.js", b"fixture"),
+                ("src/unbundled.js", b"source"),
+            ):
+                entry = tarfile.TarInfo("package/" + name)
+                entry.size = len(content)
+                archive.addfile(entry, io.BytesIO(content))
+        data = stream.getvalue()
+        package = {
+            "kind": "npm",
+            "entry": "dist/main.js",
+            "version": "fixture",
+            "url": "https://example.invalid/fixture.tgz",
+            "integrity": "sha512-"
+            + base64.b64encode(hashlib.sha512(data).digest()).decode(),
+        }
+        with (
+            patch.object(vis, "BASE", self.root / "viewers"),
+            patch.dict(vis.LOCK, {"fixture": package}),
+            patch.object(vis.network_io, "open_https", return_value=io.BytesIO(data)),
+        ):
+            vis.install("fixture")
+            self.assertTrue(vis.installed("fixture"))
+            self.assertEqual(
+                (vis.BASE / "fixture/dist/main.js").read_bytes(), b"fixture"
+            )
+            self.assertFalse((vis.BASE / "fixture/src").exists())
+
+    def test_corrupt_cached_viewer_is_replaced_only_after_pin_verification(self):
+        import hashlib
+        import io
+        import zipfile
+
+        buffered = io.BytesIO()
+        with zipfile.ZipFile(buffered, "w") as zipped:
+            zipped.writestr("index.html", "Fixture viewer")
+        data = buffered.getvalue()
+        package = {
+            "kind": "zip",
+            "entry": "index.html",
+            "version": "fixture",
+            "url": "https://example.invalid/fixture.zip",
+            "sha256": hashlib.sha256(data).hexdigest(),
+        }
+        with (
+            patch.object(vis, "BASE", self.root / "viewers"),
+            patch.dict(vis.LOCK, {"fixture": package}),
+            patch.object(
+                vis.network_io,
+                "open_https",
+                side_effect=[io.BytesIO(b"bad reply"), io.BytesIO(data)],
+            ),
+        ):
+            archived = vis.BASE / "Downloads/fixture-fixture.zip"
+            archived.parent.mkdir(parents=True)
+            archived.write_bytes(b"old cache")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                vis.install("fixture")
+            self.assertEqual(archived.read_bytes(), b"old cache")
+            vis.install("fixture")
+            self.assertEqual(archived.read_bytes(), data)
+            self.assertTrue(vis.installed("fixture"))
+
     def test_archive_traversal_rejected(self):
         for name in ["../x", "C:/x", "/root/x", "a\\b"]:
             with self.assertRaises(ValueError):
