@@ -78,6 +78,74 @@ class AgentControlTests(unittest.TestCase):
         with self.assertRaises(agent_client.ClientError):
             self.client.call("settings.update", {"language": "bad", "theme": "light"})
 
+    def test_stdio_reader_drops_one_oversized_frame_and_recovers(self):
+        import io
+
+        data = b"x" * 200000 + b"\n{}\n{}"
+        self.assertEqual(
+            list(agent_client.request_frames(io.BytesIO(data), limit=20)),
+            [None, b"{}\n", b"{}"],
+        )
+        self.assertEqual(
+            list(agent_client.request_frames(io.StringIO(data.decode()), limit=20)),
+            [None, "{}\n", "{}"],
+        )
+
+    def test_stdio_reuses_live_client_then_reconnects_after_session_updates(self):
+        from unittest.mock import Mock
+
+        control = self.root / "test-control.json"
+        control.write_text("first", encoding="utf-8")
+        old = Mock()
+        fresh = Mock()
+        old.call.return_value = {"result": "before"}
+        fresh.call.return_value = {"result": "after"}
+        session = agent_client.SessionClient(control)
+        with patch.object(agent_client, "Client", side_effect=[old, fresh]) as connect:
+            self.assertEqual(session.call("app.versions"), {"result": "before"})
+            self.assertEqual(session.call("app.versions"), {"result": "before"})
+            self.assertEqual(connect.call_count, 1)
+            control.write_text("second session", encoding="utf-8")
+            self.assertEqual(session.call("app.versions"), {"result": "after"})
+            self.assertEqual(connect.call_count, 2)
+        self.assertEqual(old.call.call_count, 2)
+        fresh.call.assert_called_once_with("app.versions", None, None)
+
+    def test_failed_stdio_mutation_is_not_retried_implicitly(self):
+        from unittest.mock import Mock
+
+        control = self.root / "test-control.json"
+        control.write_text("fixture", encoding="utf-8")
+        stale = Mock()
+        stale.call.side_effect = agent_client.ClientError(
+            "APP_NOT_RUNNING", "test disconnect"
+        )
+        next_service = Mock()
+        session = agent_client.SessionClient(control)
+        with patch.object(
+            agent_client, "Client", side_effect=[stale, next_service]
+        ) as connect:
+            with self.assertRaisesRegex(agent_client.ClientError, "test disconnect"):
+                session.call("settings.update", {"theme": "dark"})
+            stale.call.assert_called_once()
+            self.assertEqual(connect.call_count, 1)
+            session.call("app.versions")
+            next_service.call.assert_called_once()
+
+    def test_mcp_parse_error_does_not_inherit_previous_request_id(self):
+        import io
+
+        incoming = io.StringIO(
+            '{"id":1,"method":"ping"}\n{\n{"id":2,"method":"ping"}\n'
+        )
+        outgoing = io.StringIO()
+        with patch("sys.stdin", incoming), patch("sys.stdout", outgoing):
+            mcp_dna.main(control=self.root / "not needed here.json")
+        messages = [json.loads(row) for row in outgoing.getvalue().splitlines()]
+        self.assertEqual([row["id"] for row in messages], [1, None, 2])
+        self.assertIn("error", messages[1])
+        self.assertNotIn("error", messages[2])
+
     def test_unknown_commands_and_fields_never_spawn(self):
         with patch.object(
             suite_api.subprocess, "Popen", side_effect=AssertionError("Must not spawn")

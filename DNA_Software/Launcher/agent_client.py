@@ -6,7 +6,24 @@ import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_CONTROL_BYTES = 16 * 1024
+MAX_REQUEST_BYTES = 8 * 1024 * 1024
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+
+
+def request_frames(stream, limit=MAX_REQUEST_BYTES):
+    """Yield bounded JSON lines. An oversized frame is drained before the next request."""
+    while line := stream.readline(limit + 1):
+        if len(line) <= limit:
+            yield line
+            continue
+        newline = "\n" if isinstance(line, str) else b"\n"
+        while line and not line.endswith(newline):
+            line = stream.readline(65536)
+        yield None
+
+
+def control_path(path):
+    return Path(path) if path else ROOT / "DNA_Software/UserData/Launcher/control.json"
 
 
 class ClientError(RuntimeError):
@@ -17,9 +34,7 @@ class ClientError(RuntimeError):
 
 class Client:
     def __init__(self, path=None, timeout=180):
-        self.path = (
-            Path(path) if path else ROOT / "DNA_Software/UserData/Launcher/control.json"
-        )
+        self.path = control_path(path)
         self.timeout = timeout
         try:
             with self.path.open("rb") as stream:
@@ -63,6 +78,7 @@ class Client:
         if (
             not self.port
             or not isinstance(token, str)
+            or not 1 <= len(token) <= 256
             or not token.isascii()
             or not token.isprintable()
             or not isinstance(instance, str)
@@ -115,7 +131,11 @@ class Client:
                 raise ClientError(
                     "INVALID_RESPONSE", "Invalid local workspace response."
                 ) from error
-            if response.status != 200 or result.get("error"):
+            if (
+                response.status != 200
+                or result.get("ok") is False
+                or result.get("error")
+            ):
                 raise ClientError(
                     result.get("code", "COMMAND_FAILED"),
                     str(result.get("error", response.reason)),
@@ -133,3 +153,35 @@ class Client:
         if request_id:
             payload["request_id"] = request_id
         return self.post("/agent/execute", payload)
+
+
+class SessionClient:
+    """Reuse a verified client for stdio and reconnect when the host rewrites its control file."""
+
+    def __init__(self, path=None):
+        self.path = control_path(path)
+        self._client = None
+        self._stamp = None
+
+    def call(self, command, arguments=None, request_id=None):
+        try:
+            state = self.path.stat()
+            stamp = (
+                state.st_dev,
+                state.st_ino,
+                state.st_size,
+                state.st_mtime_ns,
+                state.st_ctime_ns,
+            )
+        except OSError:
+            stamp = None
+        if self._client is None or stamp is None or stamp != self._stamp:
+            self._client = None
+            self._client = Client(self.path)
+            self._stamp = stamp
+        try:
+            return self._client.call(command, arguments, request_id)
+        except ClientError as error:
+            if error.code == "APP_NOT_RUNNING":
+                self._client = None
+            raise

@@ -3,6 +3,7 @@
 import sys
 import portable_json as json
 import command_bus
+from agent_client import SessionClient, request_frames
 
 ALIASES = {
     "workspace": "workspace.snapshot",
@@ -101,6 +102,8 @@ def respond(message, client=None):
         return None
     if "id" not in message:
         return None
+    if not isinstance(params, dict):
+        raise ValueError("JSON-RPC params must be an object")
     if method == "initialize":
         requested = params.get("protocolVersion")
         supported = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -193,45 +196,15 @@ def main(control=None):
             stream.reconfigure(encoding="utf-8")
     # Importing/listing schemas needs no app. Actual calls connect lazily to the
     # live suite, so GUI, CLI and MCP share one job runner and the same state.
-    client = None
-    for line in sys.stdin:
+    client = SessionClient(control)
+    for line in request_frames(getattr(sys.stdin, "buffer", sys.stdin)):
+        message = None
         try:
-            if len(line) > 8 * 1024 * 1024:
+            if line is None:
                 raise ValueError("Request too large")
-            message = json.loads(line)
-            if message.get("method") == "tools/call" and client is None:
-                from agent_client import Client
-
-                try:
-                    client = Client(control)
-                except Exception as error:
-                    print(
-                        json.dumps(
-                            {
-                                "jsonrpc": "2.0",
-                                "id": message.get("id"),
-                                "result": {
-                                    "isError": True,
-                                    "content": [
-                                        {
-                                            "type": "text",
-                                            "text": json.dumps(
-                                                {
-                                                    "code": getattr(
-                                                        error, "code", "APP_NOT_RUNNING"
-                                                    ),
-                                                    "message": str(error),
-                                                }
-                                            ),
-                                        }
-                                    ],
-                                },
-                            },
-                            ensure_ascii=False,
-                        ),
-                        flush=True,
-                    )
-                    continue
+            message = json.loads(
+                line.decode("utf-8-sig") if isinstance(line, bytes) else line
+            )
             response = respond(message, client)
             if response is not None:
                 print(json.dumps(response, ensure_ascii=False), flush=True)
@@ -240,9 +213,7 @@ def main(control=None):
                 json.dumps(
                     {
                         "jsonrpc": "2.0",
-                        "id": message.get("id")
-                        if isinstance(locals().get("message"), dict)
-                        else None,
+                        "id": message.get("id") if isinstance(message, dict) else None,
                         "error": {"code": -32600, "message": str(error)},
                     },
                     ensure_ascii=False,

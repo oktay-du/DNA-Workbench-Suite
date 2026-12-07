@@ -416,6 +416,8 @@
   "Choose PNG/JPEG up to 5 MiB or use the local path option.": "5 MiB'a kadar PNG/JPEG'yi seçin veya yerel yol seçeneğini kullanın.",
   "Choose a PNG/JPEG up to 3 MB.": "3 MB'a kadar bir PNG/JPEG seçin.",
   "Choose a backup folder containing profile-transfer.json. The check verifies every file hash and the permanent UUID. Matching names never cause overwrite.": "profile-transfer.json dosyasını içeren bir yedekleme klasörü seçin. Kontrol, her dosya karmasını ve kalıcı UUID'yi doğrular. Eşleşen adlar hiçbir zaman üzerine yazmaya neden olmaz.",
+  "A file dialog is already open.": "Bir dosya iletişim kutusu zaten açık.",
+  "The file dialog could not open.": "Dosya iletişim kutusu açılamadı.",
   "Choose a local path": "Yerel bir yol seçin",
   "Choose a missing slot → copy the prompt → generate with your provider → attach the image here.": "Eksik bir yuva seçin → istemi kopyalayın → sağlayıcınızla oluşturun → resmi buraya ekleyin.",
   "Choose a profile photograph first / Select a profile photo first": "Önce bir profil fotoğrafı seçin / Önce bir profil fotoğrafı seçin",

@@ -624,9 +624,15 @@ async function pickFiles(multi = false, folder = false) {
     const value = prompt(t("Enter the full local path:"));
     return value ? [value] : [];
   }
-  return new Promise((resolve) => {
-    pendingFiles.set(requestId, resolve);
-    native({ action: "suite-pick-file", requestId, multi, folder });
+  if (pendingFiles.size) throw Error(t("A file dialog is already open."));
+  return new Promise((resolve, reject) => {
+    pendingFiles.set(requestId, { resolve, reject });
+    try {
+      native({ action: "suite-pick-file", requestId, multi, folder });
+    } catch (err) {
+      pendingFiles.delete(requestId);
+      reject(err);
+    }
   });
 }
 if (window.chrome?.webview)
@@ -638,20 +644,31 @@ if (window.chrome?.webview)
       } catch {
         return;
       }
+    if (!message || typeof message !== "object") return;
     if (message.action === "suite-files") {
-      pendingFiles.get(message.requestId)?.(message.files || []);
+      const pending = pendingFiles.get(message.requestId);
       pendingFiles.delete(message.requestId);
+      if (!pending) return;
+      if (message.error) pending.reject(Error(t(message.error)));
+      else pending.resolve(Array.isArray(message.files) ? message.files.filter((file) => typeof file === "string") : []);
+      return;
     }
     if (message.action === "suite-view") {
       embed(message.path, t("Genome viewer"));
       return;
     }
-    if (message.action === "suite-navigate") {
-      if (message.person && state.people.some((p) => p.id === message.person))
-        $("profile").value = message.person;
-      if (message.task) openTask(message.task);
-      else go(message.route || "dashboard");
-    }
+    if (message.action === "suite-navigate")
+      run(async () => {
+        if (message.person && message.person !== currentPerson() &&
+            state?.people.some((p) => p.id === message.person)) {
+          $("profile").value = message.person;
+          const change = profileChangeEpoch + 1;
+          await changeProfile(false);
+          if (change !== profileChangeEpoch || currentPerson() !== message.person) return;
+        }
+        if (message.task) await openTask(message.task);
+        else go(message.route || "dashboard");
+      });
   });
 const nav = [
   [
@@ -2287,32 +2304,33 @@ $("task-plan").onclick = () => run(() => launch(true));
 $("task-run").onclick = () => run(() => launch(false));
 $("task-dependencies").onclick = () =>
   native({ action: "suite-dependencies", task: selectedTask.id });
-$("profile").onchange = () =>
-  run(async () => {
-    const main = $("main");
-    const change = ++profileChangeEpoch;
-    const task = $("task-dialog").open ? selectedTask?.id : null;
-    main.inert = true;
-    renderEpoch++;
-    try {
-      if (task) $("task-dialog").close();
-      qualitySelection = null;
-      sourceEpoch++;
-      chatHistory = [];
-      importFiles = [];
-      inspection = null;
-      await refresh();
-      if (change === profileChangeEpoch && task) await openTask(task);
-    } catch (error) {
-      if (change === profileChangeEpoch && state?.person && state.person !== currentPerson()) {
-        $("profile").value = state.person;
-        render();
-      }
-      throw error;
-    } finally {
-      if (change === profileChangeEpoch) main.inert = false;
+async function changeProfile(keepTask = true) {
+  const main = $("main");
+  const change = ++profileChangeEpoch;
+  const hadDialog = $("task-dialog").open;
+  const task = keepTask && hadDialog ? selectedTask?.id : null;
+  main.inert = true;
+  renderEpoch++;
+  try {
+    if (hadDialog) $("task-dialog").close();
+    qualitySelection = null;
+    sourceEpoch++;
+    chatHistory = [];
+    importFiles = [];
+    inspection = null;
+    await refresh();
+    if (change === profileChangeEpoch && task) await openTask(task);
+  } catch (error) {
+    if (change === profileChangeEpoch && state?.person && state.person !== currentPerson()) {
+      $("profile").value = state.person;
+      render();
     }
-  });
+    throw error;
+  } finally {
+    if (change === profileChangeEpoch) main.inert = false;
+  }
+}
+$("profile").onchange = () => run(changeProfile);
 $("theme-toggle").onclick = () =>
   run(() =>
     saveSettings({ theme: document.documentElement.dataset.theme === "dark" ? "light" : "dark" })

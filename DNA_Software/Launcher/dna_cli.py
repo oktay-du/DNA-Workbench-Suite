@@ -4,7 +4,7 @@ import argparse, sys
 import portable_json as json
 from pathlib import Path
 import command_bus
-from agent_client import Client
+from agent_client import Client, SessionClient, MAX_REQUEST_BYTES, request_frames
 import portable_paths
 
 portable_paths.configure()
@@ -24,6 +24,8 @@ def rpc(message, client=None):
     id = message.get("id")
     method = message.get("method", "command.execute")
     params = message.get("params", {})
+    if not isinstance(params, dict):
+        raise ValueError("JSON-RPC params must be an object")
     if method == "commands.list":
         result = command_bus.manifest()
     elif method == "commands.schema":
@@ -104,12 +106,20 @@ def main(argv=None):
         elif args.action == "openapi":
             emit(command_bus.openapi())
         elif args.action == "mcp-config":
+            command = [str(Path(__file__).with_name("mcp_dna.py"))]
+            if args.control:
+                command = [
+                    str(Path(__file__).resolve()),
+                    "--control",
+                    str(Path(args.control).resolve()),
+                    "mcp",
+                ]
             emit(
                 {
                     "mcpServers": {
                         "dna-workbench": {
                             "command": sys.executable,
-                            "args": [str(Path(__file__).with_name("mcp_dna.py"))],
+                            "args": command,
                         }
                     }
                 }
@@ -128,21 +138,16 @@ def main(argv=None):
 
             mcp_dna.main(control=args.control)
         elif args.action == "json":
-            for line in sys.stdin:
+            client = SessionClient(args.control)
+            for line in request_frames(getattr(sys.stdin, "buffer", sys.stdin)):
                 message = None
                 try:
-                    if len(line) > 8 * 1024 * 1024:
+                    if line is None:
                         raise ValueError("Request too large")
-                    message = json.loads(line)
-                    emit(
-                        rpc(
-                            message,
-                            Client(args.control)
-                            if message.get("method")
-                            not in ("commands.list", "commands.schema")
-                            else None,
-                        )
+                    message = json.loads(
+                        line.decode("utf-8-sig") if isinstance(line, bytes) else line
                     )
+                    emit(rpc(message, client))
                 except Exception as error:
                     emit(
                         {
@@ -171,11 +176,14 @@ def main(argv=None):
             elif args.action == "ui-state":
                 emit(client.call("ui.state"))
             else:
-                arguments = (
-                    json.loads(Path(args.args_file).read_text(encoding="utf-8-sig"))
-                    if args.args_file
-                    else json.loads(args.json or "{}")
-                )
+                if args.args_file:
+                    with Path(args.args_file).open("rb") as stream:
+                        data = stream.read(MAX_REQUEST_BYTES + 1)
+                    if len(data) > MAX_REQUEST_BYTES:
+                        raise ValueError("Request too large")
+                    arguments = json.loads(data.decode("utf-8-sig"))
+                else:
+                    arguments = json.loads(args.json or "{}")
                 emit(client.call(args.command, arguments, args.request_id))
         return 0
     except Exception as error:

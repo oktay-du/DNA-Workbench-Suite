@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.WinForms;
 namespace DnaWorkbench
 {
     public partial class Workbench
     {
+        bool modernPickerOpen;
+
         bool IsModernShell()
         {
             return familyView != null && familyView.Source != null && familyView.Source.AbsolutePath == "/app";
@@ -19,25 +22,57 @@ namespace DnaWorkbench
             if (action == "suite-pick-file")
             {
                 Guid id;
-                if (!Guid.TryParse(V(request, "requestId"), out id))
+                string requestId = V(request, "requestId");
+                if (!Guid.TryParse(requestId, out id))
                     return;
                 BeginInvoke(new Action(delegate
                 {
+                    if (view.IsDisposed || view.CoreWebView2 == null)
+                        return;
+
                     var files = new List<string>();
-                    bool folder = request.ContainsKey("folder") && Convert.ToBoolean(request["folder"], System.Globalization.CultureInfo.InvariantCulture);
-                    bool multi = request.ContainsKey("multi") && Convert.ToBoolean(request["multi"], System.Globalization.CultureInfo.InvariantCulture);
-                    if (folder)
+                    string error = null;
+                    if (modernPickerOpen)
                     {
-                        using (var d = new FolderBrowserDialog { Description = "Select local data folder" })
-                            if (d.ShowDialog(this) == DialogResult.OK)
-                                files.Add(d.SelectedPath);
+                        error = "A file dialog is already open.";
                     }
                     else
-                        using (var d = new OpenFileDialog { Multiselect = multi, Title = "Select local files", Filter = "Files|*.*" })
-                            if (d.ShowDialog(this) == DialogResult.OK)
-                                files.AddRange(d.FileNames);
+                    {
+                        modernPickerOpen = true;
+                        try
+                        {
+                            object folderFlag, multiFlag;
+                            bool folder = request.TryGetValue("folder", out folderFlag) && folderFlag is bool && (bool)folderFlag;
+                            bool multi = request.TryGetValue("multi", out multiFlag) && multiFlag is bool && (bool)multiFlag;
+                            if (folder)
+                            {
+                                using (var d = new FolderBrowserDialog { Description = "Select local data folder" })
+                                    if (d.ShowDialog(this) == DialogResult.OK)
+                                        files.Add(d.SelectedPath);
+                            }
+                            else
+                            {
+                                using (var d = new OpenFileDialog { Multiselect = multi, Title = "Select local files", Filter = "Files|*.*", CheckFileExists = true, CheckPathExists = true })
+                                    if (d.ShowDialog(this) == DialogResult.OK)
+                                        files.AddRange(d.FileNames);
+                            }
+                        }
+                        catch (ExternalException) { error = "The file dialog could not open."; }
+                        catch (InvalidOperationException) { error = "The file dialog could not open."; }
+                        catch (IOException) { error = "The file dialog could not open."; }
+                        finally
+                        {
+                            modernPickerOpen = false;
+                        }
+                    }
+
                     if (!view.IsDisposed && view.CoreWebView2 != null)
-                        view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new Dictionary<string, object> { { "action", "suite-files" }, { "requestId", V(request, "requestId") }, { "files", files.ToArray() } }));
+                    {
+                        var reply = new Dictionary<string, object> { { "action", "suite-files" }, { "requestId", requestId }, { "files", files.ToArray() } };
+                        if (error != null)
+                            reply["error"] = error;
+                        view.CoreWebView2.PostWebMessageAsJson(json.Serialize(reply));
+                    }
                 }));
                 return;
             }
@@ -64,7 +99,7 @@ namespace DnaWorkbench
                 string pid = V(request, "person"), job = V(request, "job");
                 if (!System.Text.RegularExpressions.Regex.IsMatch(pid, "^[A-Za-z0-9_-]+$") || !System.Text.RegularExpressions.Regex.IsMatch(job, "^[A-Za-z0-9_-]+$"))
                     return;
-                string path = job.StartsWith("transfer_", StringComparison.Ordinal) ? Path.Combine(root, "Projects", "Profile transfers", job, "Results") : Path.Combine(jobsroot, pid, job, "Results");
+                string path = job.StartsWith("transfer_", StringComparison.Ordinal) ? Path.Combine(root, "DNA_Projects", "ProfileTransfers", job) : Path.Combine(jobsroot, pid, job, "Results");
                 if (Directory.Exists(path))
                     Process.Start("explorer.exe", Quote(path));
                 return;

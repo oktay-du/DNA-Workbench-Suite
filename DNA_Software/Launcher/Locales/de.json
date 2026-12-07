@@ -437,6 +437,8 @@
   "Open: ": "Öffnen: ",
   "Local view using the selected profile.": "Lokale Ansicht mit den Daten des ausgewählten Profils.",
   "Refresh view": "Ansicht aktualisieren",
+  "A file dialog is already open.": "Ein Dateidialog ist bereits geöffnet.",
+  "The file dialog could not open.": "Der Dateidialog konnte nicht geöffnet werden.",
   "Choose a local path": "Lokalen Pfad auswählen",
   "Choose file or folder: ": "Datei oder Ordner auswählen: ",
   "Or choose a registered source": "Oder aus Quellenregister wählen",
