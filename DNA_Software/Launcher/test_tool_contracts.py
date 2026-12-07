@@ -462,10 +462,57 @@ class Contracts(unittest.TestCase):
         self.assertEqual(variant_filter_options({"pass_only": "All entries"}), [])
         self.assertEqual(
             variant_filter_options({"pass_only": "PASS only", "dp": "12", "gq": 30}),
-            ["-i", 'FILTER="PASS" && FMT/DP>=12 && FMT/GQ>=30'],
+            ["-i", 'FILTER="PASS" && (FMT/DP>=12 & FMT/GQ>=30)'],
         )
         with self.assertRaisesRegex(ValueError, "at least 0"):
             variant_filter_options({"dp": -1})
+
+    def test_fastq_mates_cannot_reference_the_same_file(self):
+        from engine import Job
+
+        reads = self.root / "reads.fastq"
+        reads.write_text("@read\nACGT\n+\nIIII\n")
+        mate = self.root / "other-name.fastq"
+        mate.hardlink_to(reads)
+        job = Job.__new__(Job)
+        job.v = {"r1": str(reads), "r2": str(mate)}
+        for task in ("fastq_qc", "fastq_report"):
+            with self.subTest(task=task):
+                job.task = self.task(task)
+                with self.assertRaisesRegex(ValueError, "different files"):
+                    job.validate()
+
+    def test_container_fastq_report_recognizes_bgzf_mates_and_preserves_bases(self):
+        from engine import Job
+
+        job = Job.__new__(Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.out.mkdir()
+        job.task = {"action": "fastq_report"}
+        job.v = {
+            "r1": str(self.root / "reads1.fastq.BGZ"),
+            "r2": str(self.root / "reads2.fq.GZ"),
+        }
+        for path in job.v.values():
+            Path(path).write_bytes(gzip.compress(b"@fixture\nACGT\n+\nIIII\n"))
+
+        def run(args, **kwargs):
+            self.assertTrue(any("target=/read1.gz,readonly" in arg for arg in args))
+            self.assertTrue(any("target=/read2.gz,readonly" in arg for arg in args))
+            self.assertIn("--disable_trim_poly_g", args[-1])
+            self.assertIn("--in2 /read2.gz", args[-1])
+            stage = next(
+                path
+                for path in self.root.iterdir()
+                if path.is_dir() and path != job.out
+            )
+            for name in ("fastq_quality.html", "fastq_quality.json"):
+                (stage / name).write_text("synthetic")
+
+        with patch.object(job, "run_process", side_effect=run), patch.object(job, "log"):
+            job.run_with_kiri((["docker"], {}, "linux/arm64", "image"))
+        self.assertEqual(len(list(job.out.iterdir())), 2)
 
     def test_kiri_merge_preserves_source_order_and_sample_maps(self):
         import engine
@@ -538,10 +585,11 @@ class Contracts(unittest.TestCase):
         route = (["docker"], {}, "linux/arm64", "image")
         with self.assertRaisesRegex(ValueError, "matching reference"):
             job.run_with_kiri(route)
-        job.v["reference"] = str(self.root / "reference.fa")
+        job.v["reference"] = str(self.root / "reference.FA.BGZ")
         output_files = (
             "reads.cram.crai",
-            "referenz.fa.fai",
+            "referenz.fa.gz.fai",
+            "referenz.fa.gz.gzi",
             "flagstat.txt",
             "samtools_stats.txt",
             "abdeckung.mosdepth.global.dist.txt",
@@ -555,9 +603,15 @@ class Contracts(unittest.TestCase):
             self.assertTrue(any("target=/alignment,readonly" in arg for arg in args))
             self.assertTrue(any("target=/reference,readonly" in arg for arg in args))
             command = args[-1]
-            self.assertIn("samtools faidx referenz.fa", command)
-            self.assertIn("samtools index reads.cram", command)
-            self.assertIn("--fasta referenz.fa abdeckung reads.cram", command)
+            self.assertIn("samtools faidx referenz.fa.gz", command)
+            self.assertRegex(command, r"samtools index -@ \d+ reads\.cram")
+            self.assertIn(
+                "--input-fmt-option reference=referenz.fa.gz reads.cram", command
+            )
+            self.assertIn(
+                "--reference referenz.fa.gz reads.cram > samtools_stats.txt", command
+            )
+            self.assertIn("--fasta referenz.fa.gz abdeckung reads.cram", command)
             self.assertIn("multiqc flagstat.txt samtools_stats.txt", command)
             staging = next(
                 p for p in self.root.iterdir() if p.is_dir() and p != job.out

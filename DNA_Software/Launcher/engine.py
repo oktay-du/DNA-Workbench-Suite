@@ -35,6 +35,26 @@ VARIANT_FORMATS = {
     "VCF": ("v", "converted.vcf"),
     "BCF": ("b", "converted.bcf"),
 }
+ALIGNMENT_QC_REPORTS = (
+    "flagstat.txt",
+    "samtools_stats.txt",
+    "abdeckung.mosdepth.summary.txt",
+    "abdeckung.mosdepth.global.dist.txt",
+)
+FASTQ_REPORT_ONLY = (
+    "--disable_adapter_trimming",
+    "--disable_quality_filtering",
+    "--disable_length_filtering",
+    "--disable_trim_poly_g",
+)
+
+
+def reference_filename(path):
+    return (
+        "referenz.fa.gz"
+        if str(path).lower().endswith((".gz", ".bgz"))
+        else "referenz.fa"
+    )
 
 
 def variant_filter_options(values):
@@ -43,12 +63,17 @@ def variant_filter_options(values):
         terms.append('FILTER="PASS"')
     elif values.get("pass_only") != "All entries":
         terms.append('(FILTER="PASS" || FILTER=".")')
+    genotype_terms = []
     for key in ("dp", "gq"):
         threshold = int(values.get(key) or 0)
         if threshold < 0:
             raise ValueError("Thresholds shall be at least 0.")
         if threshold:
-            terms.append("FMT/" + key.upper() + ">=" + str(threshold))
+            genotype_terms.append("FMT/" + key.upper() + ">=" + str(threshold))
+    if genotype_terms:
+        # Single & evaluates both thresholds on the same genotype.
+        joint = " & ".join(genotype_terms)
+        terms.append("(" + joint + ")" if len(genotype_terms) > 1 else joint)
     return ["-i", " && ".join(terms)] if terms else []
 
 
@@ -308,6 +333,10 @@ class Job:
                         raise ValueError("File/folder not accessible:" + str(p))
                     if f["kind"] == "file" and not Path(p).is_file():
                         raise ValueError("Select a file:" + str(p))
+
+        if self.task["action"] in {"fastq_qc", "fastq_report"} and self.v.get("r2"):
+            if Path(self.v["r1"]).samefile(self.v["r2"]):
+                raise ValueError("Read 1 and read 2 must be different files.")
         import tool_contracts, workflow_sources
 
         for field in self.task["fields"]:
@@ -493,7 +522,7 @@ class Job:
 
         def reference():
             source = self.p("reference")
-            dest = self.o("referenz.fa")
+            dest = self.o(reference_filename(source))
             cmd("ln", "-s", source, dest)
             cmd("samtools", "faidx", dest)
             return dest
@@ -610,7 +639,7 @@ class Job:
             cmd("samtools", "quickcheck", "-v", align)
             cmd("samtools", "index", align)
             if a == "bam_qc":
-                extra = ["--reference", rf] if rf else []
+                extra = ["--input-fmt-option", "reference=" + rf] if rf else []
                 lines.append(
                     "samtools flagstat -@ "
                     + extra_threads
@@ -622,7 +651,9 @@ class Job:
                     "samtools stats -@ "
                     + extra_threads
                     + " "
-                    + " ".join(Q(x) for x in [*extra, align])
+                    + " ".join(
+                        Q(x) for x in [*(["--reference", rf] if rf else []), align]
+                    )
                     + " > samtools_stats.txt"
                 )
                 cmd(
@@ -633,7 +664,7 @@ class Job:
                     align,
                     thread_options=("-t", threads),
                 )
-                cmd("multiqc", self.o(), "-o", self.o("qualitaetsbericht"))
+                cmd("multiqc", *ALIGNMENT_QC_REPORTS, "-o", self.o("qualitaetsbericht"))
             else:
                 dirs = {
                     str(PurePosixPath(source).parent),
@@ -780,9 +811,7 @@ class Job:
                 "--in1",
                 self.p("r1"),
                 *(["--in2", self.p("r2")] if v.get("r2") else []),
-                "--disable_adapter_trimming",
-                "--disable_quality_filtering",
-                "--disable_length_filtering",
+                *FASTQ_REPORT_ONLY,
                 "--html",
                 self.o("fastq_quality.html"),
                 "--json",
@@ -884,16 +913,23 @@ class Job:
             )
         elif a == "whatshap":
             py("check_build", self.p("vcf"), v["build"])
-            cmd("samtools", "quickcheck", "-v", self.p("alignment"))
+            original = self.p("alignment")
+            alignment = self.o(
+                "reads.cram" if original.lower().endswith(".cram") else "reads.bam"
+            )
+            fasta = reference()
+            cmd("ln", "-s", original, alignment)
+            cmd("samtools", "quickcheck", "-v", alignment)
+            cmd("samtools", "index", alignment)
             cmd(
                 "whatshap",
                 "phase",
                 "--reference",
-                self.p("reference"),
+                fasta,
                 "--output",
                 self.o("read_phased.vcf"),
                 self.p("vcf"),
-                self.p("alignment"),
+                alignment,
             )
             cmd(
                 "whatshap",
@@ -915,7 +951,7 @@ class Job:
                 "-c",
                 comparison,
                 "-f",
-                self.p("reference"),
+                reference(),
                 "-o",
                 self.o("sv_vergleichsergebnis"),
             )
@@ -1864,14 +1900,17 @@ class Job:
 
             check_build(self.v["vcf"], self.v["build"])
             inputs = {"vcf": "/input", "reference": "/reference"}
+            fasta = reference_filename(self.v["reference"])
             names = [
                 "normalisiert.vcf.gz",
                 "normalisiert.vcf.gz.tbi",
-                "referenz.fa.fai",
+                fasta + ".fai",
             ]
+            if fasta.endswith(".gz"):
+                names.append(fasta + ".gzi")
             command = (
-                "ln -s /reference referenz.fa && samtools faidx referenz.fa "
-                f"&& bcftools norm --threads {threads - 1} -f referenz.fa "
+                f"ln -s /reference {fasta} && samtools faidx {fasta} "
+                f"&& bcftools norm --threads {threads - 1} -f {fasta} "
                 "-m -any --check-ref e -Oz -o normalisiert.vcf.gz /input "
                 f"&& bcftools index --threads {threads - 1} -ft normalisiert.vcf.gz"
             )
@@ -2035,31 +2074,35 @@ class Job:
             inputs = {"bam": "/alignment"}
             names = [
                 align + (".crai" if cram else ".bai"),
-                "flagstat.txt",
-                "samtools_stats.txt",
-                "abdeckung.mosdepth.global.dist.txt",
-                "abdeckung.mosdepth.summary.txt",
+                *ALIGNMENT_QC_REPORTS,
             ]
             commands = [f"ln -s /alignment {align}"]
             if reference:
                 inputs["reference"] = "/reference"
+                fasta = reference_filename(reference)
                 commands += [
-                    "ln -s /reference referenz.fa",
-                    "samtools faidx referenz.fa",
+                    f"ln -s /reference {fasta}",
+                    f"samtools faidx {fasta}",
                 ]
-                names.append("referenz.fa.fai")
-            ref_option = " --reference referenz.fa" if reference else ""
-            fasta_option = " --fasta referenz.fa" if reference else ""
+                names.append(fasta + ".fai")
+                if fasta.endswith(".gz"):
+                    names.append(fasta + ".gzi")
+            flagstat_reference = (
+                f" --input-fmt-option reference={fasta}" if reference else ""
+            )
+            stats_reference = f" --reference {fasta}" if reference else ""
+            fasta_option = f" --fasta {fasta}" if reference else ""
             commands += [
                 f"samtools quickcheck -v {align}",
-                f"samtools index {align}",
-                f"samtools flagstat -@ {threads - 1}{ref_option} {align} > flagstat.txt",
-                f"samtools stats -@ {threads - 1}{ref_option} {align} > samtools_stats.txt",
+                f"samtools index -@ {threads - 1} {align}",
+                f"samtools flagstat -@ {threads - 1}{flagstat_reference} {align} > flagstat.txt",
+                f"samtools stats -@ {threads - 1}{stats_reference} {align} > samtools_stats.txt",
                 f"mosdepth -n -t {threads}{fasta_option} abdeckung {align}",
                 "mkdir -p .tmp",
                 "HOME=/output/.tmp TMPDIR=/output/.tmp XDG_CACHE_HOME=/output/.tmp "
-                "multiqc flagstat.txt samtools_stats.txt abdeckung.mosdepth.summary.txt "
-                "abdeckung.mosdepth.global.dist.txt -o qualitaetsbericht",
+                + shlex.join(
+                    ["multiqc", *ALIGNMENT_QC_REPORTS, "-o", "qualitaetsbericht"]
+                ),
             ]
             command = " && ".join(commands)
             names.append("qualitaetsbericht/multiqc_report.html")
@@ -2069,7 +2112,8 @@ class Job:
             if self.v.get("r2"):
                 inputs["r2"] = "/read2"
             inputs = {
-                key: target + (".gz" if self.v[key].endswith(".gz") else "")
+                key: target
+                + (".gz" if self.v[key].lower().endswith((".gz", ".bgz")) else "")
                 for key, target in inputs.items()
             }
             read1 = inputs["r1"]
@@ -2081,10 +2125,17 @@ class Job:
                     command += f" -I {inputs['r2']} -O gefiltert_R2.fastq.gz"
             else:
                 names = ["fastq_quality.html", "fastq_quality.json"]
-                command = (
-                    f"fastp --in1 {read1} --disable_adapter_trimming "
-                    "--disable_quality_filtering --disable_length_filtering "
-                    "--html fastq_quality.html --json fastq_quality.json"
+                command = shlex.join(
+                    [
+                        "fastp",
+                        "--in1",
+                        read1,
+                        *FASTQ_REPORT_ONLY,
+                        "--html",
+                        "fastq_quality.html",
+                        "--json",
+                        "fastq_quality.json",
+                    ]
                 )
                 if "r2" in inputs:
                     command += f" --in2 {inputs['r2']}"
