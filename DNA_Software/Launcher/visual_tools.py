@@ -140,12 +140,17 @@ def listing():
     ]
     try:
         extra = json.loads((CACHE / "catalog.json").read_text(encoding="utf-8"))
-        rows += [
-            x
-            for x in extra["tools"]
-            if x.get("url", "").rstrip("/").lower()
-            != "https://github.com/angshuman1211/vestige"
-        ]
+        entries = extra.get("tools") if isinstance(extra, dict) else None
+        if isinstance(entries, list):
+            rows += [
+                dict(item, installable=False, installed=False)
+                for item in entries
+                if isinstance(item, dict)
+                and isinstance(item.get("url"), str)
+                and item["url"].startswith("https://")
+                and item["url"].rstrip("/").lower()
+                != "https://github.com/angshuman1211/vestige"
+            ]
     except (OSError, ValueError):
         pass
     return {
@@ -604,6 +609,41 @@ def reference_files(reference):
     return {"reference": str(p), "fai": str(fai)}
 
 
+COMPRESSED_TEXT_TRACKS = tuple(
+    extension + packing
+    for extension in (".vcf", ".bed", ".gff", ".gff3")
+    for packing in (".gz", ".bgz")
+)
+
+
+def track_index(path, selected):
+    name = path.name.lower()
+    suffixes = (
+        (".bai", ".csi")
+        if name.endswith(".bam")
+        else (".crai",)
+        if name.endswith(".cram")
+        else (".tbi", ".csi")
+        if name.endswith(COMPRESSED_TEXT_TRACKS)
+        else ()
+    )
+    if selected:
+        candidate = Path(selected)
+        if candidate.suffix.lower() not in suffixes or not candidate.is_file():
+            raise ValueError("Select an existing index matching the track format.")
+        return candidate
+    for suffix in suffixes:
+        for candidate in (Path(str(path) + suffix), path.with_suffix(suffix)):
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def file_revision(path):
+    info = Path(path).stat()
+    return [info.st_size, info.st_mtime_ns, info.st_dev, info.st_ino]
+
+
 def track_config(path, urls, jbrowse=False):
     name = Path(path).name.lower()
     base = {"name": Path(path).name}
@@ -655,17 +695,18 @@ def track_config(path, urls, jbrowse=False):
         raise ValueError(
             "Select or provide a suitable index for BAM/CRAM or compressed VCF."
         )
+    text_name = name.removesuffix(".gz").removesuffix(".bgz")
     fmt = (
         "vcf"
-        if ".vcf" in name
+        if text_name.endswith(".vcf")
         else "bam"
         if name.endswith(".bam")
         else "cram"
         if name.endswith(".cram")
         else "bed"
-        if ".bed" in name
+        if text_name.endswith(".bed")
         else "gff3"
-        if ".gff" in name
+        if text_name.endswith((".gff", ".gff3"))
         else ""
     )
     if not fmt:
@@ -702,7 +743,7 @@ def prepare(r):
         raise ValueError("Specify valid genome window (1-based).")
     job = uuid.uuid4().hex
     folder = RUNS / job
-    folder.mkdir(parents=True)
+    source = file_revision(p)
     manifest = {
         "id": job,
         "tool": tool,
@@ -710,8 +751,8 @@ def prepare(r):
         "person": person,
         "created": now(),
         "input": str(p),
-        "source_size": p.stat().st_size,
-        "source_mtime_ns": p.stat().st_mtime_ns,
+        "source_size": source[0],
+        "source_mtime_ns": source[1],
         "region": {"chrom": chrom, "start": start, "end": end},
         "files": {"input": str(p)},
         "note": "View of a selected source file; original unchanged. No automatically merged master dataset.",
@@ -720,20 +761,11 @@ def prepare(r):
     if tool in ("igvjs", "jbrowse"):
         ref = reference_files(r.get("reference", ""))
         manifest["files"].update(ref)
-        index = r.get("index", "")
-        if not index:
-            for suffix in (".tbi", ".csi", ".bai", ".crai"):
-                options = [Path(str(p) + suffix), p.with_suffix(suffix)]
-                index = next((str(x) for x in options if x.is_file()), "")
-                if index:
-                    break
+        index = track_index(p, r.get("index", ""))
         if index:
-            ip = Path(index).resolve()
-            if not ip.is_file():
-                raise ValueError("Indexdatei fehlt.")
-            manifest["files"]["index"] = str(ip)
+            manifest["files"]["index"] = str(index.resolve())
         urls = {k: prefix + "file/" + k for k in manifest["files"]}
-        urls["index_kind"] = Path(index).suffix[1:] if index else ""
+        urls["index_kind"] = index.suffix[1:].lower() if index else ""
         if tool == "igvjs":
             config = {
                 "reference": {
@@ -859,6 +891,10 @@ def prepare(r):
                 raise ValueError(
                     "Diagramm fehlgeschlagen; siehe " + str(folder / "plot.log")
                 )
+    manifest["file_revisions"] = {
+        key: source if key == "input" else file_revision(path)
+        for key, path in manifest["files"].items()
+    }
     atomic(folder / "manifest.json", manifest)
     template = (APP / "visual-viewer.html").read_text(encoding="utf-8")
     (folder / "index.html").write_text(
@@ -899,10 +935,13 @@ def serve(handler, head=False):
             base = RUNS / parts[1]
             m = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
             if len(parts) == 4 and parts[2] == "file":
-                p = Path(m["files"][parts[3]])
-                if parts[3] == "input" and (
-                    p.stat().st_size != m["source_size"]
-                    or p.stat().st_mtime_ns != m["source_mtime_ns"]
+                role = parts[3]
+                p = Path(m["files"][role])
+                stamp = m.get("file_revisions", {}).get(role)
+                current = file_revision(p)
+                if (stamp is not None and stamp != current) or (
+                    role == "input"
+                    and current[:2] != [m["source_size"], m["source_mtime_ns"]]
                 ):
                     raise ValueError("Source changed since launch; re-prepare view.")
             elif len(parts) == 3 and parts[2] in (

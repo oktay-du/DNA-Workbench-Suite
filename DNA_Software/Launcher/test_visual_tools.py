@@ -192,16 +192,56 @@ class VisualToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             vis.reference_files(p)
 
+    def test_viewers_select_only_a_sidecar_for_the_track_format(self):
+        bam = self.root / "fixture.bam"
+        unrelated = bam.with_suffix(".tbi")
+        unrelated.touch()
+        self.assertIsNone(vis.track_index(bam, ""))
+        with self.assertRaisesRegex(ValueError, "matching the track format"):
+            vis.track_index(bam, unrelated)
+        matching = self.root / "fixture.bam.bai"
+        matching.touch()
+        self.assertEqual(vis.track_index(bam, ""), matching)
+
+    def test_invalid_view_does_not_publish_an_empty_run_directory(self):
+        runs = self.root / "runs"
+        with (
+            patch.object(vis, "RUNS", runs),
+            patch.object(vis, "installed", return_value=True),
+        ):
+            for tool in ("igvjs", "jbrowse", "genomespy"):
+                with self.subTest(tool=tool), self.assertRaises(ValueError):
+                    vis.prepare(
+                        {
+                            "person": "Demo",
+                            "tool": tool,
+                            "file": str(self.p),
+                            "chrom": "chrMissing",
+                        }
+                    )
+            self.assertFalse(runs.exists())
+
+    def test_visual_tool_list_survives_invalid_cached_rows(self):
+        (self.root / "catalog.json").write_text('{"tools":[null,{"url":42}]}')
+        with (
+            patch.object(vis, "CACHE", self.root),
+            patch.object(vis, "installed", return_value=False),
+        ):
+            self.assertEqual(len(vis.listing()["tools"]), len(vis.CURATED))
+
     def test_private_files_range_head_and_traversal(self):
         job = "a" * 32
         folder = self.root / job
         folder.mkdir()
         source = self.root / "source.bin"
         source.write_bytes(b"0123456789")
+        index = self.root / "source.bai"
+        index.write_bytes(b"index")
         (folder / "manifest.json").write_text(
             json.dumps(
                 {
-                    "files": {"input": str(source)},
+                    "files": {"input": str(source), "index": str(index)},
+                    "file_revisions": {"index": vis.file_revision(index)},
                     "source_size": 10,
                     "source_mtime_ns": source.stat().st_mtime_ns,
                 }
@@ -233,6 +273,12 @@ class VisualToolTests(unittest.TestCase):
                 for suffix in ["../manifest.json", "/arbitrary"]:
                     with self.assertRaises(urllib.error.HTTPError):
                         urllib.request.urlopen(url + suffix)
+                index_url = url.removesuffix("/input") + "/index"
+                with urllib.request.urlopen(index_url) as r:
+                    self.assertEqual(r.read(), b"index")
+                index.write_bytes(b"replacement")
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(index_url)
                 source.write_bytes(b"changed")
                 with self.assertRaises(urllib.error.HTTPError):
                     urllib.request.urlopen(url)
