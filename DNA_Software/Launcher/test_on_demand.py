@@ -519,6 +519,32 @@ class DemandTests(unittest.TestCase):
                 else:
                     self.assertIsNone(setup)
 
+    def test_wsl_list_handles_utf8_utf16_and_names_with_spaces(self):
+        text = "  Local Kiri  \r\n DNA-Workbench \r\n"
+        wanted = {"local kiri", "dna-workbench"}
+        for encoding in ("utf-8-sig", "utf-16le", "utf-16"):
+            with self.subTest(encoding=encoding):
+                self.assertEqual(demand._wsl_names(text.encode(encoding)), wanted)
+
+    @unittest.skipUnless(os.name == "nt", "Windows dependency status")
+    def test_wsl_probe_does_not_trust_non_boolean_or_non_object_results(self):
+        from subprocess import CompletedProcess
+
+        for payload in (b'["samtools"]', b'{"samtools":"false"}'):
+            with (
+                self.subTest(payload=payload),
+                patch.object(demand, "linux_state", return_value={"running": True}),
+                patch.object(demand, "distro_name", return_value="FixtureLinux"),
+                patch.object(
+                    demand.subprocess,
+                    "run",
+                    return_value=CompletedProcess([], 0, payload),
+                ),
+            ):
+                report = demand.status("vcf_qc", allow_kiri=False)
+                self.assertFalse(report["ready"])
+                self.assertIsNone(report["requirements"][0]["installed"])
+
     def test_internal_features_do_not_probe_linux(self):
         tasks = [
             t

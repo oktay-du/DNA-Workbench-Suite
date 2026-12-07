@@ -221,6 +221,33 @@ def kiri_windows_pipe_exists():
     return ctypes.get_last_error() in {121, 231}
 
 
+def windows_local_appdata():
+    """Read the Windows user folder even when the suite has redirected its environment."""
+    import ctypes
+    from uuid import UUID
+
+    local_appdata = UUID("f1b32785-6fba-4fcf-9d55-7b8e7f157091")
+    folder = (ctypes.c_uint32 * 4).from_buffer_copy(local_appdata.bytes_le)
+    path = ctypes.c_wchar_p()
+    get = ctypes.windll.shell32.SHGetKnownFolderPath
+    get.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_wchar_p),
+    )
+    get.restype = ctypes.c_long
+    if get(ctypes.byref(folder), 0, None, ctypes.byref(path)) != 0:
+        return None
+    free = ctypes.windll.ole32.CoTaskMemFree
+    free.argtypes = (ctypes.c_void_p,)
+    free.restype = None
+    try:
+        return path.value
+    finally:
+        free(path)
+
+
 def kiri_docker():
     if os.name == "nt":
         endpoint = "npipe:////./pipe/kiri"
@@ -236,8 +263,12 @@ def kiri_docker():
         return None
     search = os.environ.get("PATH", os.defpath).split(os.pathsep)
     search = [directory for directory in search if os.path.isabs(directory)]
-    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        search.append(str(Path(os.environ["LOCALAPPDATA"]) / "Kiri/bin"))
+    if os.name == "nt":
+        host_path = windows_local_appdata()
+        portable_path = os.environ.get("LOCALAPPDATA")
+        for folder in dict.fromkeys((host_path, portable_path)):
+            if folder and Path(folder).is_absolute():
+                search.append(str(Path(folder) / "Kiri/bin"))
     elif sys.platform == "darwin":
         search.append(str(Path.home() / ".kiri/bin"))
     elif sys.platform.startswith("linux"):

@@ -5,10 +5,10 @@ import network_io
 from portable_paths import distro_name
 from pathlib import Path
 import urllib.error
-import concurrent.futures, datetime, hashlib, os, re, subprocess, sys, threading, urllib.request, uuid, zipfile
+import concurrent.futures, datetime, hashlib, os, re, shutil, subprocess, sys, tempfile, threading, urllib.request, uuid, zipfile
 import portable_json as json
 import on_demand, visual_tools
-import durable_store
+import durable_store, security_paths
 
 APP = Path(__file__).parent
 ROOT = APP.parents[1]
@@ -62,18 +62,26 @@ def atomic(path, obj):
 
 def cached(name, default=None):
     try:
-        return json.loads((STATE / name).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {} if default is None else default
+        value = json.loads((STATE / name).read_text(encoding="utf-8"))
+        if isinstance(value, dict):
+            return value
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {} if default is None else default
 
 
 def listing():
     rows = []
     probes = cached("probes.json")
     updates = cached("updates.json")
-    for item in audit()["projects"]:
+    audit_record = audit()
+    for item in audit_record["projects"]:
         id = item["id"]
         visual = id in visual_tools.LOCK
+        visual_ready = visual_tools.installed(id) if visual else False
+        probe_result = probes.get(id, {})
+        if not isinstance(probe_result, dict):
+            probe_result = {}
         visual_installable = visual and (
             os.name == "nt" or visual_tools.LOCK[id]["kind"] != "pip"
         )
@@ -97,27 +105,24 @@ def listing():
                 item,
                 recipe=recipe,
                 installable=bool(recipe),
-                installed=(
-                    visual_tools.installed(id)
-                    and probes.get(id, {}).get("installed", True)
-                )
+                installed=visual_ready and probe_result.get("installed", True)
                 if visual
-                else probes.get(id, {}).get("installed"),
+                else probe_result.get("installed"),
                 installed_version=visual_tools.LOCK[id]["version"]
-                if visual and visual_tools.installed(id)
-                else probes.get(id, {}).get("version", "Not tested"),
+                if visual_ready
+                else probe_result.get("version", "Not tested"),
                 task=TASKS.get(id, ""),
                 visual=visual,
                 source_downloaded=source_ok,
                 source_receipt=receipt,
                 update=updates.get(id, {}),
                 restriction=on_demand.LICENSE if id in RESTRICTED else "",
-                probe=probes.get(id, {}),
+                probe=probe_result,
             )
         )
     return {
         "projects": rows,
-        "checked": audit()["checked"],
+        "checked": audit_record["checked"],
         "jobs": jobs(),
         "linux": on_demand.linux_state(),
         "note": "Installed libraries and their licenses remain independent. A plugin or separate download does not cancel terms of use. No personal data is sent for updates or source retrievals.",
@@ -134,54 +139,72 @@ def archive(id, rights=False):
         "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo
     ):
         raise ValueError("No recorded source status available.")
-    SOURCES.mkdir(parents=True, exist_ok=True)
-    path = SOURCES / (id + "-" + commit + ".zip")
-    receipt = cached("source-" + id + ".json")
-    if path.exists() and receipt.get("path") == str(path):
-        with path.open("rb") as stream:
-            sha = hashlib.file_digest(stream, "sha256").hexdigest()
-        if sha != receipt.get("sha256"):
-            raise ValueError("Source archive changed; checksum is not correct.")
-        return receipt
-    part = path.with_suffix(".zip.part")
-    sha = hashlib.sha256()
-    total = 0
-    with (
-        network_io.open_https(
-            urllib.request.Request(
-                row["source_url"],
-                headers={"User-Agent": "DNAWorkbench-source-archive/1"},
-            ),
-            timeout=90,
-        ) as response,
-        part.open("wb") as output,
-    ):
-        for chunk in iter(lambda: response.read(1024 * 1024), b""):
-            total += len(chunk)
-            if total > 150 * 1024 * 1024:
-                raise ValueError("Source archive over 150 MiB; use project page.")
-            sha.update(chunk)
-            output.write(chunk)
-    with zipfile.ZipFile(part) as zipped:
-        if len(zipped.infolist()) > 100000:
-            raise ValueError("Too many archive entries.")
-        if sum(x.file_size for x in zipped.infolist()) > 1024**3:
-            raise ValueError("Unpacked source code too large.")
-        for entry in zipped.infolist():
-            visual_tools.safe_member(entry.filename)
-    part.replace(path)
-    receipt = {
-        "id": id,
-        "path": str(path),
-        "commit": commit,
-        "sha256": sha.hexdigest(),
-        "bytes": total,
-        "source_url": row["source_url"],
-        "license": row.get("license", "Unresolved"),
-        "downloaded": now(),
-        "note": "Archive from captured commit; SHA-256 documented after HTTPS download, no independent upstream signature; not executed and not included in the public app package.",
-    }
-    atomic(STATE / ("source-" + id + ".json"), receipt)
+    cache_root = security_paths.local_path(SOURCES)
+    cache_root.mkdir(parents=True, exist_ok=True)
+    path = security_paths.contained(cache_root, id + "-" + commit + ".zip")
+    receipt_name = "source-" + id + ".json"
+    with on_demand.archive_lock(path):
+        receipt = cached(receipt_name)
+        if path.exists():
+            if not path.is_file() or receipt.get("path") != str(path):
+                raise ValueError("An existing source archive has no matching receipt.")
+            with path.open("rb") as stream:
+                sha = hashlib.file_digest(stream, "sha256").hexdigest()
+            if sha != receipt.get("sha256"):
+                raise ValueError("Source archive changed; checksum is not correct.")
+            return receipt
+        limit = min(150 * 1024 * 1024, shutil.disk_usage(cache_root).free)
+        if limit <= 0:
+            raise OSError("No free space in the source archive folder.")
+        with tempfile.TemporaryDirectory(
+            prefix=".source-download-", dir=cache_root
+        ) as folder:
+            part = Path(folder) / "source.zip"
+            sha = hashlib.sha256()
+            total = 0
+            with (
+                network_io.open_https(
+                    urllib.request.Request(
+                        row["source_url"],
+                        headers={"User-Agent": "DNAWorkbench-source-archive/1"},
+                    ),
+                    timeout=90,
+                ) as response,
+                part.open("xb") as output,
+            ):
+                for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                    total += len(chunk)
+                    if total > limit:
+                        if limit < 150 * 1024 * 1024:
+                            raise OSError("Not enough space for the source archive.")
+                        raise ValueError(
+                            "Source archive over 150 MiB; use project page."
+                        )
+                    sha.update(chunk)
+                    output.write(chunk)
+                output.flush()
+                os.fsync(output.fileno())
+            with zipfile.ZipFile(part) as zipped:
+                members = zipped.infolist()
+                if len(members) > 100000:
+                    raise ValueError("Too many archive entries.")
+                if sum(entry.file_size for entry in members) > 1024**3:
+                    raise ValueError("Unpacked source code too large.")
+                for entry in members:
+                    visual_tools.safe_member(entry.filename)
+            receipt = {
+                "id": id,
+                "path": str(path),
+                "commit": commit,
+                "sha256": sha.hexdigest(),
+                "bytes": total,
+                "source_url": row["source_url"],
+                "license": row.get("license", "Unresolved"),
+                "downloaded": now(),
+                "note": "Archive from captured commit; SHA-256 documented after HTTPS download, no independent upstream signature; not executed and not included in the public app package.",
+            }
+            atomic(STATE / receipt_name, receipt)
+            durable_store.publish_new(part, path)
     return receipt
 
 
@@ -218,24 +241,31 @@ def probe(id):
                 else check.stderr.decode("utf-8", errors="replace")[-1500:],
             )
     elif id in on_demand.TOOLS:
-        if id in on_demand.WINDOWS:
-            tasks = {
-                id: next(
-                    (
-                        t["id"]
-                        for t in on_demand.CAT["tasks"]
-                        if id in on_demand.mapped(t["id"])
-                    ),
-                    None,
-                )
-            }
-            report = on_demand.status(tasks[id]) if tasks[id] else {}
-            r = next((x for x in report.get("requirements", []) if x["id"] == id), {})
+        if os.name != "nt" or id in on_demand.WINDOWS:
+            task = next(
+                (
+                    t["id"]
+                    for t in on_demand.CAT["tasks"]
+                    if id in on_demand.mapped(t["id"])
+                ),
+                None,
+            )
+            report = on_demand.status(task) if task else {}
+            requirement = next(
+                (row for row in report.get("requirements", []) if row["id"] == id), None
+            )
+            if requirement is None and os.name != "nt":
+                present = on_demand.host_tool_available(id)
+                requirement = {
+                    "installed": present,
+                    "state": "Executable or library found" if present else "Missing",
+                }
+            requirement = requirement or {}
             result = {
-                "installed": r.get("installed"),
-                "version": r.get("version", "Not tested"),
+                "installed": requirement.get("installed"),
+                "version": requirement.get("version", "Not tested"),
                 "checked": now(),
-                "detail": r.get("state", "No test prescription"),
+                "detail": requirement.get("state", "No test prescription"),
             }
         elif not on_demand.linux_state()["running"]:
             result = {
@@ -289,6 +319,11 @@ def probe(id):
                     "WSL test failed:" + r.stderr.decode(errors="replace")[-1000:]
                 )
             result = json.loads(r.stdout)
+            if (
+                not isinstance(result, dict)
+                or type(result.get("installed")) is not bool
+            ):
+                raise ValueError("WSL tool check returned an invalid response.")
             result.update(
                 checked=now(),
                 detail="Library import / executable entry point; no scientific proof of validation.",

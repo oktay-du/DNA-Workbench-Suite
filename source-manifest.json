@@ -45,7 +45,7 @@
   },
   {
     "path": "DNA_Software/Launcher/system_tools.py",
-    "sha256": "86c7005fe1d89748b68365824d732fb89a68bc63bb344e8b2b6ef13d83c8272b"
+    "sha256": "3dc76602d5d391bf1a0f85754294b5a3ee65debb3fbaa49104e2fabfc8caf8c8"
   },
   {
     "path": "DNA_Software/Launcher/test_security_boundaries.py",
@@ -257,7 +257,7 @@
   },
   {
     "path": "DNA_Software/Launcher/plugin_hub.py",
-    "sha256": "78bc68de6919c918168edb50726767e6dff4eaf7e4c9e7be8ed9e9ea5e4efe4e"
+    "sha256": "1ab6c87f33ab93aa08b7cff61c9346f6376d1b67ffe1883ee290b9e01836782e"
   },
   {
     "path": "DNA_Software/Launcher/peddy_compat.py",
@@ -281,7 +281,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_plugins.py",
-    "sha256": "127464d5745c66149588cd8f8d09908540ca6d895c17c2c4731fae1521f79089"
+    "sha256": "16a2a82a574190023c2c06d53427cf51206e75af5a9f62818fb3bb8ab41cc73a"
   },
   {
     "path": "DNA_Software/Launcher/test_plugin_workflows.py",
@@ -465,7 +465,7 @@
   },
   {
     "path": "DNA_Software/Launcher/catalog-ui.js",
-    "sha256": "0bbc50e35b6547e070bc7b60fd2f6df1df9133b7a15cb774f23637d12254aae0"
+    "sha256": "e90458e31bbd19d9bd90e92d658c3714042a467b7332cc04538bb0325b2f8d4d"
   },
   {
     "path": "DNA_Software/Launcher/genocat-catalog.json",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "5554096d75384cded44fdca9608d32457b58015bcce14fd84b43d001986a8544"
+    "sha256": "334666f4997c9ebc670fbcedc04f103ae99e80cbf9ca6fdc24c58edc051a9cce"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -925,7 +925,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_tool_hosts.py",
-    "sha256": "95c031c2d7de7597ca3453a66619d322f820878ce7d0268f5c1deb09005d94c3"
+    "sha256": "271ff9e7b683dfd2f2eea0e4a9d630cd2dd431ea966cfc462b758f468ed5dd07"
   },
   {
     "path": "DNA_Software/Launcher/build_linux.sh",
@@ -989,7 +989,7 @@
   },
   {
     "path": "DNA_Software/Launcher/on_demand.py",
-    "sha256": "c73abfc315d85b5dc0932d54d5776ec3b6029a7eac59023b9e8acf5f57e0276c"
+    "sha256": "2a316b7cb48eedb9ce6e767240a5bfaa4a9e48a43d4a11fbec0d68cffd6cc20e"
   },
   {
     "path": "DNA_Software/Launcher/Notices/RFMIX-LICENSE.txt",
@@ -997,7 +997,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_on_demand.py",
-    "sha256": "d8bc16964e917920eea000d522c8bfe6bc3b809eb81931d514c104b2131017fd"
+    "sha256": "dc7c54e24733abe15f585bf6cc98c3df83914409b6dc50914df01b7208dccc0f"
   },
   {
     "path": "DNA_Software/Launcher/tool_runtime.py",
@@ -1033,7 +1033,7 @@
   },
   {
     "path": "DNA_Software/Launcher/visual_tools.py",
-    "sha256": "2c3581a7ed929f949fabffb45c08e5dc5ed36dce81ad7232b13e99d3fc39d93b"
+    "sha256": "91537bd8e04f2880bc02a21b3b7ebb4a31be64470e11bb89f1450bfe39f5f647"
   },
   {
     "path": "DNA_Software/Launcher/visual_plot.py",

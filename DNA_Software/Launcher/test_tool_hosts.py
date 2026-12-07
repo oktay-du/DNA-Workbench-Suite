@@ -94,6 +94,31 @@ class ToolHostTests(unittest.TestCase):
         self.assertEqual(result.image, image_id)
         self.assertEqual(result.platform, "linux/amd64")
 
+    @unittest.skipUnless(os.name == "nt", "Windows Known Folder")
+    def test_kiri_client_search_survives_portable_appdata_redirection(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(
+                system_tools, "kiri_windows_pipe_exists", return_value=True
+            ),
+            mock.patch.object(
+                system_tools, "windows_local_appdata", return_value=folder
+            ),
+            mock.patch.dict(
+                os.environ, {"LOCALAPPDATA": str(Path(folder) / "portable")}
+            ),
+            mock.patch.object(
+                system_tools.shutil,
+                "which",
+                return_value=str(Path(folder) / "docker.exe"),
+            ) as which,
+        ):
+            prefix, _ = system_tools.kiri_docker()
+        search = which.call_args.kwargs["path"].split(os.pathsep)
+        self.assertIn(str(Path(folder) / "Kiri/bin"), search)
+        self.assertIn(str(Path(folder) / "portable/Kiri/bin"), search)
+        self.assertIn("npipe:////./pipe/kiri", prefix)
+
     def test_kiri_probe_uses_only_the_local_endpoint_and_cached_image(self):
         with (
             mock.patch.object(

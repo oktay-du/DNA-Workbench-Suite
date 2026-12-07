@@ -164,6 +164,94 @@ class PluginTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "already"):
                 hub.submit({"id": "peddy", "action": "probe"})
 
+    def test_native_plugin_probe_uses_the_tool_route_without_wsl(self):
+        # Native behavior is exercised under Linux as well as by the Windows test suite.
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "STATE", Path(folder)),
+            patch.object(hub, "os", type("NativeHost", (), {"name": "posix"})()),
+            patch.object(
+                demand, "linux_state", side_effect=AssertionError("WSL probe")
+            ),
+            patch.object(
+                demand,
+                "status",
+                return_value={
+                    "requirements": [
+                        {
+                            "id": "peddy",
+                            "installed": True,
+                            "version": "test",
+                            "state": "Ready",
+                        }
+                    ]
+                },
+            ),
+        ):
+            result = hub.probe("peddy")
+            self.assertTrue(result["installed"])
+            self.assertEqual(result["version"], "test")
+
+    def test_invalid_source_download_cleans_its_own_staging_files(self):
+        import io
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "SOURCES", Path(folder) / "archives"),
+            patch.object(hub, "STATE", Path(folder) / "state"),
+            patch.object(
+                hub.network_io, "open_https", return_value=io.BytesIO(b"not a zip")
+            ),
+        ):
+            with self.assertRaises(hub.zipfile.BadZipFile):
+                hub.archive("pycirclize")
+            self.assertEqual(list(hub.SOURCES.glob("*.zip")), [])
+            self.assertEqual(list(hub.SOURCES.glob(".source-download-*")), [])
+            self.assertEqual(list(hub.STATE.glob("source-*.json")), [])
+
+    def test_verified_plugin_source_is_published_once_and_reused(self):
+        import io
+
+        fixture = io.BytesIO()
+        with hub.zipfile.ZipFile(fixture, "w") as zipped:
+            zipped.writestr("fixture/README.txt", "Synthetic source fixture")
+        fixture.seek(0)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(hub, "SOURCES", Path(folder) / "archives"),
+            patch.object(hub, "STATE", Path(folder) / "state"),
+            patch.object(hub.network_io, "open_https", return_value=fixture) as request,
+        ):
+            first = hub.archive("pycirclize")
+            second = hub.archive("pycirclize")
+            self.assertEqual(first, second)
+            request.assert_called_once()
+            self.assertTrue(Path(first["path"]).is_file())
+            self.assertEqual(list(hub.SOURCES.glob(".source-download-*")), [])
+
+    def test_visual_receipt_requires_the_pinned_entry(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(visual, "BASE", Path(folder)),
+        ):
+            base = visual.BASE / "seqviz"
+            entry = base / visual.LOCK["seqviz"]["entry"]
+            entry.parent.mkdir(parents=True)
+            entry.write_bytes(b"synthetic")
+            receipt = base / "installation.json"
+            version = visual.LOCK["seqviz"]["version"]
+            for wrong in ({}, [], {"../file.js": "0" * 64}):
+                visual.atomic(receipt, {"version": version, "files": wrong})
+                self.assertFalse(visual.installed("seqviz"))
+            visual.atomic(
+                receipt,
+                {
+                    "version": version,
+                    "files": {entry.relative_to(base).as_posix(): visual.digest(entry)},
+                },
+            )
+            self.assertTrue(visual.installed("seqviz"))
+
     def test_cached_source_hash_checked_before_reuse(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

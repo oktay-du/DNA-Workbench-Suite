@@ -1,4 +1,4 @@
-import network_io
+import durable_store, network_io, security_paths
 
 """Local visualization adapters. Scraped links never become executable recipes."""
 from pathlib import Path
@@ -83,10 +83,7 @@ def digest(p):
 
 
 def atomic(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    durable_store.write(path, value)
 
 
 def get(url, limit=30_000_000):
@@ -105,15 +102,28 @@ def get(url, limit=30_000_000):
 
 
 def installed(tool):
+    item = LOCK.get(tool)
+    if item is None:
+        return False
     try:
-        m = json.loads((BASE / tool / "installation.json").read_text(encoding="utf-8"))
-        if m["version"] != LOCK[tool]["version"]:
+        folder = security_paths.contained(BASE, tool)
+        receipt = security_paths.contained(folder, "installation.json")
+        manifest = json.loads(receipt.read_text(encoding="utf-8-sig"))
+        if not isinstance(manifest, dict) or manifest.get("version") != item["version"]:
             return False
-        return all(
-            (BASE / tool / p).is_file() and digest(BASE / tool / p) == h
-            for p, h in m["files"].items()
-        )
-    except (OSError, ValueError, KeyError):
+        assets = manifest.get("files")
+        if not isinstance(assets, dict) or item["entry"] not in assets:
+            return False
+        for relative, expected in assets.items():
+            if not isinstance(expected, str) or not re.fullmatch(
+                r"[0-9a-f]{64}", expected
+            ):
+                return False
+            path = security_paths.contained(folder, relative)
+            if not path.is_file() or digest(path) != expected:
+                return False
+        return True
+    except (OSError, ValueError, RecursionError):
         return False
 
 

@@ -834,6 +834,15 @@ def install_linux_local(tool):
     return {"tool": tool, "status": "Linux file installed", "path": str(found[0])}
 
 
+def _wsl_names(raw):
+    codec = "utf-16le" if b"\x00" in raw or raw.startswith(b"\xff\xfe") else "utf-8-sig"
+    return {
+        name.strip().casefold()
+        for name in raw.decode(codec, errors="replace").lstrip("\ufeff").splitlines()
+        if name.strip()
+    }
+
+
 def linux_state():
     disk = ROOT / "DNA_Linux/DNA-SSD/ext4.vhdx"
     result = {
@@ -846,22 +855,28 @@ def linux_state():
     try:
         import winreg
 
+        distribution = distro_name(ROOT)
         with winreg.OpenKey(
             winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Lxss"
         ) as root:
             for i in range(winreg.QueryInfoKey(root)[0]):
                 with winreg.OpenKey(root, winreg.EnumKey(root, i)) as key:
-                    if winreg.QueryValueEx(key, "DistributionName")[0] != distro_name(
-                        ROOT
-                    ):
+                    try:
+                        if (
+                            winreg.QueryValueEx(key, "DistributionName")[0].casefold()
+                            != distribution.casefold()
+                        ):
+                            continue
+                        base = winreg.QueryValueEx(key, "BasePath")[0].removeprefix(
+                            chr(92) * 2 + "?" + chr(92)
+                        )
+                    except (AttributeError, OSError):
                         continue
                     result["registered"] = True
-                    base = winreg.QueryValueEx(key, "BasePath")[0].removeprefix(
-                        chr(92) * 2 + "?" + chr(92)
-                    )
                     result["wrong_location"] = (
                         Path(base).resolve() != disk.parent.resolve()
                     )
+                    break
         if result["wrong_location"]:
             result["state"] = "DNA SSD is registered elsewhere"
             return result
@@ -872,11 +887,7 @@ def linux_state():
                 timeout=8,
             )
             result["running"] = (
-                distro_name(ROOT)
-                in p.stdout.decode("utf-16le", errors="ignore")
-                .replace("\x00", "")
-                .replace("\ufeff", "")
-                .split()
+                p.returncode == 0 and distribution.casefold() in _wsl_names(p.stdout)
             )
         result["state"] = (
             "Linux is running"
@@ -931,9 +942,15 @@ def status(task, filename="", *, allow_kiri=True):
         ]
         try:
             r = subprocess.run(cmd, capture_output=True, timeout=12)
-            installed = (
-                json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else {}
+            values = (
+                json.loads(r.stdout.decode("utf-8-sig")) if r.returncode == 0 else None
             )
+            if isinstance(values, dict):
+                installed = {
+                    tool: values[tool]
+                    for tool in required
+                    if type(values.get(tool)) is bool
+                }
         except (ValueError, OSError, subprocess.TimeoutExpired):
             pass
     records = []

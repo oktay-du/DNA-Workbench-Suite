@@ -69,11 +69,14 @@
     }
   };
   window.attachTaskPicture = async function (host, task) {
-    if (!indexPromise) indexPromise = cmd("tools.media_index");
+    if (!indexPromise) indexPromise = cmd("tools.media_index").catch(() => {
+      indexPromise = null;
+      return null;
+    });
     const index = await indexPromise;
     if (!host.isConnected) return;
     const terms = (task.tools + " " + task.id).toLowerCase();
-    const match = index.tools.find(
+    const match = index?.tools.find(
       (r) => r.has_image && (terms.includes(r.id) || terms.includes(r.name.toLowerCase()))
     );
     if (match) attachToolPicture(host, match.id);
@@ -83,6 +86,7 @@
     }
   };
   window.renderToolCatalog = async function () {
+    const epoch = renderEpoch;
     header(
       "GenoCAT & Programmgalerie",
       "GenoCAT & tool gallery",
@@ -90,7 +94,7 @@
     );
     const root = document.getElementById("main"),
       data = await cmd("tools.catalog");
-    if (route !== "genocat") return;
+    if (route !== "genocat" || epoch !== renderEpoch) return;
     const info = el("section", "", "card");
     const counts = node("p");
     counts.append(
@@ -120,12 +124,16 @@
     const installPriority = ({ adapter }) =>
       adapter?.installable && adapter.installed !== true ? 0 : adapter?.installed ? 1 : 2;
     const tools = [...data.tools].sort((a, b) => installPriority(a) - installPriority(b));
+    const normalize = (value) => value.normalize("NFD").toLowerCase().replace(/\p{M}/gu, "");
+    const searchIndex = tools.map((tool) => [tool, normalize([
+      tool.name, tool.summary, tool.id,
+      ...["supported_files", "genome_layout", "access_format"].flatMap((key) => tool.metadata[key] || []),
+    ].filter(Boolean).join(" "))]);
     const draw = () => {
       grid.replaceChildren();
-      const term = search.value.toLowerCase();
-      for (const r of tools.filter((x) =>
-        (x.name + " " + x.summary).toLowerCase().includes(term)
-      )) {
+      const terms = normalize(search.value.trim()).split(/\s+/);
+      for (const [r, searchable] of searchIndex) {
+        if (!terms.every((term) => searchable.includes(term))) continue;
         const card = el("article", "", "card task-card");
         const metadata = node("p");
         for (const [label, key] of [
@@ -134,9 +142,9 @@
           ["Access:", "access_format"],
         ]) {
           if (metadata.childNodes.length) metadata.append(" · ");
-          metadata.append(node("span", label), " ");
+          metadata.append(node("span", tr(label)), " ");
           const values = [r.metadata[key] || []].flat();
-          for (const [index, value] of (values.length ? values : ["Not specified"]).entries()) {
+          for (const [index, value] of (values.length ? values : [tr("Not specified")]).entries()) {
             if (index) metadata.append(", ");
             metadata.append(node("span", value.replace(/^[“”]|[“”]$/g, "")));
           }
