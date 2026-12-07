@@ -1834,10 +1834,18 @@ async function renderLocalJobs(preserveReport = false) {
     );
   const result = await api("/suite/all-jobs");
   if (epoch !== renderEpoch || route !== "jobs") return;
+  const previousTable = preserveReport ? $("local-jobs-table") : null;
   if (!result.jobs.length) {
-    $("main").append(empty(t("No jobs available yet.")));
+    const message = empty(t("No jobs available yet."));
+    message.id = "local-jobs-table";
+    if (previousTable) previousTable.replaceWith(message);
+    else $("main").append(message);
+    jobDetailRequest++;
+    $("job-detail")?.remove();
     return;
   }
+  const focusedJobKey = document.activeElement?.dataset?.jobKey;
+  let focusAfterRefresh;
   const c = el("div", "", "card");
   c.id = "local-jobs-table";
   c.append(
@@ -1896,8 +1904,8 @@ async function renderLocalJobs(preserveReport = false) {
         ],
         [
           t("Details"),
-          (r) =>
-            button(
+          (r) => {
+            const details = button(
               t("View log"),
               async () => {
                 activeJob = r.job;
@@ -1905,18 +1913,28 @@ async function renderLocalJobs(preserveReport = false) {
                 await jobsPageDetail(r.job, r.person);
               },
               "ghost"
-            ),
+            );
+            details.dataset.jobKey = r.person + "/" + r.job;
+            if (previousTable && details.dataset.jobKey === focusedJobKey)
+              focusAfterRefresh = details;
+            return details;
+          },
         ],
       ],
       result.jobs
     )
   );
-  if (preserveReport && $("local-jobs-table")) $("local-jobs-table").replaceWith(c);
+  if (previousTable) previousTable.replaceWith(c);
   else $("main").append(c);
+  focusAfterRefresh?.focus({ preventScroll: true });
   const selected = result.jobs.find(
     (x) => x.job === activeJob && (!activeJobOwner || x.person === activeJobOwner)
   );
   if (selected) await jobsPageDetail(selected.job, selected.person);
+  else if (activeJob) {
+    jobDetailRequest++;
+    $("job-detail")?.remove();
+  }
   if (jobTimer) clearTimeout(jobTimer);
   if (result.jobs.some((x) => ["Running", "Queued", "Preparing"].includes(x.status)))
     jobTimer = setTimeout(() => {

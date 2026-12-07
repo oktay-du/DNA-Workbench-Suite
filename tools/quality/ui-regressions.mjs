@@ -16,6 +16,7 @@ const nodes = new Map();
 const main = { append() {} };
 let selected,
   tableReplaced = false,
+  refocusedJob,
   reportRequests = 0;
 const report = {
   dataset: { reportKey: "older-profile/older-job" },
@@ -38,10 +39,20 @@ const context = vm.createContext({
   header() {},
   routeName: (x) => x,
   t: (x) => x,
-  button() {},
+  button: () => ({
+    dataset: {},
+    focus(options) {
+      assert.equal(options.preventScroll, true);
+      refocusedJob = this.dataset.jobKey;
+    },
+  }),
   el: () => ({ append() {} }),
   $: (id) => nodes.get(id),
-  document: { documentElement: { classList: { add() {} } }, getElementById: (id) => nodes.get(id) },
+  document: {
+    activeElement: { dataset: { jobKey: "current-profile/running-job" } },
+    documentElement: { classList: { add() {} } },
+    getElementById: (id) => nodes.get(id),
+  },
   qualityReportFrame: (person, job) => {
     selected = { person, job };
     return {};
@@ -52,7 +63,11 @@ const context = vm.createContext({
   activeJobOwner: "older-profile",
   jobDetailRequest: 0,
   jobTimer: null,
-  table: () => ({}),
+  table(columns, rows) {
+    const detail = columns.at(-1)[1];
+    rows.forEach(detail);
+    return {};
+  },
   clearTimeout() {},
   setTimeout: () => 1,
   api: async (path) => {
@@ -81,4 +96,10 @@ await context.renderLocalJobs(true);
 assert.equal(tableReplaced, true);
 assert.equal(reportRequests, 0);
 assert.equal(nodes.get("job-detail"), report);
-console.log("Selected MultiQC owner, fallback selection and mounted report polling passed.");
+assert.equal(refocusedJob, "current-profile/running-job");
+report.remove = () => nodes.delete("job-detail");
+context.empty = () => ({});
+context.api = async () => ({ jobs: [] });
+await context.renderLocalJobs(true);
+assert.equal(nodes.has("job-detail"), false);
+console.log("Selected MultiQC owner, mounted report polling and job keyboard focus passed.");

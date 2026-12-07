@@ -309,7 +309,7 @@
   },
   {
     "path": "DNA_Software/Launcher/app.js",
-    "sha256": "7cd695c156efbfab9b6bc4863fd9796076a9f8df2c35ce91ed3734c846b164b8"
+    "sha256": "f9df3100fce94c1af388b50561a11474e6604ffaa495fd240f5bcbc45ab206f6"
   },
   {
     "path": "DNA_Software/Launcher/shared-ui.js",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "9e14464ec34c7b24c30c82cd03d6e10cb535d8ba6d508d3cc42cb4ea8c8e7912"
+    "sha256": "a0d5b688c0216b8c7d0159947b2d7360ffec85bfc3cb26c9450d51a732291eea"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
