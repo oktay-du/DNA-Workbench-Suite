@@ -3,6 +3,7 @@ import localization
 
 """Small local assistant with bounded evidence access and typed action proposals."""
 from pathlib import Path
+from functools import lru_cache
 import atexit, hashlib, re, secrets, socket, subprocess, threading, time, urllib.request
 
 import hardware
@@ -111,6 +112,19 @@ def _installation_state(**state):
 def _payload_state(path):
     info = path.stat()
     return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino
+
+
+@lru_cache(maxsize=4)
+def _verified_model(path, revision, expected):
+    if sha(path) != expected or _payload_state(path) != revision:
+        raise ValueError(
+            "The local AI model failed verification. Repair it in the tool library."
+        )
+
+
+def verify_model():
+    model = BASE / "models" / MANIFEST["model"]["filename"]
+    _verified_model(model, _payload_state(model), MANIFEST["model"]["sha256"])
 
 
 def _install_payload(kind, destination):
@@ -285,6 +299,9 @@ def start(cancel=None):
             raise ValueError(
                 "Lokales Modell zuerst installieren / install the local model first."
             )
+        verify_model()
+        if cancelled():
+            raise InterruptedError("Local AI startup cancelled.")
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             PORT = sock.getsockname()[1]

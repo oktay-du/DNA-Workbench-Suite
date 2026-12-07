@@ -1,4 +1,5 @@
 import json, tempfile, threading, unittest, urllib.request, urllib.error
+from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 from unittest.mock import Mock, patch
 from http.server import ThreadingHTTPServer
@@ -220,6 +221,39 @@ class VisualToolTests(unittest.TestCase):
                         }
                     )
             self.assertFalse(runs.exists())
+
+    def test_jbrowse_starts_the_selected_track_in_its_local_assembly(self):
+        fasta = self.root / "fixture.fa"
+        fasta.write_bytes(b">chr1\nAAAA\n")
+        Path(str(fasta) + ".fai").write_text("chr1\t4\t6\t4\t5\n")
+        features = self.root / "converted.vcf.bed"
+        features.write_text("chr1\t0\t4\tFixture\n")
+        with (
+            patch.object(vis, "RUNS", self.root / "runs"),
+            patch.object(vis, "installed", return_value=True),
+        ):
+            run = vis.prepare(
+                {
+                    "person": "Fixture",
+                    "tool": "jbrowse",
+                    "file": str(features),
+                    "reference": str(fasta),
+                    "chrom": "chr1",
+                    "start": 1,
+                    "end": 4,
+                }
+            )
+        folder = Path(run["folder"])
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        params = parse_qs(urlsplit(manifest["view_url"]).query)
+        self.assertEqual(params["assembly"], ["local"])
+        self.assertEqual(params["loc"], ["chr1:1-4"])
+        self.assertEqual(params["tracks"], ["selected"])
+        config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+        self.assertTrue(config["configuration"]["disableAnalytics"])
+        track = config["defaultSession"]["view"]["tracks"][0]
+        self.assertEqual(track["type"], "FeatureTrack")
+        self.assertEqual(track["displays"][0]["type"], "LinearBasicDisplay")
 
     def test_visual_tool_list_survives_invalid_cached_rows(self):
         (self.root / "catalog.json").write_text('{"tools":[null,{"url":42}]}')

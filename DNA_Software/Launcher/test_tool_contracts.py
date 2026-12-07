@@ -362,6 +362,7 @@ class Contracts(unittest.TestCase):
             prepare_output.assert_called_once_with(str(staging))
             (staging / "converted.bcf").write_bytes(b"BCF")
             (staging / "conversion_stats.txt").write_bytes(b"stats")
+            (staging / "converted.bcf.csi").write_bytes(b"CSI")
 
         with (
             patch.object(job, "log"),
@@ -375,6 +376,7 @@ class Contracts(unittest.TestCase):
             job.run_with_kiri((prefix, {}, "linux/arm64", image_id))
         self.assertEqual((results / "converted.bcf").read_bytes(), b"BCF")
         self.assertEqual((results / "conversion_stats.txt").read_bytes(), b"stats")
+        self.assertEqual((results / "converted.bcf.csi").read_bytes(), b"CSI")
         self.assertEqual(source.read_bytes(), self.vcf())
 
     def test_kiri_fastq_report_preserves_gzip_suffix_for_paired_reads(self):
@@ -508,6 +510,26 @@ class Contracts(unittest.TestCase):
             zipfile.ZipFile, "read", side_effect=AssertionError("unbounded read")
         ):
             self.assertEqual(detected_build(archive), "GRCh38")
+
+    def test_vcf_build_uses_declared_assembly_and_rejects_conflicts(self):
+        from linux_helpers import check_build
+
+        path = self.root / "input.vcf"
+        header = (
+            "##fileformat=VCFv4.2\n"
+            "##previousToolCommand=lift from GRCh38\n"
+            "##contig=<ID=1,assembly=GRCh37>\n"
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tGRCh38_sample\n"
+        )
+        path.write_text(header, encoding="utf-8")
+        self.assertEqual(check_build(path, "GRCh37"), "GRCh37")
+        with self.assertRaisesRegex(ValueError, "declares GRCh37"):
+            check_build(path, "GRCh38")
+        path.write_text(
+            header.replace("##previousToolCommand=", "##reference="), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "Conflicting reference builds"):
+            check_build(path, "GRCh37")
 
     def test_native_multiqc_preserves_same_named_runs_and_requires_a_report(self):
         from engine import Job
@@ -1083,7 +1105,11 @@ class Contracts(unittest.TestCase):
                     for name in outputs:
                         output = stage / name
                         output.parent.mkdir(exist_ok=True)
-                        output.write_text("synthetic")
+                        output.write_text(
+                            '{"TP-base":0,"TP-comp":0,"FP":0,"FN":0}'
+                            if name == "sv_vergleichsergebnis/summary.json"
+                            else "synthetic"
+                        )
 
                 with (
                     patch.object(job, "log"),
@@ -1113,6 +1139,10 @@ class Contracts(unittest.TestCase):
         cache.mkdir(parents=True)
         source = self.root / "sample.vcf"
         source.write_bytes(self.vcf())
+        annotated = self.vcf().replace(
+            b"#CHROM",
+            b'##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence">\n#CHROM',
+        )
         job = engine.Job.__new__(engine.Job)
         job.folder = self.root
         job.out = self.root / "Results"
@@ -1139,7 +1169,7 @@ class Contracts(unittest.TestCase):
                 for p in self.root.iterdir()
                 if p.is_dir() and p.name not in {"Results", "References"}
             )
-            (stage / "vep_annotation.vcf").write_bytes(self.vcf())
+            (stage / "vep_annotation.vcf").write_bytes(annotated)
 
         with (
             patch.object(engine, "ROOT", self.root),
@@ -1153,7 +1183,19 @@ class Contracts(unittest.TestCase):
             (cache / "1").mkdir()
             (cache / "1/1-1000000.gz").touch()
             job.run_with_kiri(route)
-        self.assertEqual((job.out / "vep_annotation.vcf").read_bytes(), self.vcf())
+        self.assertEqual((job.out / "vep_annotation.vcf").read_bytes(), annotated)
+
+    def test_annotation_and_comparison_validators_require_their_real_outputs(self):
+        from engine import verify_truvari_report, verify_vep_report
+
+        report = self.root / "report.json"
+        report.write_text('{"TP-base":2,"TP-comp":2,"FP":false,"FN":0}')
+        with self.assertRaisesRegex(RuntimeError, "summary is incomplete"):
+            verify_truvari_report(report)
+        variants = self.root / "result.vcf"
+        variants.write_bytes(self.vcf())
+        with self.assertRaisesRegex(RuntimeError, "CSQ annotation header"):
+            verify_vep_report(variants)
 
     def test_kiri_opencravat_checks_module_data_and_keeps_reports(self):
         import sqlite3

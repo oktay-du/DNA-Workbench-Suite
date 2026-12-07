@@ -67,6 +67,18 @@ def vcf_mount(stem, source):
     return stem + (".vcf.gz" if source.lower().endswith((".gz", ".bgz")) else ".vcf")
 
 
+def optional_variant_index(path, workers):
+    index = path + ".csi"
+    temporary = index + ".partial"
+    return (
+        f"if bcftools index --threads {workers} -o {Q(temporary)} {Q(path)}; "
+        f"then mv -f -- {Q(temporary)} {Q(index)}; else "
+        f"rm -f -- {Q(temporary)}; "
+        "printf '%s\\n' 'Conversion succeeded without a CSI index. "
+        "Check the sort order and index diagnostic before using region queries.' >&2; fi"
+    )
+
+
 def variant_filter_options(values):
     terms = []
     if values.get("pass_only") == "PASS only":
@@ -192,6 +204,40 @@ def verify_opencravat_report(path):
         raise RuntimeError(
             "OpenCRAVAT annotation was incomplete: " + ", ".join(sorted(missing))
         )
+
+
+def verify_truvari_report(path):
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(1024 * 1024 + 1)
+        data = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+    except (OSError, ValueError) as error:
+        raise RuntimeError(
+            "Truvari did not produce a readable match summary."
+        ) from error
+    if not isinstance(data, dict) or any(
+        type(data.get(key)) is not int or data[key] < 0
+        for key in ("TP-base", "TP-comp", "FP", "FN")
+    ):
+        raise RuntimeError("Truvari match summary is incomplete or invalid.")
+
+
+def verify_vep_report(path):
+    try:
+        with path.open("rb") as stream:
+            header = stream.read(1024 * 1024).splitlines()
+    except OSError as error:
+        raise RuntimeError(
+            "Ensembl VEP did not produce a readable annotation."
+        ) from error
+    if not header or not header[0].startswith(b"##fileformat=VCF"):
+        raise RuntimeError("Ensembl VEP did not produce a VCF annotation.")
+    for line in header[1:]:
+        if line.startswith(b"##INFO=<ID=CSQ,"):
+            return
+        if line.startswith(b"#CHROM\t"):
+            break
+    raise RuntimeError("Ensembl VEP output is missing the CSQ annotation header.")
 
 
 def linux(path):
@@ -855,6 +901,8 @@ class Job:
             lines.append(
                 "bcftools stats " + Q(self.o(name)) + " > conversion_stats.txt"
             )
+            if mode in ("b", "z"):
+                lines.append(optional_variant_index(self.o(name), extra_threads))
         elif a == "filter":
             cmd(
                 "bcftools",
@@ -1498,6 +1546,8 @@ class Job:
                 f"bcftools view -O{mode} -o {name} /input && "
                 f"bcftools stats {name} > conversion_stats.txt"
             )
+            if mode in ("b", "z"):
+                command += " && " + optional_variant_index(name, threads - 1)
         elif action == "vcf_qc":
             inputs = {"vcf": "/input"}
             names = ["vcf_statistik.txt"]
@@ -2287,8 +2337,6 @@ class Job:
                 for p in outputs
             ):
                 raise RuntimeError("Kiri did not produce all expected result files.")
-            if action == "opencravat_run":
-                verify_opencravat_report(Path(staging) / "annotation/varianten.sqlite")
             for directory in directories:
                 report = Path(staging) / directory
                 if (
@@ -2302,11 +2350,23 @@ class Job:
                     raise RuntimeError(
                         "Kiri returned an unexpected entry in the report."
                     )
+            if action == "opencravat_run":
+                verify_opencravat_report(Path(staging) / "annotation/varianten.sqlite")
+            elif action == "truvari":
+                verify_truvari_report(
+                    Path(staging) / "sv_vergleichsergebnis/summary.json"
+                )
+            elif action == "vep":
+                verify_vep_report(Path(staging) / "vep_annotation.vcf")
             for directory in directories:
                 (Path(staging) / directory).rename(self.out / directory)
             for path in outputs:
                 if path.parent == Path(staging):
                     path.replace(self.out / path.name)
+            if action == "variant_convert" and mode in ("b", "z"):
+                index = Path(staging) / (name + ".csi")
+                if not index.is_symlink() and index.is_file() and index.stat().st_size:
+                    index.replace(self.out / index.name)
             if action == "peddy":
                 for path in Path(staging).glob("familien_qc.*"):
                     if path.is_file() and not path.is_symlink():
@@ -3092,8 +3152,15 @@ class Job:
                     env=env,
                     start_new_session=True,
                 )
-            if self.task["action"] == "opencravat_run" and not kiri:
-                verify_opencravat_report(self.out / "annotation/varianten.sqlite")
+            if not kiri:
+                if self.task["action"] == "opencravat_run":
+                    verify_opencravat_report(self.out / "annotation/varianten.sqlite")
+                elif self.task["action"] == "truvari":
+                    verify_truvari_report(
+                        self.out / "sv_vergleichsergebnis/summary.json"
+                    )
+                elif self.task["action"] == "vep":
+                    verify_vep_report(self.out / "vep_annotation.vcf")
         else:
             self.windows()
         for entry in sources if self.task["action"] != "import" else []:

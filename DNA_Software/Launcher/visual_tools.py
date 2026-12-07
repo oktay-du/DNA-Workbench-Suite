@@ -2,7 +2,7 @@ import durable_store, network_io, security_paths
 
 """Local visualization adapters. Scraped links never become executable recipes."""
 from pathlib import Path
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, urlencode
 from html.parser import HTMLParser
 import base64, datetime, hashlib, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile
 import fast_gzip as gzip
@@ -781,7 +781,14 @@ def prepare(r):
                 "showIdeogram": False,
             }
         else:
+            track = track_config(p, urls, True)
+            display = {
+                "VariantTrack": "LinearVariantDisplay",
+                "AlignmentsTrack": "LinearAlignmentsDisplay",
+                "FeatureTrack": "LinearBasicDisplay",
+            }[track["type"]]
             config = {
+                "configuration": {"disableAnalytics": True},
                 "assemblies": [
                     {
                         "name": "local",
@@ -796,7 +803,7 @@ def prepare(r):
                         },
                     }
                 ],
-                "tracks": [track_config(p, urls, True)],
+                "tracks": [track],
                 "defaultSession": {
                     "name": "Local dataset",
                     "view": {
@@ -804,23 +811,12 @@ def prepare(r):
                         "type": "LinearGenomeView",
                         "tracks": [
                             {
-                                "type": track_config(p, urls, True)["type"],
+                                "type": track["type"],
                                 "configuration": "selected",
                                 "displays": [
                                     {
-                                        "type": "LinearVariantDisplay"
-                                        if ".vcf" in p.name.lower()
-                                        else "LinearAlignmentsDisplay"
-                                        if p.suffix.lower() == ".bam"
-                                        else "LinearBasicDisplay",
-                                        "configuration": "selected-"
-                                        + (
-                                            "LinearVariantDisplay"
-                                            if ".vcf" in p.name.lower()
-                                            else "LinearAlignmentsDisplay"
-                                            if p.suffix.lower() == ".bam"
-                                            else "LinearBasicDisplay"
-                                        ),
+                                        "type": display,
+                                        "configuration": "selected-" + display,
                                     }
                                 ],
                             }
@@ -830,8 +826,13 @@ def prepare(r):
             }
         atomic(folder / "config.json", config)
         if tool == "jbrowse":
-            manifest["view_url"] = (
-                "/tool-assets/jbrowse/index.html?config=" + prefix + "config.json"
+            manifest["view_url"] = "/tool-assets/jbrowse/index.html?" + urlencode(
+                {
+                    "config": prefix + "config.json",
+                    "assembly": "local",
+                    "loc": f"{chrom}:{start}-{end}",
+                    "tracks": "selected",
+                }
             )
     else:
         rows, stats = records(

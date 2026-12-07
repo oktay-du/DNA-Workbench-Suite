@@ -4,12 +4,41 @@ import local_ai
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 
 
 class LocalAITests(unittest.TestCase):
+    def test_same_size_replacement_invalidates_verified_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            path = base / "models/fixture.gguf"
+            path.parent.mkdir()
+            path.write_bytes(b"good")
+            spec = {
+                "model": {
+                    "filename": path.name,
+                    "sha256": hashlib.sha256(b"good").hexdigest(),
+                }
+            }
+            with (
+                patch.object(local_ai, "BASE", base),
+                patch.object(local_ai, "MANIFEST", spec),
+                patch.object(local_ai, "sha", wraps=local_ai.sha) as digest,
+            ):
+                local_ai.verify_model()
+                local_ai.verify_model()
+                digest.assert_called_once_with(path)
+                before = path.stat()
+                path.write_bytes(b"bad!")
+                os.utime(
+                    path, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000)
+                )
+                with self.assertRaisesRegex(ValueError, "failed verification"):
+                    local_ai.verify_model()
+
     def test_shortened_model_does_not_keep_its_ready_status(self):
         model_bytes = b"verified fixture model"
         manifest = {

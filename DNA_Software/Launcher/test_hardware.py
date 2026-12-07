@@ -269,6 +269,7 @@ class HardwareTests(unittest.TestCase):
             patch.object(local_ai, "PORT", None),
             patch.object(local_ai, "KEY", None),
             patch.object(local_ai, "ready", return_value=True),
+            patch.object(local_ai, "verify_model"),
             patch.object(local_ai, "prepare_runtime"),
             patch.object(hardware, "gpu_vendors", return_value=frozenset()),
             patch.object(
@@ -318,6 +319,7 @@ class HardwareTests(unittest.TestCase):
             patch.object(local_ai, "PORT", None),
             patch.object(local_ai, "KEY", None),
             patch.object(local_ai, "ready", return_value=True),
+            patch.object(local_ai, "verify_model"),
             patch.object(local_ai, "prepare_runtime"),
             patch.object(hardware, "gpu_vendors", return_value={"nvidia"}),
             patch.object(runtime, "builds", return_value={"cuda": []}),

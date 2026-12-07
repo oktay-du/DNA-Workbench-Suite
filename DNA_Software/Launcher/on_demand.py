@@ -977,7 +977,10 @@ def status(task, filename="", *, allow_kiri=True):
             known = (
                 bool(list((base / "Java21" / JAVA_VERSION).glob("**/java.exe")))
                 if tool == "java-windows"
-                else (base / "IGV/IGV_2.19.9/lib/igv.jar").is_file()
+                else all(
+                    (base / "IGV" / item["name"] / part).is_file()
+                    for part in ("igv.args", "lib/igv.jar")
+                )
                 if tool == "igv"
                 else (base / "Gramps-6.0.8/grampsw.exe").is_file()
                 if tool == "gramps"
