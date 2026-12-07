@@ -281,7 +281,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
     openClassic.disabled = busy || !classicRoutes.includes(classicRoute.value);
     memoryFields.disabled = busy || !selectedPerson();
     jobFields.disabled = busy || !selectedPerson();
-    for (const section of specialPanels) section.fields.disabled = busy || !selectedPerson();
+    for (const section of specialPanels) {
+      section.fields.disabled = busy || (section !== backup && !selectedPerson());
+    }
     workflows.disable(busy || !selectedPerson());
     updates.disable(busy);
     // Stop stays available during a guarded action so it can interrupt a stream,

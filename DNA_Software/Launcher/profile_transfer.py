@@ -3,6 +3,7 @@ import durable_store, security_sql, security_paths
 """Checksummed profile folders, explicit conflict review and source-preserving restore."""
 from pathlib import Path, PurePosixPath
 import sys, os, uuid, hashlib, sqlite3, shutil, secrets, datetime, subprocess, contextlib
+import tempfile
 import threading
 import portable_json as json
 import family, source_store, person_profile, profile_identity, profile_documents
@@ -244,6 +245,11 @@ def active(person):
 
 
 def export_profile(person, destination=None, log=print, cancel=lambda: False):
+    with contextlib.ExitStack() as cleanup:
+        return _export_profile(person, destination, log, cancel, cleanup)
+
+
+def _export_profile(person, destination, log, cancel, cleanup):
     if active(person):
         raise ValueError(
             "Wait for this profile’s running or queued analyses before exporting"
@@ -269,8 +275,16 @@ def export_profile(person, destination=None, log=print, cancel=lambda: False):
         + "-"
         + secrets.token_hex(3)
     )
-    stage = parent / (name + ".partial")
-    stage.mkdir()
+    stage = Path(
+        cleanup.enter_context(
+            tempfile.TemporaryDirectory(
+                prefix=name + "-",
+                suffix=".partial",
+                dir=parent,
+                ignore_cleanup_errors=True,
+            )
+        )
+    )
     entries = []
     paths = {}
 
@@ -372,7 +386,7 @@ def export_profile(person, destination=None, log=print, cancel=lambda: False):
             )
     if fingerprint(person) != before:
         raise ValueError(
-            "Profile changed during export; incomplete .partial folder retained, no valid backup published"
+            "Profile changed during export; no backup published. Run the export again."
         )
     data["source_paths"] = paths
     data["old_root"] = str(ROOT.resolve())
@@ -393,6 +407,8 @@ def export_profile(person, destination=None, log=print, cancel=lambda: False):
         ],
     }
     atomic(stage / "profile-transfer.json", manifest)
+    if cancel():
+        raise InterruptedError("Profile operation cancelled; originals retained")
     final = parent / name
     stage.rename(final)
     return {
@@ -549,11 +565,15 @@ def remap(value, old_root, person_map, path_map=None):
 
 
 def safe_database(src, dest, person_map, old_root, path_map):
-    # Never install an imported SQLite schema, trigger or extension. Copy values into our schema.
-    old = source_store.ROOT
-    source_store.ROOT = dest
-    try:
-        target = source_store.connect(next(iter(person_map.values())))
+    # Copy values into the bundled schema while previewing a separate workspace.
+    person = next(iter(person_map.values()))
+    with (
+        contextlib.closing(source_store.connect(person, root=dest)) as target,
+        contextlib.closing(
+            sqlite3.connect(src.as_uri() + "?mode=ro&immutable=1", uri=True)
+        ) as incoming,
+    ):
+        incoming.execute("PRAGMA trusted_schema=OFF")
         import profile_pipeline
 
         profile_pipeline.annotation_schema(target)
@@ -572,79 +592,69 @@ def safe_database(src, dest, person_map, old_root, path_map):
         target.execute(
             "CREATE TABLE IF NOT EXISTS file_operations(file_id TEXT PRIMARY KEY,source TEXT,target TEXT,requested TEXT,actual TEXT,status TEXT,sha256 TEXT,created TEXT)"
         )
-        incoming = sqlite3.connect(src.as_uri() + "?mode=ro&immutable=1", uri=True)
-        incoming.execute("PRAGMA trusted_schema=OFF")
-        try:
-            for table in TABLES:
-                if not incoming.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                    (table,),
-                ).fetchone():
-                    continue
-                cols = [
-                    r[1]
-                    for r in target.execute(
-                        "PRAGMA table_info(" + security_sql.identifier(table) + ")"
-                    )
-                ]
-                got = [
-                    r[1]
-                    for r in incoming.execute(
-                        "PRAGMA table_info(" + security_sql.identifier(table) + ")"
-                    )
-                ]
-                if cols != got:
-                    raise ValueError("Unsupported source database schema: " + table)
-                insert = (
-                    "INSERT INTO "
-                    + security_sql.identifier(table)
-                    + " VALUES("
-                    + ",".join("?" for _ in cols)
-                    + ")"
+        for table in TABLES:
+            if not incoming.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                (table,),
+            ).fetchone():
+                continue
+            cols = [
+                r[1]
+                for r in target.execute(
+                    "PRAGMA table_info(" + security_sql.identifier(table) + ")"
                 )
-                for row in incoming.execute(
-                    "SELECT * FROM " + security_sql.identifier(table)
-                ):
-                    values = []
-                    for k, v in zip(cols, row):
-                        if k in (
-                            "payload",
-                            "members",
-                            "request",
-                            "sources",
-                            "outputs",
-                            "inputs",
-                        ) and isinstance(v, str):
-                            try:
-                                v = json.dumps(
-                                    remap(
-                                        json.loads(v), old_root, person_map, path_map
-                                    ),
-                                    ensure_ascii=False,
-                                )
-                            except ValueError:
-                                pass
-                        elif k in ("stored_rel", "original_path", "source", "target"):
-                            if k == "stored_rel":
-                                valid_rel(str(v).replace("\\", "/"))
-                            v = remap(v, old_root, person_map, path_map)
-                            if k == "stored_rel":
-                                valid_rel(str(v).replace("\\", "/"))
-                        elif (
-                            table == "manager_names"
-                            and k == "id"
-                            and str(v).startswith("file:")
-                        ):
-                            v = "file:" + remap(v[5:], old_root, person_map, path_map)
-                        values.append(v)
-                    target.execute(insert, values)
-            target.commit()
-            target.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        finally:
-            incoming.close()
-            target.close()
-    finally:
-        source_store.ROOT = old
+            ]
+            got = [
+                r[1]
+                for r in incoming.execute(
+                    "PRAGMA table_info(" + security_sql.identifier(table) + ")"
+                )
+            ]
+            if cols != got:
+                raise ValueError("Unsupported source database schema: " + table)
+            insert = (
+                "INSERT INTO "
+                + security_sql.identifier(table)
+                + " VALUES("
+                + ",".join("?" for _ in cols)
+                + ")"
+            )
+            for row in incoming.execute(
+                "SELECT * FROM " + security_sql.identifier(table)
+            ):
+                values = []
+                for k, v in zip(cols, row):
+                    if k in (
+                        "payload",
+                        "members",
+                        "request",
+                        "sources",
+                        "outputs",
+                        "inputs",
+                    ) and isinstance(v, str):
+                        try:
+                            v = json.dumps(
+                                remap(json.loads(v), old_root, person_map, path_map),
+                                ensure_ascii=False,
+                            )
+                        except ValueError:
+                            pass
+                    elif k in ("stored_rel", "original_path", "source", "target"):
+                        if k == "stored_rel":
+                            valid_rel(str(v).replace("\\", "/"))
+                        v = remap(v, old_root, person_map, path_map)
+                        if k == "stored_rel":
+                            valid_rel(str(v).replace("\\", "/"))
+                    elif (
+                        table == "manager_names"
+                        and k == "id"
+                        and str(v).startswith("file:")
+                    ):
+                        v = "file:" + remap(v[5:], old_root, person_map, path_map)
+                    values.append(v)
+                target.execute(insert, values)
+        target.commit()
+        target.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
 
 def import_profile(folder, token, replace=False, log=print, cancel=lambda: False):
@@ -654,13 +664,16 @@ def import_profile(folder, token, replace=False, log=print, cancel=lambda: False
         require_file(root, "profile-transfer.json").read_text(encoding="utf-8")
     )
     existing = profile_identity.lookup(str(uuid.UUID(m["profile_uuid"])))
-    with profile_identity.exclusive_restore(
-        existing or "P_" + uuid.UUID(m["profile_uuid"]).hex
+    with (
+        profile_identity.exclusive_restore(
+            existing or "P_" + uuid.UUID(m["profile_uuid"]).hex
+        ),
+        contextlib.ExitStack() as cleanup,
     ):
-        return _import_profile(folder, token, replace, log, cancel)
+        return _import_profile(folder, token, replace, log, cancel, cleanup)
 
 
-def _import_profile(folder, token, replace=False, log=print, cancel=lambda: False):
+def _import_profile(folder, token, replace, log, cancel, cleanup):
     if not __import__("re").fullmatch("[a-f0-9]{64}", token):
         raise ValueError("Run the import check first")
     plan = ROOT / "DNA_Software/UserData/Launcher/ProfileChecks" / (token + ".json")
@@ -704,8 +717,14 @@ def _import_profile(folder, token, replace=False, log=print, cancel=lambda: Fals
         k: "/".join(mapping.get(x, x) for x in v.split("/"))
         for k, v in data["source_paths"].items()
     }
-    stage = ROOT / "DNA_Projects/ProfileTransfers" / ("stage_" + secrets.token_hex(12))
-    stage.mkdir(parents=True)
+    base().mkdir(parents=True, exist_ok=True)
+    stage = Path(
+        cleanup.enter_context(
+            tempfile.TemporaryDirectory(
+                prefix="stage_", dir=base(), ignore_cleanup_errors=True
+            )
+        )
+    )
     for r in m["files"]:
         if cancel():
             raise InterruptedError("Import cancelled; current profile unchanged")
@@ -764,6 +783,10 @@ def _import_profile(folder, token, replace=False, log=print, cancel=lambda: Fals
             )
         except (ValueError, OSError):
             pass
+    if m["source_person"] != pid:
+        _restore_report_ownership(
+            stage / "Projects/Launcher" / pid, m["source_person"], pid
+        )
     history = ROOT / "DNA_Projects/ProfileImportHistory" / secrets.token_hex(16)
     moved = []
     installed = []
@@ -952,6 +975,25 @@ def _import_profile(folder, token, replace=False, log=print, cancel=lambda: Fals
             target.parent.mkdir(parents=True, exist_ok=True)
             saved.rename(target)
         raise
+
+
+def _restore_report_ownership(jobs, previous, person):
+    import report_metadata
+
+    for sidecar in jobs.glob("*/Results/local-analysis-report.json"):
+        try:
+            if sidecar.stat().st_size > report_metadata.MAX_BYTES:
+                continue
+            metadata = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if (
+            isinstance(metadata, dict)
+            and metadata.get("person") == previous
+            and metadata.get("job") in (None, sidecar.parent.parent.name)
+        ):
+            metadata["person"] = person
+            atomic(sidecar, metadata)
 
 
 def base():

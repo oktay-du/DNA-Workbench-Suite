@@ -19,7 +19,7 @@ export function profileBackup(context: PanelContext) {
   let checkedFolder = "";
 
   function syncPaths(): void {
-    exportProfile.disabled = !destination.value.trim();
+    exportProfile.disabled = !context.person() || !destination.value.trim();
     check.disabled = !backup.value.trim();
   }
 
@@ -46,8 +46,9 @@ export function profileBackup(context: PanelContext) {
   };
   const exportProfile = actionButton("Create profile export", () => void context.guard(async () => {
     const target = destination.value.trim();
-    if (!target) throw new Error("Choose export destination");
-    const result = await context.client.execute<Job>("profile.export", { person: context.person(), destination: target });
+    const person = context.person();
+    if (!person || !target) return;
+    const result = await context.client.execute<Job>("profile.export", { person, destination: target });
     await context.showJob(result.job);
   }));
   const check = actionButton("1 · Check backup", () => void context.guard(async () => {
@@ -121,7 +122,7 @@ export function profileBackup(context: PanelContext) {
   );
   return {
     panel, fields,
-    async load() {},
+    async load() { syncPaths(); },
     reset() { destination.value = ""; backup.value = ""; clearCheck(); syncPaths(); },
   };
 }

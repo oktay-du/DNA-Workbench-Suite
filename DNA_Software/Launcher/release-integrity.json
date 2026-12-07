@@ -131,7 +131,7 @@
     },
     {
       "path": "DNA_Software/Launcher/source_store.py",
-      "sha256": "39b1e19c0982f6b93dd9ecf7633bede5dd1c399ac5ae3016a7e612d10a14976a"
+      "sha256": "f1935cf9ab6359d2b3c63e9b398e31ef99614b5000f76fab1ef095ad20135097"
     },
     {
       "path": "DNA_Software/Launcher/linux_helpers.py",
@@ -843,7 +843,7 @@
     },
     {
       "path": "DNA_Software/Launcher/profile_transfer.py",
-      "sha256": "c6b002f494c24ce4fb06d2935d92b12dc2170f8f8f57ccfc8c2214d5b5060876"
+      "sha256": "e48e72369bb3a82b21ab1fefc5f7762bd899bf75131ed33f44d1927d255eacf9"
     },
     {
       "path": "DNA_Software/Launcher/profile_documents.py",
@@ -855,7 +855,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_profile_transfer.py",
-      "sha256": "e71c63e572d2e4fe592f3bad357eda4bab7166a1e5765f72485724021995941c"
+      "sha256": "8d21e22a81da2ab2c8cb836553bf6bc055134d33c1309117962403fdc9bcff06"
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",

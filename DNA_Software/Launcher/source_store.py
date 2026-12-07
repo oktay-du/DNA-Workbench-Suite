@@ -10,18 +10,20 @@ ROOT = Path(__file__).resolve().parents[2]
 NOW = lambda: datetime.datetime.now().astimezone().isoformat()
 
 
-def folder(person):
+def folder(person, *, root=None):
+    workspace = ROOT if root is None else Path(root)
     return security_paths.contained(
-        ROOT / "Projects/Databases", security_paths.identifier(person)
+        workspace / "Projects/Databases", security_paths.identifier(person)
     )
 
 
-def connect(person):
-    path = folder(person)
+def connect(person, *, root=None):
+    workspace = ROOT if root is None else Path(root)
+    path = folder(person, root=workspace)
     path.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path / "sources.sqlite", timeout=30)
     try:
-        __import__("layout_migration").database(db, ROOT)
+        __import__("layout_migration").database(db, workspace)
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript("""

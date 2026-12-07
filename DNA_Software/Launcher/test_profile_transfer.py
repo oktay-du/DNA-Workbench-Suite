@@ -7,6 +7,7 @@ import family, source_store, suite_api, person_profile, profile_identity, profil
 
 
 import profile_memory
+import report_metadata
 
 
 class ProfileTransferTests(unittest.TestCase):
@@ -227,6 +228,95 @@ class ProfileTransferTests(unittest.TestCase):
                 [(row["kind"], row["text"]) for row in saved],
                 [("exchange", "Synthetic saved exchange")],
             )
+
+    def test_restored_legacy_profile_retains_report_search_metadata(self):
+        with self.workspace("a") as root:
+            with family.connect() as db:
+                db.execute("INSERT INTO people VALUES('LegacyAlex','Alex Example',1)")
+            results = root / "Projects/Launcher/LegacyAlex/job_synthetic/Results"
+            results.mkdir(parents=True)
+            sidecar = results / "local-analysis-report.json"
+            payload = {
+                "person": "LegacyAlex",
+                "job": "job_synthetic",
+                "task": "synthetic",
+                "artifacts": [{"name": "original.dat", "bytes": 9}],
+            }
+            profile_transfer.atomic(sidecar, payload)
+            original = b"fixture!?"
+            (results / "original.dat").write_bytes(original)
+            other = results / "nested" / "local-analysis-report.json"
+            other.parent.mkdir()
+            profile_transfer.atomic(other, payload)
+            backup = Path(
+                profile_transfer.export_profile(
+                    "LegacyAlex", self.base / "backup", log=lambda _: None
+                )["folder"]
+            )
+            saved_sidecar = backup / "files" / sidecar.relative_to(root)
+            saved_bytes = saved_sidecar.read_bytes()
+        with self.workspace("b") as root:
+            check = profile_transfer.check_import(backup, log=lambda _: None)
+            restored = profile_transfer.import_profile(
+                backup, check["token"], log=lambda _: None
+            )
+            person = restored["person"]
+            self.assertNotEqual(person, "LegacyAlex")
+            document = report_metadata.collect(root, person)
+            self.assertEqual(document["errors"], [])
+            self.assertEqual(document["reports"][0]["job"], "job_synthetic")
+            imported = root / "Projects/Launcher" / person / "job_synthetic/Results"
+            self.assertEqual((imported / "original.dat").read_bytes(), original)
+            self.assertEqual(
+                json.loads((imported / "nested" / other.name).read_bytes()), payload
+            )
+            self.assertEqual(saved_sidecar.read_bytes(), saved_bytes)
+            self.assertEqual(list(profile_transfer.base().glob("stage_*")), [])
+
+    def test_interrupted_copy_does_not_leave_partial_export_or_import(self):
+        dest = self.base / "backup"
+        with self.workspace("a"):
+            person = self.create()
+            interrupted = False
+
+            def on_copy(message):
+                nonlocal interrupted
+                if message.startswith("Verified: "):
+                    interrupted = True
+
+            with self.assertRaises(InterruptedError):
+                profile_transfer.export_profile(
+                    person, dest, log=on_copy, cancel=lambda: interrupted
+                )
+            self.assertTrue(interrupted)
+            self.assertEqual(list(dest.iterdir()), [])
+            self.assertEqual(len(source_store.listing(person)), 1)
+            backup = profile_transfer.export_profile(person, dest, log=lambda _: None)[
+                "folder"
+            ]
+
+        with self.workspace("b"):
+            check = profile_transfer.check_import(backup, log=lambda _: None)
+            prepare_db = profile_transfer.safe_database
+            interrupted = False
+
+            def on_stage(*args):
+                nonlocal interrupted
+                prepare_db(*args)
+                interrupted = True
+
+            with patch.object(profile_transfer, "safe_database", side_effect=on_stage):
+                with self.assertRaisesRegex(InterruptedError, "before activation"):
+                    profile_transfer.import_profile(
+                        backup,
+                        check["token"],
+                        log=lambda _: None,
+                        cancel=lambda: interrupted,
+                    )
+            self.assertTrue(interrupted)
+            self.assertEqual(list(profile_transfer.base().glob("stage_*")), [])
+            self.assertEqual(family.snapshot()["people"], [])
+            self.assertTrue(Path(backup).is_dir())
 
     def test_existing_uuid_needs_confirm_and_new_local_edit_invalidates_check(self):
         with self.workspace("a"):
