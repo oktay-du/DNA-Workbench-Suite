@@ -227,6 +227,42 @@ class VisualToolTests(unittest.TestCase):
         exact.touch()
         self.assertEqual(vis.track_index(vcf, ""), exact)
 
+    def test_jbrowse_configures_cram_with_a_local_index_and_reference(self):
+        urls = {"input": "/reads"}
+        with self.assertRaisesRegex(ValueError, "CRAM requires CRAI"):
+            vis.track_config("reads.cram", urls, jbrowse=True)
+        urls["index"] = "/reads-index"
+        track = vis.track_config("reads.cram", urls, jbrowse=True)
+        self.assertEqual(track["type"], "AlignmentsTrack")
+        self.assertEqual(track["assemblyNames"], ["local"])
+        self.assertEqual(
+            track["adapter"],
+            {
+                "type": "CramAdapter",
+                "cramLocation": {"uri": "/reads"},
+                "craiLocation": {"uri": "/reads-index"},
+            },
+        )
+
+    def test_alignment_view_rejects_a_file_with_a_misleading_extension(self):
+        runs = self.root / "runs"
+        with (
+            patch.object(vis, "RUNS", runs),
+            patch.object(vis, "installed", return_value=True),
+        ):
+            for tool in ("igvjs", "jbrowse"):
+                for extension in ("bam", "cram"):
+                    with self.subTest(tool=tool, extension=extension):
+                        source = self.root / f"mislabeled.{extension}"
+                        source.write_bytes(b"This is not an alignment file.")
+                        with self.assertRaisesRegex(
+                            ValueError, f"readable {extension.upper()} header"
+                        ):
+                            vis.prepare(
+                                {"tool": tool, "person": "Demo", "file": str(source)}
+                            )
+            self.assertFalse(runs.exists())
+
     def test_invalid_view_does_not_publish_an_empty_run_directory(self):
         runs = self.root / "runs"
         with (
@@ -278,6 +314,33 @@ class VisualToolTests(unittest.TestCase):
         self.assertEqual(track["type"], "FeatureTrack")
         self.assertEqual(track["displays"][0]["type"], "LinearBasicDisplay")
 
+    def test_jbrowse_cram_preparation_explains_the_reference_requirement(self):
+        fasta = self.root / "fixture.fa"
+        fasta.write_bytes(b">chr1\nAAAA\n")
+        Path(str(fasta) + ".fai").write_text("chr1\t4\t6\t4\t5\n")
+        cram = self.root / "reads.cram"
+        cram.write_bytes(b"CRAM\x03\x00")
+        Path(str(cram) + ".crai").touch()
+        with (
+            patch.object(vis, "RUNS", self.root / "runs"),
+            patch.object(vis, "installed", return_value=True),
+        ):
+            run = vis.prepare(
+                {
+                    "person": "Fixture",
+                    "tool": "jbrowse",
+                    "file": str(cram),
+                    "reference": str(fasta),
+                    "chrom": "chr1",
+                    "start": 1,
+                    "end": 4,
+                }
+            )
+        path = Path(run["folder"]) / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        self.assertIn("exact reference FASTA", manifest["note"])
+        self.assertIn("does not verify the reference checksum", manifest["note"])
+
     def test_visual_tool_list_survives_invalid_cached_rows(self):
         (self.root / "catalog.json").write_text('{"tools":[null,{"url":42}]}')
         with (
@@ -305,6 +368,25 @@ class VisualToolTests(unittest.TestCase):
             "Content-Encoding",
             {call.args[0] for call in handler.send_header.call_args_list},
         )
+
+    def test_embedded_decoder_and_blob_fetch_policy_is_only_for_jbrowse(self):
+        for tool in ("jbrowse", "igvjs", "genomespy"):
+            with self.subTest(tool=tool):
+                folder = self.root / tool
+                folder.mkdir()
+                (folder / "worker.js").write_bytes(b"")
+                handler = Mock(path=f"/tool-assets/{tool}/worker.js", headers={})
+                with patch.object(vis, "BASE", self.root):
+                    self.assertTrue(vis.serve(handler))
+                headers = dict(call.args for call in handler.send_header.call_args_list)
+                directives = headers["Content-Security-Policy"].split("; ")
+                connect = next(
+                    line for line in directives if line.startswith("connect-src ")
+                )
+                expected = ["connect-src", "'self'", "https://dna-assets.local"]
+                if tool == "jbrowse":
+                    expected.extend(["blob:", "data:"])
+                self.assertEqual(connect.split(), expected)
 
     def test_private_files_range_head_and_traversal(self):
         job = "a" * 32

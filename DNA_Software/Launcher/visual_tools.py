@@ -692,20 +692,28 @@ def track_config(path, urls, jbrowse=False):
                     "indexType": "CSI" if urls.get("index_kind") == "csi" else "BAI",
                 },
             }
+        elif name.endswith(".cram"):
+            if "index" not in urls:
+                raise ValueError("CRAM requires CRAI.")
+            adapter = {
+                "type": "CramAdapter",
+                "cramLocation": {"uri": urls["input"]},
+                "craiLocation": {"uri": urls["index"]},
+            }
         elif name.endswith((".gff", ".gff3")):
             adapter = {"type": "Gff3Adapter", "gffLocation": {"uri": urls["input"]}}
         elif name.endswith(".bed"):
             adapter = {"type": "BedAdapter", "bedLocation": {"uri": urls["input"]}}
         else:
             raise ValueError(
-                "JBrowse adapter supports VCF, indexed BAM, BED and GFF3; CRAM open first with IGV.js."
+                "JBrowse adapter supports VCF, indexed BAM/CRAM, BED and GFF3."
             )
         return dict(
             base,
             type="VariantTrack"
             if "Vcf" in adapter["type"]
             else "AlignmentsTrack"
-            if "Bam" in adapter["type"]
+            if adapter["type"] in ("BamAdapter", "CramAdapter")
             else "FeatureTrack",
             trackId="selected",
             assemblyNames=["local"],
@@ -779,6 +787,22 @@ def prepare(r):
     }
     prefix = "/visual-run/" + job + "/"
     if tool in ("igvjs", "jbrowse"):
+        alignment_format = p.suffix[1:].upper()
+        if alignment_format in ("BAM", "CRAM"):
+            from tool_contracts import probe
+
+            header = probe(p)
+            if not (header.get("format_version") or "").startswith(
+                alignment_format + " "
+            ):
+                raise ValueError(
+                    f"The selected file does not have a readable {alignment_format} header."
+                )
+        if tool == "jbrowse" and alignment_format == "CRAM":
+            manifest["note"] += (
+                " Use the exact reference FASTA used to encode this CRAM. "
+                "JBrowse does not verify the reference checksum."
+            )
         ref = reference_files(r.get("reference", ""))
         manifest["files"].update(ref)
         index = track_index(p, r.get("index", ""))
@@ -1025,11 +1049,18 @@ def serve(handler, head=False):
             or (parts[0] == "visual-run" and m.get("tool") == "genomespy")
             else ""
         )
+        # JBrowse workers fetch local object URLs for rendering and its BGZF
+        # decoder fetches embedded WebAssembly. No remote origin is needed.
+        jbrowse_connect = (
+            " blob: data:" if parts[:2] == ["tool-assets", "jbrowse"] else ""
+        )
         handler.send_header(
             "Content-Security-Policy",
             "default-src 'self'; frame-src 'self' https://dna-assets.local; script-src 'self' https://dna-assets.local 'unsafe-inline' 'wasm-unsafe-eval'"
             + expression
-            + "; connect-src 'self' https://dna-assets.local; style-src 'self' https://dna-assets.local 'unsafe-inline'; img-src 'self' https://dna-assets.local data: blob:; font-src 'self' https://dna-assets.local data:; worker-src 'self' blob:; object-src 'none'",
+            + "; connect-src 'self' https://dna-assets.local"
+            + jbrowse_connect
+            + "; style-src 'self' https://dna-assets.local 'unsafe-inline'; img-src 'self' https://dna-assets.local data: blob:; font-src 'self' https://dna-assets.local data:; worker-src 'self' blob:; object-src 'none'",
         )
         if parts[0] == "visual-run":
             handler.send_header(
