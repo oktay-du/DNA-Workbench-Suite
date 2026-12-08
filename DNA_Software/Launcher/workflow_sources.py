@@ -273,8 +273,12 @@ def latest_quality_folder(root, pid, history):
     markers = (
         "fastp.json",
         "fastq_quality.json",
+        "flagstat.txt",
         "samtools_stats.txt",
+        "abdeckung.mosdepth.summary.txt",
         "vcf_statistik.txt",
+        "conversion_stats.txt",
+        "filter-statistics.txt",
     )
     found = []
     for job in history or []:
@@ -284,7 +288,8 @@ def latest_quality_folder(root, pid, history):
             folder = security_paths.job(root, pid, job["job"])
             base = security_paths.contained(folder, "Results")
             if base.is_dir() and any(
-                security_paths.contained(base, name).is_file() for name in markers
+                report.is_file() and report.stat().st_size
+                for report in (security_paths.contained(base, name) for name in markers)
             ):
                 found.append((base.stat().st_mtime_ns, base))
         except (OSError, ValueError):

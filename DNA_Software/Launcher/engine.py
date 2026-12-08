@@ -232,12 +232,17 @@ def verify_vep_report(path):
         ) from error
     if not header or not header[0].startswith(b"##fileformat=VCF"):
         raise RuntimeError("Ensembl VEP did not produce a VCF annotation.")
+    has_consequences = False
     for line in header[1:]:
         if line.startswith(b"##INFO=<ID=CSQ,"):
-            return
+            has_consequences = True
         if line.startswith(b"#CHROM\t"):
-            break
-    raise RuntimeError("Ensembl VEP output is missing the CSQ annotation header.")
+            if not has_consequences:
+                raise RuntimeError(
+                    "Ensembl VEP output is missing the CSQ annotation header."
+                )
+            return
+    raise RuntimeError("Ensembl VEP output is missing the VCF column header.")
 
 
 def linux(path):
@@ -405,6 +410,15 @@ class Job:
                 gate = tool_contracts.evaluate(self.task, field, path, meta)
                 if not gate["accepted"]:
                     raise ValueError(field["label"] + ": " + "; ".join(gate["issues"]))
+        if self.task["action"] == "beagle" and self.v.get("refpanel"):
+            from linux_helpers import detected_build
+
+            target = detected_build(self.v["vcf"])
+            panel = detected_build(self.v["refpanel"])
+            if target and panel and target != panel:
+                raise ValueError(
+                    f"Beagle input declares {target}, but the reference panel declares {panel}."
+                )
 
     def p(self, key):
         return linux(self.v[key])

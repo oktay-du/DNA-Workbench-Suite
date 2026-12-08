@@ -221,6 +221,11 @@ class VisualToolTests(unittest.TestCase):
         matching = self.root / "fixture.bam.bai"
         matching.touch()
         self.assertEqual(vis.track_index(bam, ""), matching)
+        vcf = self.root / "fixture.vcf.gz"
+        vcf.with_suffix(".tbi").touch()
+        exact = vcf.with_name(vcf.name + ".csi")
+        exact.touch()
+        self.assertEqual(vis.track_index(vcf, ""), exact)
 
     def test_invalid_view_does_not_publish_an_empty_run_directory(self):
         runs = self.root / "runs"

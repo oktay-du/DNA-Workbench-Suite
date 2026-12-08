@@ -60,7 +60,7 @@ class WorkflowSourcesTests(unittest.TestCase):
     def test_multiqc_suggests_a_completed_quality_folder(self):
         folder = self.root / "Projects/Launcher/P1/job_fastp/Results"
         folder.mkdir(parents=True)
-        (folder / "fastp.json").write_text("{}")
+        (folder / "conversion_stats.txt").write_text("synthetic BCFtools stats")
         older = self.root / "Projects/Launcher/P1/job_old/Results"
         older.mkdir(parents=True)
         (older / "fastp.json").write_text("{}")
@@ -68,11 +68,16 @@ class WorkflowSourcesTests(unittest.TestCase):
         import os
 
         os.utime(older, (os_time, os_time))
+        empty = self.root / "Projects/Launcher/P1/job_empty/Results"
+        empty.mkdir(parents=True)
+        (empty / "samtools_stats.txt").touch()
+        os.utime(empty, (folder.stat().st_mtime + 50,) * 2)
         plan = self.plan(
             "multiqc",
             history=[
                 {"status": "Complete", "job": "job_old", "title": "older"},
                 {"status": "Complete", "job": "job_fastp", "title": "FASTQ"},
+                {"status": "Complete", "job": "job_empty", "title": "No data"},
             ],
         )
         self.assertEqual(plan["inputs"]["folder"], str(folder))

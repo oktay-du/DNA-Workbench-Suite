@@ -122,6 +122,16 @@ class ResultCacheTests(unittest.TestCase):
         with_compressed = identity()
         variants.write_text("unused plain variant file")
         self.assertEqual(identity()["key"], with_compressed["key"])
+        external_index = path.with_name(path.name + ".pgi")
+        external_index.write_bytes(b"first")
+        with_index = identity()
+        self.assertNotEqual(with_index["key"], with_compressed["key"])
+        original_stamp = external_index.stat()
+        external_index.write_bytes(b"other")
+        os.utime(
+            external_index, ns=(original_stamp.st_atime_ns, original_stamp.st_mtime_ns)
+        )
+        self.assertNotEqual(identity()["key"], with_index["key"])
         samples.unlink()
         self.assertFalse(identity()["complete"])
 

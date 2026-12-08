@@ -649,8 +649,11 @@ def track_index(path, selected):
         if candidate.suffix.lower() not in suffixes or not candidate.is_file():
             raise ValueError("Select an existing index matching the track format.")
         return candidate
-    for suffix in suffixes:
-        for candidate in (Path(str(path) + suffix), path.with_suffix(suffix)):
+    for full_name in (True, False):
+        for suffix in suffixes:
+            candidate = (
+                Path(str(path) + suffix) if full_name else path.with_suffix(suffix)
+            )
             if candidate.is_file():
                 return candidate
     return None

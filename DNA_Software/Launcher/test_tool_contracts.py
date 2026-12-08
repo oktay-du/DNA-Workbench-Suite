@@ -531,6 +531,49 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Conflicting reference builds"):
             check_build(path, "GRCh37")
 
+    def test_binary_variant_build_uses_only_the_bcf_header(self):
+        from linux_helpers import check_build
+
+        path = self.root / "variants.bcf"
+        header = b"##fileformat=VCFv4.2\n##reference=GRCh37\n#CHROM\tPOS\x00"
+        binary = b"BCF\x02\x02" + len(header).to_bytes(4, "little") + header
+        path.write_bytes(gzip.compress(binary + b"GRCh38"))
+        self.assertEqual(check_build(path, "GRCh37"), "GRCh37")
+        large = (
+            b"##fileformat=VCFv4.2\n##reference=GRCh37\n##description="
+            + b"a" * (1024 * 1024)
+            + b"\n#CHROM\tPOS\x00"
+        )
+        path.write_bytes(
+            gzip.compress(b"BCF\x02\x02" + len(large).to_bytes(4, "little") + large)
+        )
+        self.assertEqual(check_build(path, "GRCh37"), "GRCh37")
+        path.write_bytes(gzip.compress(binary[:-1]))
+        with self.assertRaisesRegex(ValueError, "Truncated BCF header"):
+            check_build(path, "GRCh37")
+
+    def test_beagle_rejects_declared_build_mismatch_with_reference_panel(self):
+        from engine import Job
+
+        target = self.root / "target.vcf"
+        panel = self.root / "panel.vcf"
+        genetic_map = self.root / "chr1.map"
+        target.write_bytes(self.vcf())
+        panel.write_bytes(self.vcf().replace(b"GRCh38", b"GRCh37"))
+        genetic_map.write_text("1 marker 0 1\n")
+        job = Job.__new__(Job)
+        job.task = self.task("beagle")
+        job.v = {
+            "vcf": str(target),
+            "map": str(genetic_map),
+            "refpanel": str(panel),
+            "chrom": "1",
+        }
+        with self.assertRaisesRegex(
+            ValueError, "input declares GRCh38.*panel declares GRCh37"
+        ):
+            job.validate()
+
     def test_native_multiqc_preserves_same_named_runs_and_requires_a_report(self):
         from engine import Job
 
@@ -1195,6 +1238,11 @@ class Contracts(unittest.TestCase):
         variants = self.root / "result.vcf"
         variants.write_bytes(self.vcf())
         with self.assertRaisesRegex(RuntimeError, "CSQ annotation header"):
+            verify_vep_report(variants)
+        variants.write_bytes(
+            b"##fileformat=VCFv4.2\n##INFO=<ID=CSQ,Number=.,Type=String>\n"
+        )
+        with self.assertRaisesRegex(RuntimeError, "VCF column header"):
             verify_vep_report(variants)
 
     def test_kiri_opencravat_checks_module_data_and_keeps_reports(self):

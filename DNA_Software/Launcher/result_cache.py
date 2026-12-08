@@ -107,6 +107,9 @@ def fingerprint(root, person, task, values):
             file(
                 compressed if compressed.is_file() else path.with_suffix(".pvar"), field
             )
+            index = path.with_name(path.name + ".pgi")
+            if index.exists() or index.is_symlink():
+                file(index, field)
         extensions = {
             ".bam": (".bai", ".csi"),
             ".cram": (".crai", ".csi"),

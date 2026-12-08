@@ -34,20 +34,38 @@ def document(folder, title, body):
 def detected_build(path):
     import zipfile
 
-    text = ""
+    def read_header(stream):
+        prefix = stream.read(9)
+        if prefix.startswith(b"BCF\x02"):
+            length = int.from_bytes(prefix[5:9], "little")
+            if len(prefix) != 9 or not length:
+                raise ValueError("Missing BCF header length.")
+            limit = min(length, 1024 * 1024)
+            raw = stream.read(limit)
+            if len(raw) != limit or (limit == length and not raw.endswith(b"\x00")):
+                raise ValueError("Truncated BCF header.")
+            if limit == length:
+                raw = raw[:-1]
+            else:
+                raw = raw[: raw.rfind(b"\n") + 1]
+            return raw.decode("utf-8", errors="replace")
+        return (prefix + stream.read(30000 - len(prefix))).decode(
+            "utf-8-sig", errors="replace"
+        )
+
     if zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as z:
             member = next((entry for entry in z.infolist() if not entry.is_dir()), None)
             if member is None:
                 return None
             with z.open(member) as stream:
-                text = stream.read(30000).decode("utf-8-sig", errors="replace")
+                text = read_header(stream)
     else:
         with Path(path).open("rb") as stream:
             compressed = stream.read(2) == b"\x1f\x8b"
         op = gzip.open if compressed else open
-        with op(path, "rt", encoding="utf-8-sig", errors="replace") as f:
-            text = f.read(30000)
+        with op(path, "rb") as f:
+            text = read_header(f)
     header = text.lower().splitlines()
     if any(
         line.startswith(("##fileformat=vcf", "##reference=", "#chrom\t"))
