@@ -349,11 +349,13 @@ LAUNCHER += ["data_scope.py", "test_data_scope.py", "DATA_SCOPE.md"]
 LAUNCHER += [
     "VisualTools.cs",
     "visual_tools.py",
+    "cram_reference.py",
     "visual_plot.py",
     "extended_plot.py",
     "visual-viewer.html",
     "visual-packages.json",
     "test_visual_tools.py",
+    "test_cram_reference.py",
     "GENOME_VISUALIZATION.md",
 ]
 LAUNCHER += [

@@ -469,32 +469,41 @@ class VisualToolTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, diagnostic):
                         vis.prepare(request)
 
-    def test_jbrowse_cram_preparation_explains_the_reference_requirement(self):
+    def test_jbrowse_cram_preparation_checks_the_reference_checksum(self):
+        from test_cram_reference import header_fixture
+
         fasta = self.root / "fixture.fa"
         fasta.write_bytes(b">chr1\nAAAA\n")
         Path(str(fasta) + ".fai").write_text("chr1\t4\t6\t4\t5\n")
         cram = self.root / "reads.cram"
-        cram.write_bytes(b"CRAM\x03\x00" + bytes(20))
+        cram.write_bytes(
+            header_fixture(
+                b"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:4\tM5:098890dde069e9abad63f19a0d9e1f32\n"
+            )
+        )
         Path(str(cram) + ".crai").touch()
+        request = {
+            "person": "Fixture",
+            "tool": "jbrowse",
+            "file": str(cram),
+            "reference": str(fasta),
+            "chrom": "chr1",
+            "start": 1,
+            "end": 4,
+        }
         with (
             patch.object(vis, "RUNS", self.root / "runs"),
             patch.object(vis, "installed", return_value=True),
         ):
-            run = vis.prepare(
-                {
-                    "person": "Fixture",
-                    "tool": "jbrowse",
-                    "file": str(cram),
-                    "reference": str(fasta),
-                    "chrom": "chr1",
-                    "start": 1,
-                    "end": 4,
-                }
-            )
-        path = Path(run["folder"]) / "manifest.json"
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-        self.assertIn("exact reference FASTA", manifest["note"])
-        self.assertIn("does not verify the reference checksum", manifest["note"])
+            run = vis.prepare(request)
+            path = Path(run["folder"]) / "manifest.json"
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIn("checksum for chr1 matches", manifest["note"])
+            wrong = self.root / "wrong.fa"
+            wrong.write_bytes(b">chr1\nAAAT\n")
+            Path(str(wrong) + ".fai").write_text("chr1\t4\t6\t4\t5\n")
+            with self.assertRaisesRegex(ValueError, "checksum.*does not match"):
+                vis.prepare(dict(request, reference=str(wrong)))
 
     def test_jbrowse_distinguishes_empty_cram_index_from_corrupt_or_unmatched_index(
         self,

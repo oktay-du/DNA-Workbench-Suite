@@ -1,4 +1,4 @@
-import durable_store, network_io, security_paths
+import cram_reference, durable_store, network_io, security_paths
 
 """Local visualization adapters. Scraped links never become executable recipes."""
 from pathlib import Path
@@ -656,15 +656,9 @@ def reference_files(reference):
     return files
 
 
-def reference_window(index, chrom, start, end, reference_size=None):
+def reference_sequence(index, chrom):
     """Translate common chromosome spellings to names in the actual FASTA."""
-    short = chrom.removeprefix("chr")
-    if re.fullmatch(r"[0-9]+|X|Y", short):
-        aliases = {short, "chr" + short}
-    elif short in ("M", "MT"):
-        aliases = {"M", "MT", "chrM", "chrMT"}
-    else:
-        aliases = set()
+    aliases = cram_reference.chromosome_aliases(chrom)
     alternatives = {}
     with Path(index).open("rb") as handle:
         for line in handle:
@@ -690,15 +684,25 @@ def reference_window(index, chrom, start, end, reference_size=None):
         raise ValueError(
             f"The FASTA index has invalid coordinates for {name}. Rebuild the FAI."
         ) from error
-    if length < start:
+    return cram_reference.FastaSequence(name, length, offset, bases, width)
+
+
+def clamp_reference_window(sequence, start, end, reference_size):
+    if sequence.length < start:
         raise ValueError(
-            f"The start position is beyond chromosome {name} ({length} bp)."
+            f"The start position is beyond chromosome {sequence.name} ({sequence.length} bp)."
         )
-    if reference_size is not None:
-        line, column = divmod(length - 1, bases)
-        if offset + line * width + column >= reference_size:
-            raise ValueError(f"The FAI for {name} points outside the selected FASTA.")
-    return {"chrom": name, "start": start, "end": min(end, length)}
+    if reference_size is not None and sequence.end_offset > reference_size:
+        raise ValueError(
+            f"The FAI for {sequence.name} points outside the selected FASTA."
+        )
+    return {"chrom": sequence.name, "start": start, "end": min(end, sequence.length)}
+
+
+def reference_window(index, chrom, start, end, reference_size=None):
+    return clamp_reference_window(
+        reference_sequence(index, chrom), start, end, reference_size
+    )
 
 
 TABIX_TRACKS = {
@@ -791,8 +795,20 @@ def validate_track_index(path, cram_size):
         )
 
 
+def open_view_file(path):
+    return open(
+        path,
+        "rb",
+        opener=lambda name, flags: os.open(name, flags | getattr(os, "O_NONBLOCK", 0)),
+    )
+
+
 def file_revision(path):
-    return stat_revision(Path(path).stat())
+    with open_view_file(path) as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Viewer input must be a regular file.")
+        return stat_revision(info)
 
 
 def stat_revision(info):
@@ -963,21 +979,25 @@ def prepare(r):
                     raise ValueError(
                         f"JBrowse does not support {header['format_version']}. Use CRAM 2 or 3 for this viewer."
                     )
-        if tool == "jbrowse" and alignment_format == "CRAM":
-            manifest["note"] += (
-                " Use the exact reference FASTA used to encode this CRAM. "
-                "JBrowse does not verify the reference checksum."
-            )
         ref = reference_files(r.get("reference", ""))
         manifest["files"].update(ref)
         reference_size = None if "gzi" in ref else Path(ref["reference"]).stat().st_size
-        region = reference_window(ref["fai"], chrom, start, end, reference_size)
+        sequence = reference_sequence(ref["fai"], chrom)
+        region = clamp_reference_window(sequence, start, end, reference_size)
         manifest["region"] = region
         chrom, start, end = region["chrom"], region["start"], region["end"]
         index = track_index(p, r.get("index", ""))
         if index:
             validate_track_index(index, source[0])
             manifest["files"]["index"] = str(index.resolve())
+        manifest["file_revisions"] = {
+            key: source if key == "input" else file_revision(path)
+            for key, path in manifest["files"].items()
+        }
+        if tool == "jbrowse" and alignment_format == "CRAM" and index:
+            manifest["note"] += " " + cram_reference.verify_reference(
+                p, ref["reference"], sequence, ref.get("gzi")
+            )
         urls = {k: prefix + "file/" + k for k in manifest["files"]}
         urls["index_kind"] = index.suffix[1:].lower() if index else ""
         if tool == "igvjs":
@@ -1114,10 +1134,8 @@ def prepare(r):
                 raise ValueError(
                     "Diagramm fehlgeschlagen; siehe " + str(folder / "plot.log")
                 )
-    manifest["file_revisions"] = {
-        key: source if key == "input" else file_revision(path)
-        for key, path in manifest["files"].items()
-    }
+    if "file_revisions" not in manifest:
+        manifest["file_revisions"] = {"input": source}
     atomic(folder / "manifest.json", manifest)
     template = (APP / "visual-viewer.html").read_text(encoding="utf-8")
     (folder / "index.html").write_text(
@@ -1174,13 +1192,7 @@ def serve(handler, head=False):
                 p = base / parts[2]
             else:
                 raise ValueError("Nicht freigegeben.")
-        stream = open(
-            p,
-            "rb",
-            opener=lambda path, flags: os.open(
-                path, flags | getattr(os, "O_NONBLOCK", 0)
-            ),
-        )
+        stream = open_view_file(p)
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode):
             raise ValueError("File missing.")

@@ -2,11 +2,11 @@
 
 Each file input declares its supported formats, packing, format versions, reference restrictions and sidecars. `tool.inputs` exposes the contract to GUI, CLI and MCP. These are conservative **suite adapter policies**, not a claim that every upstream version or scientific use is supported. The original tool parser validates records during execution. A readable header does not establish file completeness, identity, coverage or clinical accuracy.
 
-- VCF: bounded content/header probe; declared VCF 4.1–4.3 admitted by the current contract. Other versions need explicit adapter validation; they are not labelled corrupt.
+- VCF: bounded content/header probe. Inspect and the BCFtools QC, normalize, filter, convert and merge tasks also admit VCF 4.4 and 4.5. Other VCF adapters retain their 4.1–4.3 policy.
 - BCF 2.2: QC, normalize, filter and the explicit VCF/BCF repacking tool. The latter preserves genotypes and build, never invents missing reads.
 - FASTQ / FASTA: only packing accepted by the selected adapter. Read pairing, reference applicability and parser validation remain separate requirements.
-- BAM/CRAM: binary version checked; CRAM needs the exact original reference. Read phasing requires matching alignment indexes. BAM QC creates its own index in the job output.
-- Reference FASTA: decoded input for current alignment/normalization adapters. A `.fa.gz` must be decoded first, not renamed.
+- BAM/CRAM: binary version checked. Read phasing requires matching alignment indexes. BAM QC creates its own index in the job output. CRAM needs the exact original reference. JBrowse checks the selected chromosome's name, length and declared CRAM MD5 before opening a track when those checks are available. An empty index or a chromosome absent from the source can still show no reads. Other chromosomes require the same original reference.
+- Reference FASTA: review the chosen adapter's compression policy. JBrowse accepts a plain FASTA with its FAI or a BGZF FASTA with its FAI and GZI.
 - PGEN: matching PSAM and PVAR/PVAR.ZST required.
 - Direct ZIP use is restricted to adapters explicitly supporting a single consumer export; otherwise use batch extraction and review payloads.
 - ZIP, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZIP, BZIP2 and XZ have local extraction paths. 7z, RAR and Zstandard are recognized and blocked with a missing-adapter explanation, rather than silently treated as text. No global host installation is assumed portable.
