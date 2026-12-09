@@ -1,5 +1,8 @@
 /** Loopback / desktop-bridge client for the existing suite command bus. */
 
+const COMMAND_TIMEOUT_MS = 180_000;
+const STREAM_IDLE_TIMEOUT_MS = 125_000;
+
 export type ExecuteResult<T = unknown> = {
   result: T;
   ok?: boolean;
@@ -151,6 +154,7 @@ export class SuiteClient {
     }
     const response = await this.fetchImpl(`${this.baseUrl}/agent/execute`, {
       method: "POST",
+      signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS),
       headers: {
         "Content-Type": "application/json",
         "X-DNA-Token": this.token,
@@ -215,28 +219,43 @@ export class SuiteClient {
       reportEvents(await this.reportStream(person, question, useMemory)).forEach(deliver);
       return;
     }
-    const response = await this.fetchImpl(`${this.baseUrl}/agent/report-stream`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-DNA-Token": this.token },
-      body: JSON.stringify({ person, question, use_memory: useMemory }),
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      const payload = await readEnvelope(response);
-      if (payload.code === "UNKNOWN_ENDPOINT") {
-        if (useMemory) throw new Error("Saved AI context requires an updated local workspace service.");
-        reportEvents(await this.reportStream(person, question)).forEach(deliver);
-        return;
-      }
-      throw new Error(failureMessage(payload, response, "Unable to open the local report stream."));
-    }
-    if (!response.body) throw new Error("Local report stream body missing.");
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    const request = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitForProgress = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => request.abort(new Error("Local report stream timed out.")),
+        STREAM_IDLE_TIMEOUT_MS,
+      );
+    };
+    waitForProgress();
+    let reader: ReadableStreamDefaultReader<string> | undefined;
     let pending = "";
     try {
+      const response = await this.fetchImpl(`${this.baseUrl}/agent/report-stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-DNA-Token": this.token },
+        body: JSON.stringify({ person, question, use_memory: useMemory }),
+        cache: "no-store",
+        signal: request.signal,
+      });
+      if (!response.ok) {
+        const payload = await readEnvelope(response);
+        if (payload.code === "UNKNOWN_ENDPOINT") {
+          if (useMemory) throw new Error("Saved AI context requires an updated local workspace service.");
+          clearTimeout(timer);
+          reportEvents(await this.reportStream(person, question)).forEach(deliver);
+          return;
+        }
+        throw new Error(failureMessage(payload, response, "Unable to open the local report stream."));
+      }
+      if (!response.body) throw new Error("Local report stream body missing.");
+      reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      waitForProgress();
       for (;;) {
         const chunk = await reader.read();
         if (chunk.done) break;
+        waitForProgress();
         const lines = (pending + chunk.value).split("\n");
         pending = lines.pop() ?? "";
         if (pending.length > 1024 * 1024 || lines.some((line) => line.length > 1024 * 1024)) {
@@ -247,9 +266,15 @@ export class SuiteClient {
         }
       }
       if (pending.trim()) throw new Error("Incomplete local report event.");
+    } catch (error) {
+      if (request.signal.aborted) throw request.signal.reason;
+      throw error;
     } finally {
-      await reader.cancel().catch(() => {});
-      reader.releaseLock();
+      clearTimeout(timer);
+      if (reader) {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
     }
   }
 

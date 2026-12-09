@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { SuiteClient, tauriExecuteTransport } from "../src/api";
 
 describe("SuiteClient", () => {
@@ -33,6 +33,7 @@ describe("SuiteClient", () => {
     expect(document.reports).toHaveLength(1);
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("http://127.0.0.1:9/agent/execute");
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers["X-DNA-Token"]).toBe("test-token");
     const body = JSON.parse(String(calls[0].init.body));
@@ -160,6 +161,37 @@ describe("SuiteClient", () => {
     body!.close();
     await complete;
     expect(events).toEqual(["token", "done"]);
+  });
+
+  test("times out a report stream that stops yielding data", async () => {
+    let expire: (() => void) | undefined;
+    const set = globalThis.setTimeout;
+    const timers = spyOn(globalThis, "setTimeout").mockImplementation((callback, delay, ...args) => {
+      if (delay === 125_000) {
+        expire = () => callback(...args);
+      }
+      return set(callback, delay, ...args);
+    });
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const signal = init?.signal;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+          controller.enqueue(new TextEncoder().encode('{"event":"token","text":"Starting"}\n'));
+        },
+      });
+      return new Response(stream);
+    }) as typeof fetch;
+    const client = new SuiteClient({ token: "test-token", fetchImpl });
+    try {
+      const response = client.streamReport("DEMO_Alex", "hello", (event) => {
+        expect(event.event).toBe("token");
+        expire?.();
+      });
+      await expect(response).rejects.toThrow("Local report stream timed out");
+    } finally {
+      timers.mockRestore();
+    }
   });
 
   test("uses the Tauri bridge transport instead of fetch", async () => {
