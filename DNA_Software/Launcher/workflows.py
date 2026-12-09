@@ -712,7 +712,14 @@ def parent_origin(person):
         bad = set()
         with contextlib.closing(source_store.connect(pid)) as db:
             cursor = db.execute(
-                "SELECT file_id,build,chrom,pos,ref,alt,gt,dp,gq,filter FROM calls WHERE filter='PASS' AND CAST(dp AS REAL)>=10 AND CAST(gq AS REAL)>=20 ORDER BY build,chrom,pos LIMIT 200001"
+                """SELECT file_id,build,chrom,pos,ref,alt,gt,dp,gq,filter
+                   FROM calls JOIN files ON files.id=calls.file_id
+                   WHERE files.index_state='Complete' AND gt IS NOT NULL
+                     AND filter='PASS' AND CAST(dp AS REAL)>=10 AND CAST(gq AS REAL)>=20
+                     AND NOT EXISTS (
+                         SELECT 1 FROM file_tombstones WHERE file_tombstones.file_id=calls.file_id
+                     )
+                   ORDER BY build,chrom,pos LIMIT 200001"""
             )
             for fid, build, chrom, pos, ref, alt, gt, dp, gq, filt in cursor:
                 chrom = chrom.removeprefix("chr")

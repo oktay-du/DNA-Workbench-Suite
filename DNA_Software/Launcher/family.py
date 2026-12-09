@@ -397,7 +397,12 @@ def locus(person, build, chrom, pos):
         return {"status": "No source identified and tested as measured."}
     with closing(source_store.connect(person)) as db:
         records = db.execute(
-            "SELECT file_id,sample,ref,alt,gt,dp,gq,filter FROM calls WHERE build=? AND chrom IN (?,?) AND pos=?",
+            """SELECT file_id,sample,ref,alt,gt,dp,gq,filter
+               FROM calls JOIN files ON files.id=calls.file_id
+               WHERE files.index_state='Complete' AND build=? AND chrom IN (?,?) AND pos=?
+                 AND NOT EXISTS (
+                     SELECT 1 FROM file_tombstones WHERE file_tombstones.file_id=calls.file_id
+                 )""",
             (build, chrom, "chr" + chrom, int(pos)),
         ).fetchall()
     calls = []

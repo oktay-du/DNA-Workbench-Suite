@@ -277,50 +277,106 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(r["loci"], [])
         self.assertIn("daughters normally do not inherit Y", r["rules"]["Y"])
 
+    def index_fixture(self, person, fid, state, gt, position=100, chrom="1"):
+        with contextlib.closing(source_store.connect(person)) as db, db:
+            db.execute(
+                "INSERT OR IGNORE INTO batches(id,provider,label) VALUES('batch','test','synthetic')"
+            )
+            db.execute(
+                "INSERT OR IGNORE INTO blobs(sha256,stored_rel,bytes,kind) VALUES('fixture','fixture.vcf',0,'VCF')"
+            )
+            db.execute(
+                "INSERT OR IGNORE INTO files(id,batch_id,sha256,index_state) VALUES(?,'batch','fixture',?)",
+                (fid, state),
+            )
+            db.execute(
+                """INSERT INTO calls(file_id,sample,build,chrom,pos,ref,alt,gt,dp,gq,filter)
+                   VALUES(?, 'sample', 'GRCh38', ?, ?, 'A', 'G', ?, '30', '60', 'PASS')""",
+                (fid, chrom, position, gt),
+            )
+
+    def test_variant_index_rejects_a_concurrent_writer_and_recovers_on_retry(self):
+        from durable_store import exclusive_file
+
+        path = self.root / "truncated.vcf"
+        header = (
+            "##fileformat=VCFv4.2\n##reference=GRCh38\n"
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tA\tB\n"
+        )
+        row = "1\t100\trsFixture\tA\tG\t60\tPASS\t.\tGT\t0/1"
+        path.write_text(header + row + "\n")
+        self.index_fixture("Child", "file", "Incomplete", "0/1")
+        source = {
+            "id": "file",
+            "path": str(path),
+            "kind": "VCF",
+            "declared_build": "GRCh38",
+        }
+        lock = source_store.folder("Child") / "file.variant-index.lock"
+        with patch.object(source_store, "listing", return_value=[source]):
+            with (
+                exclusive_file(lock),
+                self.assertRaises(BlockingIOError),
+            ):
+                source_store.index_vcfs("Child", [path], log=lambda _: None)
+            with self.assertRaisesRegex(ValueError, "declared sample columns"):
+                source_store.index_vcfs("Child", [path], log=lambda _: None)
+            with contextlib.closing(source_store.connect("Child")) as db:
+                self.assertEqual(
+                    db.execute("SELECT index_state FROM files").fetchone()[0],
+                    "Incomplete",
+                )
+            path.write_text(header + row + "\t1/1\n")
+
+            def growing_source(_):
+                with path.open("a", encoding="utf-8") as stream:
+                    stream.write("\n")
+
+            with self.assertRaisesRegex(ValueError, "VCF changed while indexing"):
+                source_store.index_vcfs("Child", [path], log=growing_source)
+            summary = source_store.index_vcfs("Child", [path, path], log=lambda _: None)
+            self.assertEqual(len(summary), 1)
+            self.assertEqual(summary[0]["variant_rows"], 1)
+            with contextlib.closing(source_store.connect("Child")) as db:
+                self.assertEqual(
+                    db.execute("SELECT count(*) FROM calls").fetchone()[0], 2
+                )
+
+    def test_locus_does_not_return_partially_indexed_calls(self):
+        self.index_fixture("Child", "pending", "Incomplete", "0/1")
+        source = {
+            "id": "pending",
+            "measurement": "Measured",
+            "qc_color": "green",
+            "sha256": "test",
+            "original_name": "example.vcf",
+        }
+        with patch.object(source_store, "listing", return_value=[source]):
+            result = family.locus("Child", "GRCh38", "1", 100)
+            self.assertNotIn("alleles", result)
+            with contextlib.closing(source_store.connect("Child")) as db, db:
+                db.execute("UPDATE files SET index_state='Complete' WHERE id='pending'")
+            self.assertEqual(
+                family.locus("Child", "GRCh38", "1", 100)["alleles"], ["A", "G"]
+            )
+            with contextlib.closing(source_store.connect("Child")) as db, db:
+                db.execute("INSERT INTO file_tombstones(file_id) VALUES('pending')")
+            self.assertNotIn("alleles", family.locus("Child", "GRCh38", "1", 100))
+
     def test_trio_only_unambiguous_high_quality_autosomal_alleles(self):
         family.add_link("Mother", "Child", "mother")
         family.add_link("Father", "Child", "father")
         for pid, gt in [("Mother", "0/0"), ("Father", "1/1"), ("Child", "0/1")]:
-            with contextlib.closing(source_store.connect(pid)) as db:
-                db.execute("PRAGMA foreign_keys=OFF")
-                db.execute(
-                    "INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        pid,
-                        "sample",
-                        "GRCh38",
-                        "1",
-                        100,
-                        "A",
-                        "G",
-                        gt,
-                        "30",
-                        "60",
-                        "PASS",
-                        "",
-                    ),
-                )
-                db.execute(
-                    "INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        pid,
-                        "sample",
-                        "GRCh38",
-                        "Y",
-                        101,
-                        "A",
-                        "G",
-                        gt,
-                        "30",
-                        "60",
-                        "PASS",
-                        "",
-                    ),
-                )
-                db.commit()
+            self.index_fixture(pid, pid, "Complete", gt)
+            self.index_fixture(pid, pid, "Complete", gt, position=101, chrom="Y")
+            self.index_fixture(pid, pid, "Complete", None, position=102)
+            self.index_fixture(pid, "pending", "Incomplete", "1/1")
 
         def listing(pid):
-            return [{"id": pid, "measurement": "Measured", "qc_color": "orange"}]
+            return [
+                {"id": fid, "measurement": "Measured", "qc_color": "orange"}
+                for fid in (pid, "pending")
+            ]
 
         with (
             patch.object(source_store, "listing", side_effect=listing),

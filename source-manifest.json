@@ -125,7 +125,7 @@
   },
   {
     "path": "DNA_Software/Launcher/source_store.py",
-    "sha256": "a77d3fe66263b48b7fbcdd767e77c13fe3ae6835d094f3a82bdaabb9e1ab4bd8"
+    "sha256": "66427553729561031490e454a01ba36f9b1cec4a989f2360788da61b24cffdeb"
   },
   {
     "path": "DNA_Software/Launcher/linux_helpers.py",
@@ -133,7 +133,7 @@
   },
   {
     "path": "DNA_Software/Launcher/family.py",
-    "sha256": "6720530bfe7cbf37d7a41a1b6eef14608bd95f430f7fd8faa37f754d9356008b"
+    "sha256": "351ce9650993c53b62d39252f37d6d9828258e0ad2a497268b80e2f528ebc4ac"
   },
   {
     "path": "DNA_Software/Launcher/family.html",
@@ -533,7 +533,7 @@
   },
   {
     "path": "DNA_Software/Launcher/workflows.py",
-    "sha256": "99dba0e14adf7fa474c302eee4328bb565de372bc800eb742359172aa5463870"
+    "sha256": "4f9decc34dc8d3c91dd63f5c32768802c31fbab5f9cfd052afb25b95e4406280"
   },
   {
     "path": "DNA_Software/Launcher/workflows-ui.js",
@@ -541,7 +541,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_workflows.py",
-    "sha256": "98ebd6e32ed274811bcf64788da40c28636847ae45529474c4cbd059196e65b5"
+    "sha256": "d07afc02197c6b847aed1346fb5cbad67bd426d86df7c25f59142171897a618d"
   },
   {
     "path": "DNA_Software/Launcher/profile_files.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "c0fcb59d7a28df11f7b08826d55542621caf8c9952efff27a3aae38b3131fcdc"
+    "sha256": "552e0bed1dcd35f4b91455ad26b39213fed58a6e9e1a30319b1273bf8a1cd3b0"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",

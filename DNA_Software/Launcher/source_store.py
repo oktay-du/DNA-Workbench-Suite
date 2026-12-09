@@ -1,6 +1,7 @@
 """Per-person SQLite source library and optional source-preserving VCF index."""
 
 from pathlib import Path
+from contextlib import closing
 import sqlite3, os, re, uuid, hashlib, datetime, zipfile
 import fast_gzip as gzip
 import portable_json as json
@@ -607,104 +608,146 @@ def index_archive(person, log=print, cancel=lambda: False):
 
 
 def index_vcfs(person, paths, fallback="", log=print, cancel=lambda: False):
-    registered = listing(person)
-    db = connect(person)
+    from durable_store import exclusive_file
+
+    registered = {}
+    for row in listing(person):
+        registered.setdefault(Path(row["path"]).resolve(), row)
     summary = []
-    for value in paths:
-        path = Path(value).resolve()
-        row = next((r for r in registered if Path(r["path"]).resolve() == path), None)
-        if not row:
-            raise ValueError(
-                "Please import this file into this person’s source management first:"
-                + str(path)
-            )
-        if row["kind"] != "VCF":
-            raise ValueError(
-                "Variant indexing supports VCF/VCF.gz. Chip/BCF data first convert in a controlled manner:"
-                + path.name
-            )
-        if row["index_state"] == "Complete":
-            log("Already fully indexed:" + path.name)
-            continue
-        detected = build_hint(path, strict_variants=True)
-        if detected and fallback in ("GRCh37", "GRCh38") and detected != fallback:
-            raise ValueError("Abweichender Build: " + path.name)
-        build = detected or row["declared_build"] or fallback or "Unknown"
-        fid = row["id"]
-        db.execute("DELETE FROM calls WHERE file_id=?", (fid,))
-        db.execute(
-            "UPDATE files SET index_state=?,call_count=0 WHERE id=?",
-            ("Incomplete", fid),
-        )
-        db.commit()
-        with path.open("rb") as stream:
-            compressed = stream.read(2) == b"\x1f\x8b"
-        op = gzip.open if compressed else open
-        records = 0
-        batch = []
-        samples = []
-        log("VCF indizieren: " + path.name + " · " + build)
-        with op(path, "rt", encoding="utf-8-sig", errors="strict") as f:
-            for line in f:
-                if cancel():
-                    raise InterruptedError(
-                        "Source and already written subset remain marked separately."
-                    )
-                if line.startswith("#CHROM"):
-                    samples = line.rstrip().split("\t")[9:]
+    with closing(connect(person)) as db:
+        for value in paths:
+            path = Path(value).resolve()
+            row = registered.get(path)
+            if not row:
+                raise ValueError(
+                    "Please import this file into this person’s source management first:"
+                    + str(path)
+                )
+            if row["kind"] != "VCF":
+                raise ValueError(
+                    "Variant indexing supports VCF/VCF.gz. Chip/BCF data first convert in a controlled manner:"
+                    + path.name
+                )
+            fid = security_paths.identifier(row["id"])
+            lock = security_paths.contained(folder(person), f"{fid}.variant-index.lock")
+            with exclusive_file(lock):
+                state = db.execute(
+                    """SELECT index_state FROM files WHERE id=? AND NOT EXISTS (
+                           SELECT 1 FROM file_tombstones WHERE file_id=files.id
+                       )""",
+                    (fid,),
+                ).fetchone()
+                if state is None:
+                    raise ValueError("Source was removed before indexing: " + path.name)
+                if state[0] == "Complete":
+                    log("Already fully indexed:" + path.name)
                     continue
-                if line.startswith("#") or not line.strip():
-                    continue
-                cols = line.rstrip().split("\t")
-                if len(cols) < 8:
-                    raise ValueError("Invalid VCF line.")
-                fmt = cols[8].split(":") if len(cols) > 8 else []
-                info = {
-                    kv.split("=", 1)[0]: kv.split("=", 1)[1]
-                    for kv in cols[7].split(";")
-                    if "=" in kv
-                }
-                samplevalues = cols[9:] if samples else [""]
-                for i, raw in enumerate(samplevalues):
-                    data = dict(zip(fmt, raw.split(":")))
-                    batch.append(
-                        (
-                            fid,
-                            samples[i] if samples else "",
-                            build,
-                            cols[0],
-                            int(cols[1]),
-                            cols[3],
-                            cols[4],
-                            data.get("GT"),
-                            data.get("DP"),
-                            data.get("GQ"),
-                            cols[6],
-                            info.get("DP"),
-                        )
-                    )
-                records += 1
-                if len(batch) >= 10000:
-                    db.executemany(
-                        "INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", batch
-                    )
-                    batch = []
-                    db.execute(
-                        "UPDATE files SET call_count=? WHERE id=?", (records, fid)
-                    )
-                    db.commit()
-                    if records % 100000 == 0:
-                        log("  " + str(records) + " Variantenzeilen gespeichert")
-        if batch:
-            db.executemany("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", batch)
-        db.execute(
-            "UPDATE files SET index_state=?,call_count=? WHERE id=?",
-            ("Complete", records, fid),
-        )
-        db.commit()
-        summary.append({"file": path.name, "variant_rows": records, "build": build})
-    db.close()
+                detected = build_hint(path, strict_variants=True)
+                if (
+                    detected
+                    and fallback in ("GRCh37", "GRCh38")
+                    and detected != fallback
+                ):
+                    raise ValueError("Abweichender Build: " + path.name)
+                build = detected or row["declared_build"] or fallback or "Unknown"
+                records = _write_variant_index(db, path, fid, build, log, cancel)
+                summary.append(
+                    {"file": path.name, "variant_rows": records, "build": build}
+                )
     return summary
+
+
+def _write_variant_index(db, path, fid, build, log, cancel):
+    before = path.stat()
+    db.execute("DELETE FROM calls WHERE file_id=?", (fid,))
+    db.execute(
+        "UPDATE files SET index_state=?,call_count=0 WHERE id=?",
+        ("Incomplete", fid),
+    )
+    db.commit()
+    with path.open("rb") as stream:
+        compressed = stream.read(2) == b"\x1f\x8b"
+    op = gzip.open if compressed else open
+    records = 0
+    batch = []
+    samples = None
+    log("VCF indizieren: " + path.name + " · " + build)
+    with op(path, "rt", encoding="utf-8-sig", errors="strict") as f:
+        for line in f:
+            if cancel():
+                raise InterruptedError(
+                    "Source and already written subset remain marked separately."
+                )
+            if line.startswith("#CHROM\t"):
+                if samples is not None:
+                    raise ValueError("Repeated VCF column header.")
+                samples = line.rstrip("\r\n").split("\t")[9:]
+                continue
+            if line.startswith("#") or not line.strip():
+                continue
+            cols = line.rstrip().split("\t")
+            if samples is None or len(cols) < 8:
+                raise ValueError("Invalid VCF row or missing VCF column header.")
+            if samples and len(cols) != 9 + len(samples):
+                raise ValueError("VCF row does not match the declared sample columns.")
+            fmt = cols[8].split(":") if len(cols) > 8 else []
+            info = {
+                kv.split("=", 1)[0]: kv.split("=", 1)[1]
+                for kv in cols[7].split(";")
+                if "=" in kv
+            }
+            samplevalues = cols[9:] if samples else [""]
+            for i, raw in enumerate(samplevalues):
+                data = dict(zip(fmt, raw.split(":")))
+                batch.append(
+                    (
+                        fid,
+                        samples[i] if samples else "",
+                        build,
+                        cols[0],
+                        int(cols[1]),
+                        cols[3],
+                        cols[4],
+                        data.get("GT"),
+                        data.get("DP"),
+                        data.get("GQ"),
+                        cols[6],
+                        info.get("DP"),
+                    )
+                )
+            records += 1
+            if len(batch) >= 10000:
+                db.executemany(
+                    "INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    batch,
+                )
+                batch = []
+                db.execute(
+                    "UPDATE files SET call_count=? WHERE id=?",
+                    (records, fid),
+                )
+                db.commit()
+                if records % 100000 == 0:
+                    log("  " + str(records) + " Variantenzeilen gespeichert")
+    if samples is None:
+        raise ValueError("Missing VCF column header.")
+    if batch:
+        db.executemany("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", batch)
+    current = path.stat()
+    if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+        current.st_size,
+        current.st_mtime_ns,
+        current.st_ctime_ns,
+    ):
+        raise ValueError(
+            "VCF changed while indexing; restart after the file is stable."
+        )
+    db.execute(
+        "UPDATE files SET index_state=?,call_count=? WHERE id=?",
+        ("Complete", records, fid),
+    )
+    db.commit()
+    return records
 
 
 def new_person(label):
