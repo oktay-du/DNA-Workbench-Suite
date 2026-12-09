@@ -1,4 +1,4 @@
-import unittest, tempfile, json, os
+import unittest, tempfile, json, os, hashlib
 from pathlib import Path
 from unittest.mock import patch
 import result_cache as rc
@@ -46,6 +46,35 @@ class ResultCacheTests(unittest.TestCase):
             values or self.values,
             self.history if history is None else history,
         )
+
+    def test_fastp_jobs_seal_the_corrected_input_recipe(self):
+        for name in ("fastq_qc", "fastq_report"):
+            task = dict(self.task, id=name)
+            with self.subTest(task=name):
+                current = rc.fingerprint(self.root, "P1", task, self.values)
+                legacy = dict(current["state"])
+                legacy.pop("fastp_recipe")
+                old_key = hashlib.sha256(
+                    json.dumps(legacy, sort_keys=True, ensure_ascii=False).encode()
+                ).hexdigest()
+                (self.folder / "inputs.json").write_text(
+                    json.dumps(
+                        {
+                            "inputs": self.values,
+                            "result_identity": {"complete": True, "key": old_key},
+                        }
+                    )
+                )
+                history = [dict(self.history[0], task=name)]
+                self.assertFalse(
+                    rc.lookup(self.root, "P1", task, self.values, history)["verified"]
+                )
+                (self.folder / "inputs.json").write_text(
+                    json.dumps({"inputs": self.values, "result_identity": current})
+                )
+                self.assertTrue(
+                    rc.lookup(self.root, "P1", task, self.values, history)["verified"]
+                )
 
     def test_same_selection_reuses(self):
         self.assertTrue(self.lookup()["verified"])

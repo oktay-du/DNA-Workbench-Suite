@@ -47,6 +47,7 @@ MULTIQC_OUTPUT = (
     "--cl-config",
     "{output_fn_name: multiqc_report.html, data_dir_name: multiqc_data}",
 )
+FASTP_REPORT_NAME = {"fastq_qc": "fastp.json", "fastq_report": "fastq_quality.json"}
 FASTQ_REPORT_ONLY = (
     "--disable_adapter_trimming",
     "--disable_quality_filtering",
@@ -61,6 +62,28 @@ def reference_filename(path):
         if str(path).lower().endswith((".gz", ".bgz"))
         else "referenz.fa"
     )
+
+
+def fastq_suffix(source):
+    with Path(source).open("rb") as stream:
+        return ".gz" if stream.read(2) == b"\x1f\x8b" else ""
+
+
+def verify_fastp_report(path):
+    try:
+        with path.open("rb") as stream:
+            report = json.load(stream)
+        reads = report["summary"]["before_filtering"]["total_reads"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
+        raise RuntimeError(
+            "fastp did not produce a readable quality summary."
+        ) from error
+    if type(reads) is not int or reads < 0:
+        raise RuntimeError("fastp returned an invalid input read count.")
+    if reads == 0:
+        raise RuntimeError(
+            "fastp read zero FASTQ records. Check that the input is nonempty and has a supported FASTQ format."
+        )
 
 
 def vcf_mount(stem, source):
@@ -573,6 +596,16 @@ class Job:
                 replace_shell=kiri_pipeline,
             )
 
+        def fastp_input(key):
+            source = self.p(key)
+            suffix = fastq_suffix(v[key])
+            if source.endswith(".gz") == bool(suffix):
+                return source
+            # fastp chooses its reader by the lowercase .gz suffix.
+            alias = linux(self.folder / (key + ".fastq" + suffix))
+            cmd("ln", "-sfn", "--", source, alias)
+            return alias
+
         def prepared(source, name):
             target = self.o(name + ".vcf.gz")
             cmd(
@@ -689,7 +722,7 @@ class Job:
             args = [
                 "fastp",
                 "-i",
-                self.p("r1"),
+                fastp_input("r1"),
                 "-o",
                 self.o("gefiltert_R1.fastq.gz"),
                 "-h",
@@ -698,7 +731,7 @@ class Job:
                 self.o("fastp.json"),
             ]
             if v.get("r2"):
-                args += ["-I", self.p("r2"), "-O", self.o("gefiltert_R2.fastq.gz")]
+                args += ["-I", fastp_input("r2"), "-O", self.o("gefiltert_R2.fastq.gz")]
             cmd(*args, thread_options=("-w", threads))
         elif a in ["bam_qc", "deepvariant"]:
             source = self.p("bam")
@@ -900,8 +933,8 @@ class Job:
             cmd(
                 "fastp",
                 "--in1",
-                self.p("r1"),
-                *(["--in2", self.p("r2")] if v.get("r2") else []),
+                fastp_input("r1"),
+                *(["--in2", fastp_input("r2")] if v.get("r2") else []),
                 *FASTQ_REPORT_ONLY,
                 "--html",
                 self.o("fastq_quality.html"),
@@ -2245,8 +2278,7 @@ class Job:
             if self.v.get("r2"):
                 inputs["r2"] = "/read2"
             inputs = {
-                key: target
-                + (".gz" if self.v[key].lower().endswith((".gz", ".bgz")) else "")
+                key: target + fastq_suffix(self.v[key])
                 for key, target in inputs.items()
             }
             read1 = inputs["r1"]
@@ -2372,6 +2404,8 @@ class Job:
                 )
             elif action == "vep":
                 verify_vep_report(Path(staging) / "vep_annotation.vcf")
+            elif action in {"fastq_qc", "fastq_report"}:
+                verify_fastp_report(Path(staging) / FASTP_REPORT_NAME[action])
             for directory in directories:
                 (Path(staging) / directory).rename(self.out / directory)
             for path in outputs:
@@ -3175,6 +3209,11 @@ class Job:
                     )
                 elif self.task["action"] == "vep":
                     verify_vep_report(self.out / "vep_annotation.vcf")
+                elif action in {"fastq_qc", "fastq_report"}:
+                    name = (
+                        "fastp.json" if action == "fastq_qc" else "fastq_quality.json"
+                    )
+                    verify_fastp_report(self.out / name)
         else:
             self.windows()
         for entry in sources if self.task["action"] != "import" else []:

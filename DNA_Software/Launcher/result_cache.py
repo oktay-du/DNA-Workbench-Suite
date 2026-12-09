@@ -235,6 +235,9 @@ def fingerprint(root, person, task, values):
             json.dumps(task, sort_keys=True, ensure_ascii=False).encode()
         ).hexdigest(),
     }
+    if task["id"] in {"fastq_qc", "fastq_report"}:
+        # Earlier adapters could report zero input reads for valid compressed files.
+        data["fastp_recipe"] = 1
     return {
         "key": hashlib.sha256(
             json.dumps(data, sort_keys=True, ensure_ascii=False).encode()

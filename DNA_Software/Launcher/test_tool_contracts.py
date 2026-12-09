@@ -393,6 +393,10 @@ class Contracts(unittest.TestCase):
             "r2": str(self.root / "R 2.fastq"),
         }
 
+        raw = b"@fixture\nACGT\n+\nIIII\n"
+        Path(job.v["r1"]).write_bytes(gzip.compress(raw))
+        Path(job.v["r2"]).write_bytes(raw)
+
         def run(args, **kwargs):
             self.assertIn("--in1 /read1.gz", args[-1])
             self.assertIn("--in2 /read2", args[-1])
@@ -400,8 +404,10 @@ class Contracts(unittest.TestCase):
             staging = next(
                 p for p in self.root.iterdir() if p.is_dir() and p != job.out
             )
-            for filename in ("fastq_quality.html", "fastq_quality.json"):
-                (staging / filename).write_text("synthetic")
+            (staging / "fastq_quality.html").write_text("synthetic")
+            (staging / "fastq_quality.json").write_text(
+                '{"summary":{"before_filtering":{"total_reads":2}}}'
+            )
 
         with (
             patch.object(job, "log"),
@@ -468,6 +474,49 @@ class Contracts(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "at least 0"):
             variant_filter_options({"dp": -1})
+
+    def test_fastp_shell_uses_suffixes_that_match_streams(self):
+        from engine import Job, linux
+
+        reads = self.root / "read 1.fastq.BGZ"
+        mate = self.root / "read 2.fastq.gz"
+        raw = b"@fixture\nACGT\n+\nIIII\n"
+        reads.write_bytes(gzip.compress(raw))
+        mate.write_bytes(raw)
+        job = Job.__new__(Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.v = {"r1": str(reads), "r2": str(mate)}
+        for action in ("fastq_qc", "fastq_report"):
+            with self.subTest(action=action):
+                job.task = self.task(action)
+                script = job.shell()
+                self.assertIn("ln -sfn --", script)
+                line = next(
+                    line for line in script.splitlines() if line.startswith("fastp ")
+                )
+                self.assertIn(linux(job.folder / "r1.fastq.gz"), line)
+                self.assertIn(linux(job.folder / "r2.fastq"), line)
+                self.assertNotIn(linux(mate), line)
+
+    def test_fastp_rejects_zero_input_but_accepts_zero_retained_reads(self):
+        from engine import verify_fastp_report
+
+        report = self.root / "fastp.json"
+        report.write_text(
+            '{"summary":{"before_filtering":{"total_reads":4},'
+            '"after_filtering":{"total_reads":0}}}'
+        )
+        verify_fastp_report(report)
+        report.write_text('{"summary":{"before_filtering":{"total_reads":0}}}')
+        with self.assertRaisesRegex(RuntimeError, "zero FASTQ records"):
+            verify_fastp_report(report)
+        report.write_text('{"summary":{"before_filtering":{"total_reads":true}}}')
+        with self.assertRaisesRegex(RuntimeError, "invalid input read count"):
+            verify_fastp_report(report)
+        report.write_text('{"summary":')
+        with self.assertRaisesRegex(RuntimeError, "readable quality summary"):
+            verify_fastp_report(report)
 
     def test_fastq_mates_cannot_reference_the_same_file(self):
         from engine import Job
@@ -615,8 +664,10 @@ class Contracts(unittest.TestCase):
                 for path in self.root.iterdir()
                 if path.is_dir() and path != job.out
             )
-            for name in ("fastq_quality.html", "fastq_quality.json"):
-                (stage / name).write_text("synthetic")
+            (stage / "fastq_quality.html").write_text("synthetic")
+            (stage / "fastq_quality.json").write_text(
+                '{"summary":{"before_filtering":{"total_reads":2}}}'
+            )
 
         with (
             patch.object(job, "run_process", side_effect=run),
