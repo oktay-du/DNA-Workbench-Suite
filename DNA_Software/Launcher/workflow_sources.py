@@ -62,15 +62,25 @@ ROLES.update(
 
 
 def metadata(path):
+    import tool_contracts
+
     p = security_paths.local_path(path)
     kind = source_store.classify(p.name)
+    format_info = tool_contracts.probe(p)
+    detected = tool_contracts.logical_format(p, format_info)
+    if detected in {"VCF", "BCF", "BAM", "CRAM"}:
+        kind = detected
+    build = ""
     build_error = ""
     try:
-        build = source_store.build_hint(p, strict_variants=True)
+        if kind in {"VCF", "BCF"}:
+            from linux_helpers import detected_build
+
+            build = detected_build(p) or ""
+        elif kind not in {"BAM", "CRAM"}:
+            build = source_store.build_hint(p, strict_variants=True)
     except (OSError, ValueError, EOFError) as error:
-        build = ""
         build_error = str(error)
-    import tool_contracts
 
     out = {
         "path": str(p),
@@ -81,13 +91,13 @@ def metadata(path):
         "phased": False,
         "sv": False,
         "normalized": False,
-        **tool_contracts.probe(p),
+        **format_info,
     }
     if not p.is_file():
         return out
-    if kind == "VCF":
+    if kind == "VCF" and format_info["compression"] in {"none", "gzip", "bgzf"}:
         try:
-            op = gzip.open if p.name.lower().endswith((".gz", ".bgz")) else open
+            op = gzip.open if format_info["compression"] != "none" else open
             with op(p, "rt", encoding="utf-8-sig", errors="replace") as stream:
                 # Bounded read: never scan a whole genome in the dialog.
                 text = stream.read(262144)
@@ -137,7 +147,7 @@ def rank(row):
     )
 
 
-def compatible(row, role, task):
+def compatible(row, role, task, *, spec=None):
     if (
         not row.get("available", True)
         or row.get("qc_color") in ("red", "black")
@@ -148,15 +158,22 @@ def compatible(row, role, task):
     kind = row.get("kind")
     name = Path(row["path"]).name.lower()
     if task:
-        import tool_contracts, suite_api
+        import tool_contracts
 
-        spec = next((t for t in suite_api.CAT()["tasks"] if t["id"] == task), None)
+        if spec is None:
+            import suite_api
+
+            spec = next((t for t in suite_api.CAT()["tasks"] if t["id"] == task), None)
         key = next((k for k, v in ROLES.get(task, {}).items() if v == role), None)
         field = (
             next((f for f in spec["fields"] if f["key"] == key), None) if spec else None
         )
         if field:
-            meta = dict(row, **tool_contracts.probe(row["path"]))
+            meta = (
+                row
+                if "format_version_status" in row
+                else dict(row, **tool_contracts.probe(row["path"]))
+            )
             if not tool_contracts.evaluate(spec, field, row["path"], meta)["accepted"]:
                 return False
     if role == "provider_export":
@@ -376,6 +393,13 @@ def plan(root, pid, task, history, scope_ids=None):
         rows = [x for x in rows if x["id"] in scope_ids]
         history = []
     roles = ROLES.get(task, {})
+    spec = None
+    if roles:
+        import suite_api
+
+        spec = next(
+            (entry for entry in suite_api.CAT()["tasks"] if entry["id"] == task), None
+        )
     preferred = set()
     with closing(source_store.connect(pid, root=root)) as register, register:
         if register.execute(
@@ -454,6 +478,8 @@ def plan(root, pid, task, history, scope_ids=None):
         if row.get("available"):
             meta = metadata(row["path"])
             row.update({k: v for k, v in meta.items() if k not in ("build", "kind")})
+            if meta["format_version"] and meta["kind"] in {"VCF", "BCF", "BAM", "CRAM"}:
+                row["kind"] = meta["kind"]
             if meta["build"]:
                 row["build"] = meta["build"]
         candidates.append(row)
@@ -489,7 +515,7 @@ def plan(root, pid, task, history, scope_ids=None):
                 chosen[key] = str(found[0])
     for key, role in roles.items():
         good = sorted(
-            (x for x in candidates if compatible(x, role, task)),
+            (x for x in candidates if compatible(x, role, task, spec=spec)),
             key=lambda x: (
                 x["path"] not in preferred,
                 tuple(-v for v in rank(x)),
@@ -568,10 +594,8 @@ def plan(root, pid, task, history, scope_ids=None):
     if (
         builds
         and len(set(builds)) == 1
-        and any(
-            t["id"] == task and any(f["key"] == "build" for f in t["fields"])
-            for t in __import__("suite_api").CAT()["tasks"]
-        )
+        and spec is not None
+        and any(f["key"] == "build" for f in spec["fields"])
     ):
         chosen["build"] = builds[0]
     elif len(set(builds)) > 1:

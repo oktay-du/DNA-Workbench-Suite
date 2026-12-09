@@ -17,6 +17,9 @@ ACTIONS = {
 MAX_INVENTORY = 20000
 HASH_LIMIT = 1024 * 1024
 METADATA_LIMIT = 8 * 1024 * 1024
+APP_VERSION = json.loads(
+    Path(__file__).with_name("install-lock.json").read_text(encoding="utf-8")
+)["app_version"]
 
 
 def eligible(task):
@@ -40,6 +43,8 @@ def _file_state(path):
         ):
             raise ValueError("Cached file changed during inspection")
         data["sha256"] = hashlib.sha256(content).hexdigest()
+    else:
+        data["revision"] = [before.st_dev, before.st_ino, before.st_ctime_ns]
     return data
 
 
@@ -226,7 +231,8 @@ def fingerprint(root, person, task, values):
         }
     data = {
         "context": context,
-        "schema": 2,
+        "schema": 3,
+        "app_version": APP_VERSION,
         "person": person,
         "task": task["id"],
         "inputs": values,
@@ -262,7 +268,10 @@ def outputs_unchanged(folder, expected):
             for key in ("bytes", "mtime_ns")
         ):
             return False
-        if "sha256" in item and item["sha256"] != actual.get("sha256"):
+        if any(
+            key in item and item[key] != actual.get(key)
+            for key in ("sha256", "revision")
+        ):
             return False
     return True
 

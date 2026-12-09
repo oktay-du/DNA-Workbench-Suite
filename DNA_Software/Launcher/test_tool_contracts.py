@@ -346,6 +346,8 @@ class Contracts(unittest.TestCase):
         job.task = self.task("inspect")
         job.v = {"file": str(variant)}
         self.assertIn("bcftools stats", job.shell())
+        job.v["file"] = str(cram)
+        self.assertIn("samtools quickcheck -u -v", job.shell())
 
     def test_whatshap_repacks_only_ordinary_gzip_inputs(self):
         import engine
@@ -390,6 +392,8 @@ class Contracts(unittest.TestCase):
                         c.check_fastq_mates(first, second)
                 else:
                     c.check_fastq_mates(first, second)
+        first.write_bytes(b"@example/1\nAC\nGT\n+\nIIII\n")
+        c.check_fastq_mates(first, second)
 
     def test_opencravat_only_uses_the_bounded_mapper_for_small_batches(self):
         path = self.root / "variants.vcf.gz"
@@ -1520,7 +1524,7 @@ class Contracts(unittest.TestCase):
                         output = stage / name
                         output.parent.mkdir(exist_ok=True)
                         output.write_text(
-                            '{"TP-base":0,"TP-comp":0,"FP":0,"FN":0}'
+                            '{"TP-base":0,"TP-comp":0,"FP":0,"FN":0,"base cnt":0,"comp cnt":0}'
                             if name == "sv_vergleichsergebnis/summary.json"
                             else "synthetic"
                         )
@@ -1607,6 +1611,15 @@ class Contracts(unittest.TestCase):
         report = self.root / "report.json"
         report.write_text('{"TP-base":2,"TP-comp":2,"FP":false,"FN":0}')
         with self.assertRaisesRegex(RuntimeError, "summary is incomplete"):
+            verify_truvari_report(report)
+        report.write_text(
+            '{"TP-base":0,"TP-comp":0,"FP":0,"FN":1,"base cnt":1,"comp cnt":0}'
+        )
+        self.assertEqual(verify_truvari_report(report), (1, 0))
+        report.write_text(
+            '{"TP-base":0,"TP-comp":0,"FP":0,"FN":1,"base cnt":2,"comp cnt":0}'
+        )
+        with self.assertRaisesRegex(RuntimeError, "inconsistent variant counts"):
             verify_truvari_report(report)
         variants = self.root / "result.vcf"
         variants.write_bytes(self.vcf())

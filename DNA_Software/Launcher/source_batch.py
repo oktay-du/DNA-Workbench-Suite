@@ -30,7 +30,7 @@ def _batch_supported(roles):
 
 def groups(person, task):
     suite_api.checked_person(person)
-    _task(task)
+    spec = _task(task)
     roles = workflow_sources.ROLES.get(task, {})
     enabled = _batch_supported(roles)
     rows = source_store.listing(person)
@@ -70,7 +70,8 @@ def groups(person, task):
         except (ValueError, OSError):
             continue
         if any(
-            workflow_sources.compatible(meta, role, task) for role in roles.values()
+            workflow_sources.compatible(meta, role, task, spec=spec)
+            for role in roles.values()
         ):
             g["compatible"] += 1
     return {
@@ -121,7 +122,7 @@ def preview(r):
                 meta = dict(row, **workflow_sources.metadata(row["path"]))
             except (ValueError, OSError):
                 continue
-            if not workflow_sources.compatible(meta, role, task):
+            if not workflow_sources.compatible(meta, role, task, spec=spec):
                 continue
             seen.add(row["sha256"])
             values = dict(plan["inputs"])

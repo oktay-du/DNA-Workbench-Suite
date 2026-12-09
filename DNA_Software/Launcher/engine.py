@@ -438,9 +438,16 @@ def verify_truvari_report(path):
         ) from error
     if not isinstance(data, dict) or any(
         type(data.get(key)) is not int or data[key] < 0
-        for key in ("TP-base", "TP-comp", "FP", "FN")
+        for key in ("TP-base", "TP-comp", "FP", "FN", "base cnt", "comp cnt")
     ):
         raise RuntimeError("Truvari match summary is incomplete or invalid.")
+    base_count, comparison_count = data["base cnt"], data["comp cnt"]
+    if (
+        base_count != data["TP-base"] + data["FN"]
+        or comparison_count != data["TP-comp"] + data["FP"]
+    ):
+        raise RuntimeError("Truvari reported inconsistent variant counts.")
+    return base_count, comparison_count
 
 
 def verify_vep_report(path):
@@ -921,7 +928,7 @@ class Job:
                 lines.append("bcftools view -h " + Q(source) + " > vcf_header.txt")
                 lines.append("bcftools stats " + Q(source) + " > vcf_statistik.txt")
             elif kind in {"BAM", "CRAM"}:
-                cmd("samtools", "quickcheck", "-v", source)
+                cmd("samtools", "quickcheck", "-u", "-v", source)
                 lines.append(
                     "samtools view -H " + Q(source) + " > alignment_header.txt"
                 )
@@ -1883,7 +1890,13 @@ class Job:
                     "OpenCRAVAT completed without reportable variants. See the converter log."
                 )
         elif action == "truvari":
-            verify_truvari_report(folder / "sv_vergleichsergebnis/summary.json")
+            base, comparison = verify_truvari_report(
+                folder / "sv_vergleichsergebnis/summary.json"
+            )
+            if not base or not comparison:
+                self.log(
+                    f"Truvari accepted {base} baseline variants and {comparison} comparison variants under its filters."
+                )
         elif action == "vep":
             verify_vep_report(folder / "vep_annotation.vcf")
         elif action in FASTP_REPORT_NAME:
@@ -2472,7 +2485,7 @@ class Job:
             elif kind in {"BAM", "CRAM"}:
                 names = ["alignment_header.txt"]
                 command = (
-                    "samtools quickcheck -v /input && "
+                    "samtools quickcheck -u -v /input && "
                     "samtools view -H /input > alignment_header.txt"
                 )
             else:

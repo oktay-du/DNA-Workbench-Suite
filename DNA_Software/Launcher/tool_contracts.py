@@ -105,6 +105,7 @@ def sequence_format(path):
 
 def check_fastq_mates(read1, read2):
     """Check ordinary paired-end naming on a bounded prefix before starting a job."""
+    unrecognized = object()
 
     def read_name(stream):
         limit = 1024 * 1024
@@ -123,7 +124,7 @@ def check_fastq_mates(read1, read2):
                 len(line) == limit for line in (header, sequence, separator, quality)
             )
         ):
-            raise ValueError("The paired FASTQ prefix contains an incomplete record.")
+            return unrecognized
         name = fields[0]
         if name.endswith((b"/1", b"/2")):
             return name[:-2], name[-1:]
@@ -144,6 +145,9 @@ def check_fastq_mates(read1, read2):
             )
         for index in range(1, 129):
             left, right = map(read_name, streams)
+            if left is unrecognized or right is unrecognized:
+                # Leave nonstandard record shapes to the selected tool's parser.
+                return
             if left is None or right is None:
                 if left != right:
                     raise ValueError(

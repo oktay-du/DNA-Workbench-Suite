@@ -199,6 +199,10 @@ class ResultCacheTests(unittest.TestCase):
         self.task["method_version"] = "2"
         self.assertFalse(self.lookup()["verified"])
 
+    def test_application_update_does_not_reuse_an_old_tool_run(self):
+        with patch.object(rc, "APP_VERSION", "next fixture release"):
+            self.assertFalse(self.lookup()["verified"])
+
     def test_actions_not_reused(self):
         self.task["id"] = "import"
         self.assertEqual(self.lookup()["status"], "action")
@@ -216,6 +220,16 @@ class ResultCacheTests(unittest.TestCase):
         path.write_text("edited")
         os.utime(path, ns=(changed.st_atime_ns, changed.st_mtime_ns))
         self.assertFalse(self.lookup()["verified"])
+
+    def test_replaced_large_output_with_old_timestamp_is_not_reused(self):
+        path = self.folder / "Results/report.txt"
+        with patch.object(rc, "HASH_LIMIT", 1):
+            before = rc._file_state(path)
+            replacement = path.with_suffix(".replacement")
+            replacement.write_bytes(b"!" * before["bytes"])
+            os.utime(replacement, ns=(before["mtime_ns"], before["mtime_ns"]))
+            replacement.replace(path)
+            self.assertFalse(rc.outputs_unchanged(self.folder, {path.name: before}))
 
     def test_added_output_is_not_attributed_to_the_old_analysis(self):
         (self.folder / "Results/added.txt").write_text("added")

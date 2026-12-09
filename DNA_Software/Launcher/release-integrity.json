@@ -123,7 +123,7 @@
     },
     {
       "path": "DNA_Software/Launcher/engine.py",
-      "sha256": "35800942e9b89376a5a18bb2e1d6347bf6a8f56e49a68532eb2ca43d7b16fa14"
+      "sha256": "9070cccea448fa2b21b6868283a6c71813e1ef1ac967e2f1d5035a6a3ff04731"
     },
     {
       "path": "DNA_Software/Launcher/inspector.py",
@@ -383,7 +383,7 @@
     },
     {
       "path": "DNA_Software/Launcher/source_batch.py",
-      "sha256": "e9f85292045dfa93bdf91013de88951d54778c0cc525853c419a98bb7bb38047"
+      "sha256": "8a52ccac623ee577d54bd27d7d8a9ed85bd071cd7bc1f3efb5b76df8d4476a45"
     },
     {
       "path": "DNA_Software/Launcher/research_synthesis.py",
@@ -415,11 +415,11 @@
     },
     {
       "path": "DNA_Software/Launcher/tool_contracts.py",
-      "sha256": "b5233ac57c745b2d85a8f2319593598907fab63d61cca62549f78a2fe4c839cd"
+      "sha256": "7c97115fc36a9bd578828f9234cafd2fa0cb0b7454ddb0b1ba33c972313adbf9"
     },
     {
       "path": "DNA_Software/Launcher/test_tool_contracts.py",
-      "sha256": "9027a2c0b8998db8dfeb1d7123e057ae393e01fcaebfb0f9113f79f186ffce03"
+      "sha256": "7f4c03e74e796df9599e5736885dad6a796e50f9b0f10691a823e6cb562beb09"
     },
     {
       "path": "DNA_Software/Launcher/TOOL_FORMATS.md",
@@ -427,7 +427,7 @@
     },
     {
       "path": "DNA_Software/Launcher/tool_inputs.py",
-      "sha256": "16ba5993ce89ab065ce2566ce462bc25347071034735b36308374769fa64f472"
+      "sha256": "fdc86bf6e0be052de9762d126d444a527921c48587ceb564e7752cf9ca461e5a"
     },
     {
       "path": "DNA_Software/Launcher/tool-wizard.js",
@@ -635,19 +635,19 @@
     },
     {
       "path": "DNA_Software/Launcher/result_cache.py",
-      "sha256": "fe6674319fc2d75a3f9ea59a4d8720528171bd6fbb432a5535247ea08f9f08d7"
+      "sha256": "1dd128f717fd7414e8a69e7522b007f684bbc85640a74d4a031aee7d273cd3ab"
     },
     {
       "path": "DNA_Software/Launcher/test_result_cache.py",
-      "sha256": "fd7e4ca8a4ac67bd70de439b90ceb3def3182e684335bf52575cd2c92b848d28"
+      "sha256": "db972a004d0aee1d97510c657980833c1ae0d76c9808570c1c4c76b7b81991e3"
     },
     {
       "path": "DNA_Software/Launcher/workflow_sources.py",
-      "sha256": "f489d54a564bbcb3099404a1d2efaba0eb1843625a936b6ba4b26f04a705f600"
+      "sha256": "50be29930f483484c91a4726949ce8a9bb16d4506799af933dfaaff65dc637ff"
     },
     {
       "path": "DNA_Software/Launcher/test_workflow_sources.py",
-      "sha256": "46dd1f2237bae2e2beef2cc9a9aea8d2c740ad8311df05a29a7ccd8cee817b94"
+      "sha256": "240b010a86908e5869988ee0dd92f3bcc7593a839c8a06dc40958d0f1db475ef"
     },
     {
       "path": "DNA_Software/Launcher/PROFILE_SOURCES_AND_RESULTS.md",

@@ -199,7 +199,9 @@ def prepare(r):
                 if (
                     role
                     and not (role in ("r1", "r2") and row["kind"] == "FASTQ")
-                    and not workflow_sources.compatible(row, role, compatibility_task)
+                    and not workflow_sources.compatible(
+                        row, role, compatibility_task, spec=task
+                    )
                 ):
                     errors.append(
                         {

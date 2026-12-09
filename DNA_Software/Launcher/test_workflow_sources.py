@@ -224,6 +224,27 @@ class WorkflowSourcesTests(unittest.TestCase):
         compressed.write_bytes(gzip.compress(path.read_bytes()))
         self.assertEqual(ws.metadata(compressed)["sample_names"], ["S0"])
 
+    def test_planner_reuses_actual_compression_header_and_catalog_per_request(self):
+        import gzip, suite_api, tool_contracts
+
+        row = self.file("export.txt", samples=2)
+        path = Path(row["path"])
+        path.write_bytes(gzip.compress(path.read_bytes()))
+        row["kind"] = "Raw data / text"
+        row["build"] = "Unknown"
+        detected = ws.metadata(path)
+        self.assertEqual(detected["kind"], "VCF")
+        self.assertEqual(detected["build"], "GRCh38")
+        self.assertEqual(detected["sample_names"], ["S0", "S1"])
+        with (
+            patch.object(tool_contracts, "probe", wraps=tool_contracts.probe) as probe,
+            patch.object(suite_api, "CAT", wraps=suite_api.CAT) as catalog,
+        ):
+            planned = self.plan("kinship")
+        self.assertEqual(planned["inputs"]["vcf"], str(path))
+        self.assertEqual(probe.call_count, 1)
+        self.assertEqual(catalog.call_count, 1)
+
     def test_raw_vcf_not_suggested_as_normalized(self):
         self.file("raw.vcf")
         self.assertNotIn("a", self.plan("conflicts")["inputs"])
