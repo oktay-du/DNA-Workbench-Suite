@@ -1,5 +1,5 @@
 {
-  "version": "2.1.3",
+  "version": "2.1.4",
   "files": [
     {
       "path": "requirements-desktop.txt",
@@ -179,7 +179,7 @@
     },
     {
       "path": "DNA_Software/Launcher/install-lock.json",
-      "sha256": "1324718d623d97167fef2cf296f1cc0af6c71ebbfb5f32c1a90a8f93b3665cc8"
+      "sha256": "9a3285f296dfe543e4a92f577d69645586a8ca8dade8379cf4e09655b5db6319"
     },
     {
       "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -859,7 +859,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "6ecca9c5e9696e9d406e5a55dc3f4fdb4c6bf59b95b54a6a92b0898e10cd5d12"
+      "sha256": "9b131fa2cece75261bc600650c6412c215c1d2462abb2f13134a06aa92bd6080"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -1160,6 +1160,26 @@
     {
       "path": "crates/dna-cli/src/workbench.rs",
       "sha256": "ca8263dacd8df39617f7daf4d470eafa662303d901b8036fd2838b8b5e4cbcba"
+    },
+    {
+      "path": "apps/web/dist/assets/main.js",
+      "sha256": "5a10450864342f7d01d30132778065240e53bf4b257acda425ad028ef86f0d6e"
+    },
+    {
+      "path": "apps/web/dist/assets/main.css",
+      "sha256": "825b5984b1b64dd9b5c58134311e1729d668d2fbab8da5a1866c70af821623d0"
+    },
+    {
+      "path": "apps/web/dist/assets/dist-js.js",
+      "sha256": "6af28d4672b3d58c19cb2a259ce2e0f02f8856f92a63866ce95fff4adaddb99f"
+    },
+    {
+      "path": "bin/dna-workbench.exe",
+      "sha256": "a665409dde9af4574eb9cabf26dc54b272ec17dea243d280b76b0ef5a9856292"
+    },
+    {
+      "path": "bin/dna-report-meta.exe",
+      "sha256": "68ec17b96d50ba71edc83e628a9ae0e501414b148745e78fb1beb28c4166ac30"
     },
     {
       "path": "DNA_Software/Launcher/Locales/languages.json",
