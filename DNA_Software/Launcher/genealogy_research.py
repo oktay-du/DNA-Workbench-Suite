@@ -65,11 +65,13 @@ def parse(text):
                 raise ValueError("Missing or duplicate identifier.")
             p = {"xref": xref, "name": "Unbenannt", "sex": "", "birth": "", "death": ""}
             event = ""
+            name_found = False
             for level, tag, value in record["lines"]:
                 if level == 1:
                     event = tag
-                    if tag == "NAME":
+                    if tag == "NAME" and value and not name_found:
                         p["name"] = value[:300]
+                        name_found = True
                     elif tag == "SEX":
                         p["sex"] = value[:10]
                 elif level == 2 and tag == "DATE" and event in ("BIRT", "DEAT"):
@@ -117,7 +119,7 @@ def parse(text):
 
     for node in people:
         visit(node)
-    return list(people.values()), list(set(parents)), sorted(set(warnings))
+    return list(people.values()), list(dict.fromkeys(parents)), sorted(set(warnings))
 
 
 def import_file(r):
@@ -238,6 +240,7 @@ def compute_mrca(r):
         key=lambda n: (
             aa[n]["distance"] + bb[n]["distance"],
             max(aa[n]["distance"], bb[n]["distance"]),
+            n,
         ),
     )
     out = [
@@ -259,8 +262,12 @@ def compute_mrca(r):
 
 def compute_mini_export():
     with family.connect() as db:
+        db.execute("BEGIN")
         people = [dict(r) for r in db.execute("SELECT * FROM people ORDER BY id")]
-        links = [dict(r) for r in db.execute("SELECT * FROM links")]
+        links = db.execute(
+            "SELECT a, b, kind FROM links WHERE kind IN ('mother', 'father') "
+            "ORDER BY b, kind, a"
+        ).fetchall()
     ids = {p["id"]: "@I" + str(i + 1) + "@" for i, p in enumerate(people)}
     text = [
         "0 HEAD",
@@ -271,23 +278,30 @@ def compute_mini_export():
         "1 CHAR UTF-8",
     ]
     children = collections.defaultdict(dict)
-    for link in links:
-        if link["kind"] in ("mother", "father"):
-            children[link["b"]][link["kind"]] = link["a"]
+    for parent, child, role in links:
+        if parent in ids and child in ids:
+            children[child][role] = parent
     groups = collections.defaultdict(list)
     for child, roles in children.items():
         groups[(roles.get("father", ""), roles.get("mother", ""))].append(child)
     fams = {key: "@F" + str(i + 1) + "@" for i, key in enumerate(groups)}
+    child_family = {}
+    parent_families = collections.defaultdict(list)
+    for key, kids in groups.items():
+        fid = fams[key]
+        child_family.update((child, fid) for child in kids)
+        for parent in dict.fromkeys(key):
+            if parent:
+                parent_families[parent].append(fid)
     for p in people:
+        person = p["id"]
         name = re.sub(r"[\r\n\x00-\x1f]", " ", p["label"]).replace("@", "(at)")
-        text += ["0 " + ids[p["id"]] + " INDI", "1 NAME " + name]
+        text += ["0 " + ids[person] + " INDI", "1 NAME " + name]
         if p["synthetic"]:
             text += ["1 NOTE Empty or hypothetical profile; no measured DNA implies."]
-        for key, kids in groups.items():
-            if p["id"] in kids:
-                text += ["1 FAMC " + fams[key]]
-            if p["id"] in key:
-                text += ["1 FAMS " + fams[key]]
+        if person in child_family:
+            text.append("1 FAMC " + child_family[person])
+        text.extend("1 FAMS " + fid for fid in parent_families.get(person, ()))
     for (father, mother), kids in groups.items():
         text += ["0 " + fams[(father, mother)] + " FAM"]
         if father:

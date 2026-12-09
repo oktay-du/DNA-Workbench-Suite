@@ -251,11 +251,11 @@
     },
     {
       "path": "DNA_Software/Launcher/genealogy_research.py",
-      "sha256": "4329bf81671dde072f73acff206eda68dececa9d90e421e5af609bad774cb059"
+      "sha256": "a5491bd450dda894c1b7c1e89f8ae56aba03924ecf9aad0cdc179f9433923d5f"
     },
     {
       "path": "DNA_Software/Launcher/test_matching.py",
-      "sha256": "0fe7539f1f9d78157adfa6b68c2c9e80db1fe40ee4e7380b62da27897f4d3701"
+      "sha256": "15d08b610d5ed46feefcffd92e3fd3c2e6456ece8b28eec49c9921e85df8bf15"
     },
     {
       "path": "DNA_Software/Launcher/DNA_COMPARISONS.md",

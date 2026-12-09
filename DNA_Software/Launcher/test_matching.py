@@ -97,6 +97,20 @@ class ResearchTests(unittest.TestCase):
                 "0 HEAD\n0 @I1@ INDI\n0 @F@ FAM\n1 HUSB @I1@\n1 CHIL @I1@\n0 TRLR"
             )
 
+    def test_gedcom_primary_name_and_stable_sibling_family(self):
+        family.add_link("a", "b", "father")
+        family.add_link("a", "c", "father")
+        with family.connect() as db:
+            db.execute("INSERT INTO links VALUES('deleted','c','mother','older data')")
+        text = ged.compute_mini_export()["text"]
+        self.assertEqual(text, ged.compute_mini_export()["text"])
+        self.assertEqual(text.count("1 FAMC @F1@"), 2)
+        self.assertEqual(text.count("1 FAMS @F1@"), 1)
+        primary_first = text.replace("1 NAME a\n", "1 NAME Primary\n1 NAME Alternate\n")
+        people, edges, _ = ged.parse(primary_first)
+        self.assertEqual(people[0]["name"], "Primary")
+        self.assertEqual(len(edges), 2)
+
     def test_http_token_assets_and_feature_registry(self):
         server = family.ThreadingHTTPServer(("127.0.0.1", 0), family.Handler)
         server.token = "test-token"
