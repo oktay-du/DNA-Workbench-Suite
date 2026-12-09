@@ -297,12 +297,9 @@ def _read_current_index(path, person, revision, match, count):
     return None
 
 
-def _search_index(path, person, read_document, match, count):
+def _search_index(path, person, read_revision, read_document, match, count):
     if path is not None and path.is_file():
-        document = read_document()
-        indexed = _read_current_index(
-            path, person, str(document.get("revision") or ""), match, count
-        )
+        indexed = _read_current_index(path, person, read_revision(), match, count)
         if indexed is not None:
             return indexed
     with _connect(path) as db:
@@ -326,14 +323,23 @@ def search(root, person, query, limit=8, backend=None, store=None):
         ) from error
     path = _index_path(root, person)
     match = _fts_query(text)
+    selected = report_metadata.reader_backend(backend)
 
     def read_document():
         return report_meta_access.cached_read(
-            root, person, backend=backend, store=store
+            root, person, backend=selected, store=store
         )
 
+    def read_revision():
+        if selected == "rust":
+            # A caller requesting Rust must still receive its explicit reader errors.
+            return str(read_document().get("revision") or "")
+        return report_meta_access.revision(root, person)
+
     try:
-        info, hits = _search_index(path, person, read_document, match, count)
+        info, hits = _search_index(
+            path, person, read_revision, read_document, match, count
+        )
         index_storage = "disk"
     except sqlite3.DatabaseError as error:
         primary_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
@@ -341,7 +347,9 @@ def search(root, person, query, limit=8, backend=None, store=None):
             raise
         # Report files are authoritative. Keep the damaged index intact and
         # answer from an isolated, temporary index for this profile.
-        info, hits = _search_index(None, person, read_document, match, count)
+        info, hits = _search_index(
+            None, person, read_revision, read_document, match, count
+        )
         index_storage = "memory"
     return {
         "schema": 1,

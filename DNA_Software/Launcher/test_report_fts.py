@@ -118,6 +118,27 @@ class ReportFtsTests(unittest.TestCase):
                 )
         self.assertEqual(result["hits"][0]["job"], "job_a")
 
+    def test_existing_index_search_avoids_rebuilding_uncached_report_metadata(self):
+        store = report_meta_access.ReportMetaCache(max_entry_bytes=0)
+        options = {"backend": "python", "store": store}
+        first = report_fts.search(self.root, "Alex", "vcf_qc", **options)
+        with patch.object(
+            report_metadata, "read", side_effect=AssertionError("reader called")
+        ):
+            repeated = report_fts.search(self.root, "Alex", "vcf_qc", **options)
+        self.assertEqual(repeated["hits"], first["hits"])
+        self.assertEqual(repeated["revision"], first["revision"])
+
+    def test_explicit_rust_search_preserves_reader_errors_with_an_existing_index(self):
+        report_fts.sync(self.root, "Alex", backend="python", store=self.store)
+        with patch.object(report_metadata, "binary_path", return_value=None):
+            with self.assertRaisesRegex(
+                report_metadata.ReportMetaError, "Rust report reader is not installed"
+            ):
+                report_fts.search(
+                    self.root, "Alex", "vcf_qc", backend="rust", store=self.store
+                )
+
     def test_drop_removes_profile_database(self):
         report_fts.sync(self.root, "Alex", backend="python", store=self.store)
         path = report_fts.db_path(self.root, "Alex")
