@@ -101,6 +101,20 @@ class ReportModelTests(unittest.TestCase):
         self.assertEqual(done["adapter"], "injected-completer")
         self.assertGreaterEqual(done.get("timing_ms", 0), 0)
 
+    def test_report_list_reads_profile_metadata_without_starting_the_model(self):
+        with patch.object(report_model, "model_status", side_effect=AssertionError):
+            events = report_model.stream(
+                self.root,
+                "Alex",
+                "List the report ID and task in one sentence.",
+                backend="python",
+                store=self.store,
+            )
+        self.assertEqual(events[-1]["kind"], "report_metadata")
+        self.assertEqual(events[-1]["adapter"], "local-report-metadata")
+        self.assertIn("job_a (vcf_qc)", events[-1]["answer"])
+        self.assertNotIn("job_r", str(events))
+
     def test_local_model_context_is_bounded_and_keeps_the_requested_job(self):
         reports = [
             {

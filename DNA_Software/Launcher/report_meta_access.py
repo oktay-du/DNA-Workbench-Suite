@@ -240,7 +240,17 @@ def ask(root, person, question, backend=None, store=None):
     }
 
 
-def stream_events(root, person, question, backend=None, store=None, cancel=None):
+def stream_events(
+    root,
+    person,
+    question,
+    backend=None,
+    store=None,
+    cancel=None,
+    *,
+    document=None,
+    metadata_only=False,
+):
     """Stream a local test-adapter answer grounded in one profile's reports.
 
     The adapter sees only the already loaded sources. It cannot run commands.
@@ -252,7 +262,9 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
     if cancel is not None and cancel.is_set():
         yield {"event": "cancelled", "person": person, "confirmed": False}
         return
-    document = cached_read(root, person, backend=backend, store=store)
+    if document is None:
+        document = cached_read(root, person, backend=backend, store=store)
+    adapter = "local-report-metadata" if metadata_only else "local-test-adapter"
     sources = [
         {
             "person": person,
@@ -261,11 +273,12 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
             "completed": report.get("completed"),
         }
         for report in document.get("reports") or []
+        if report.get("person", person) == person
     ]
     yield {
         "event": "start",
         "person": person,
-        "adapter": "local-test-adapter",
+        "adapter": adapter,
         "cache": document.get("cache"),
         "revision": document.get("revision"),
         "confirmed": False,
@@ -280,7 +293,13 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
     words = []
     if sources:
         words.append(
-            "Unconfirmed guess based on local report metadata for " + person + "."
+            (
+                "Completed local report records for "
+                if metadata_only
+                else "Unconfirmed guess based on local report metadata for "
+            )
+            + person
+            + "."
         )
         for source in sources:
             words.append(
@@ -288,7 +307,13 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
             )
     else:
         words.append(
-            "Unconfirmed guess: no completed local report metadata for " + person + "."
+            (
+                "No completed local report metadata for "
+                if metadata_only
+                else "Unconfirmed guess: no completed local report metadata for "
+            )
+            + person
+            + "."
         )
     words.append("This is not a diagnosis and not a confirmed fact.")
     pieces = []
@@ -307,11 +332,11 @@ def stream_events(root, person, question, backend=None, store=None, cancel=None)
         "person": person,
         "answer": "".join(pieces),
         "sources": sources,
-        "adapter": "local-test-adapter",
+        "adapter": adapter,
         "cache": document.get("cache"),
         "revision": document.get("revision"),
         "confirmed": False,
-        "kind": "model_guess",
+        "kind": "report_metadata" if metadata_only else "model_guess",
         "actions": [],
     }
 

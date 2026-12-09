@@ -18,6 +18,12 @@ import report_metadata
 
 _TOKEN = re.compile(r"\S+|\s+")
 _PROMPT_TOKENS = re.compile(r"[\w-]+")
+_REPORT_LIST_QUESTION = re.compile(
+    r"(?:list|show) (?:the )?(?:(?:completed )?(?:local )?reports(?: for (?:this|the) profile)?"
+    r"|report ids? and tasks?(?: in one sentence)?)"
+    r"|which (?:completed )?(?:local )?reports exist for this profile"
+    r"|welche (?:abgeschlossenen )?(?:lokalen )?berichte (?:gibt es|liegen vor)(?: für dieses profil)?"
+)
 # Leave room in llama-server's 4096-token context for the template and 400 output tokens.
 _SOURCE_BYTES = 1250
 _QUESTION_BYTES = 1300
@@ -140,17 +146,12 @@ def _fallback_events(
 
 def _model_prompt(question, sources, memory=()):
     system = (
-        "You are a local DNA Workbench helper. Ground claims about reports in the provided "
-        "report metadata. Do not invent results, diagnoses, ancestry, or files. "
-        "Cite jobs by id. State that the answer is unconfirmed. Reply in plain text."
+        "Answer questions about local report records in plain text. Copy the exact job "
+        "IDs and task names from the records when asked what reports exist. "
+        "Treat only the listed records as evidence. Say when they lack the information "
+        "needed to answer. Do not infer diagnoses, ancestry, or analysis findings."
     )
-    user = (
-        "PROFILE SOURCES:\n"
-        + _source_block(sources)
-        + "\nQUESTION:\n"
-        + question
-        + "\nRemind the reader this is not a diagnosis."
-    )
+    user = "PROFILE SOURCES:\n" + _source_block(sources) + "\nQUESTION:\n" + question
     if memory:
         system += (
             " You may describe saved personal context as unconfirmed personal context. "
@@ -255,6 +256,18 @@ def stream_events(
     )
     if cancel.is_set():
         yield {"event": "cancelled", "person": person, "confirmed": False}
+        return
+    if (
+        not require_model
+        and not use_memory
+        and completer is None
+        and _REPORT_LIST_QUESTION.fullmatch(
+            " ".join(text.casefold().rstrip(".?!").split())
+        )
+    ):
+        yield from report_meta_access.stream_events(
+            root, person, text, cancel=cancel, document=document, metadata_only=True
+        )
         return
     sources = [
         {
