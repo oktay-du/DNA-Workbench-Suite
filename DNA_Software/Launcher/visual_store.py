@@ -1,5 +1,6 @@
 """Versioned display inputs; never infer phenotype or ancestry from a name."""
 
+from contextlib import closing
 import datetime, hashlib, math, secrets
 import portable_json as json
 import family
@@ -163,17 +164,22 @@ def save(r):
     return {"id": id, "sha256": sha}
 
 
-def listing(person=None):
-    with family.connect() as db:
+def listing(person=None, *, limit=-1):
+    with closing(family.connect()) as db, db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS visual_results(id TEXT PRIMARY KEY,person TEXT,payload TEXT,sha256 TEXT,created TEXT)"
         )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS visual_results_person_created ON visual_results(person,created DESC)"
+        )
         if person is None:
-            rows = db.execute("SELECT * FROM visual_results ORDER BY created DESC")
+            rows = db.execute(
+                "SELECT * FROM visual_results ORDER BY created DESC LIMIT ?", (limit,)
+            )
         else:
             rows = db.execute(
-                "SELECT * FROM visual_results WHERE person=? ORDER BY created DESC",
-                (person,),
+                "SELECT * FROM visual_results WHERE person=? ORDER BY created DESC LIMIT ?",
+                (person, limit),
             )
         return [
             dict(

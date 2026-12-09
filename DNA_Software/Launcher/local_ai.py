@@ -404,7 +404,7 @@ def start_server(binary, device, *, cancelled):
 def evidence(pid, query=""):
     suite_api.checked_person(pid)
     files = source_store.listing(pid)
-    results = [x for x in visual_store.listing() if x.get("person") == pid]
+    results = visual_store.listing(pid, limit=8)
     reports = [x.get("data", x) for x in results]
     import person_profile
 
@@ -439,19 +439,19 @@ def evidence(pid, query=""):
                     "profile",
                 )
             }
-            for x in files
-        ][:40],
+            for x in files[:40]
+        ],
         "ancestry_results": [
             {k: x.get(k) for k in ("provider", "model", "version", "regions", "traits")}
             for x in reports
-        ][-8:],
+        ],
         "jobs": [
             {
                 k: x.get(k)
                 for k in ("job", "task", "title", "status", "error", "finished")
             }
-            for x in suite_api.jobs(pid)
-        ][:12],
+            for x in suite_api.jobs(pid)[:12]
+        ],
         "limits": [
             "No country inference from names or raw file size.",
             "No clinical diagnoses or complete-genome guarantees.",
@@ -514,9 +514,9 @@ def chat(r):
     pid = suite_api.checked_person(r["person"])
     message = str(r.get("message", "")).strip()[:2000]
     language = r.get("language", "en")
-    context = evidence(pid, message)
     if not message:
         raise ValueError("Nachricht eingeben / enter a message.")
+    context = evidence(pid, message)
     query = message.casefold()
     # Factual retrieval works without the optional model and never invents a diagnosis.
     docs = context.get(

@@ -203,7 +203,7 @@ def fingerprint(root, person, task, values):
                 for k, v in person_profile.read(person).items()
                 if k in ("name", "residence", "birth_date")
             },
-            "visual": [r for r in visual_store.listing() if r["person"] == person],
+            "visual": visual_store.listing(person),
             "documents": [
                 {k: r.get(k) for k in ("id", "sha256", "status", "updated")}
                 for r in profile_documents.listing(person)
@@ -215,7 +215,7 @@ def fingerprint(root, person, task, values):
         import visual_store, person_profile, workflows
 
         context = {
-            "ancestry": [r for r in visual_store.listing() if r["person"] == person],
+            "ancestry": visual_store.listing(person),
             "profile": {
                 k: v
                 for k, v in person_profile.read(person).items()

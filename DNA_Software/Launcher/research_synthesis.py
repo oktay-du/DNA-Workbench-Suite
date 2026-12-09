@@ -130,7 +130,7 @@ def build(person, out, log=print):
         if d["kind"] != "calculated_research"
         and "research_synthesis" not in d.get("provider", "")
     ]
-    visual = [r for r in visual_store.listing() if r["person"] == person]
+    visual = visual_store.listing(person)
     jobs = []
     base = source_store.ROOT / "Projects/Launcher" / person
     for sf in sorted(

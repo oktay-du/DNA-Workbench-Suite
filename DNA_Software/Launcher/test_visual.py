@@ -45,6 +45,29 @@ class VisualTests(unittest.TestCase):
         self.assertEqual(rows[0]["data"]["person"], "DEMO")
         self.assertEqual(rows[0]["sha256"], rows[1]["sha256"])
 
+    def test_visual_listing_limits_rows_for_one_profile_before_json_parsing(self):
+        visual_store.save(self.r)
+        with family.connect() as db:
+            db.execute(
+                "INSERT INTO visual_results VALUES(?,?,?,?,?)",
+                ("foreign", "OTHER", "not JSON", "irrelevant", "2099-01-01"),
+            )
+            for number in range(12):
+                db.execute(
+                    "INSERT INTO visual_results VALUES(?,?,?,?,?)",
+                    (
+                        f"result_{number}",
+                        "DEMO",
+                        "{}",
+                        "fixture",
+                        f"2090-01-{number + 1:02d}",
+                    ),
+                )
+        rows = visual_store.listing("DEMO", limit=8)
+        self.assertEqual(
+            [row["id"] for row in rows], [f"result_{i}" for i in range(11, 3, -1)]
+        )
+
     def test_bad_probability_rejected(self):
         self.r["traits"]["eyes"]["probabilities"]["brown"] = 0.9
         with self.assertRaises(ValueError):

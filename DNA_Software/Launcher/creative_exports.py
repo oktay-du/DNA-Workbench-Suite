@@ -466,7 +466,7 @@ def avatar_pack(person, inputs, out, log=print):
     mime, encoded = p["photo"].split(";base64,")
     name = "reference-photo." + ("png" if mime.endswith("png") else "jpg")
     (out / name).write_bytes(base64.b64decode(encoded))
-    reports = [x for x in visual_store.listing() if x.get("person") == person]
+    reports = visual_store.listing(person)
     selected = []
     for row in reports:
         d = row.get("data", row)

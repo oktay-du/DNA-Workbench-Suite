@@ -10,11 +10,7 @@ def ancestry(person):
     import visual_store
 
     return next(
-        (
-            r
-            for r in visual_store.listing()
-            if r["person"] == person and r.get("data", {}).get("regions")
-        ),
+        (r for r in visual_store.listing(person) if r.get("data", {}).get("regions")),
         None,
     )
 
