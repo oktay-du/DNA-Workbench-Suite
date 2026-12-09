@@ -263,8 +263,51 @@ class VisualToolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"matching \.gzi"):
             vis.reference_files(p)
         index = Path(str(p) + ".gzi")
+        index.write_bytes((10).to_bytes(8, "little"))
+        with self.assertRaisesRegex(ValueError, "GZI index is incomplete"):
+            vis.reference_files(p)
         index.write_bytes(bytes(8))
         self.assertEqual(vis.reference_files(p)["gzi"], str(index))
+
+    def test_viewers_reject_an_unrelated_reference_or_unusable_fai(self):
+        reference = self.root / "sample.fa"
+        index = Path(str(reference) + ".fai")
+        reference.write_bytes(b"not a FASTA\n")
+        index.write_text("chr1\t4\t6\t4\t5\n")
+        with self.assertRaisesRegex(ValueError, "no readable FASTA header"):
+            vis.reference_files(reference)
+        reference.write_bytes(b">chr1\nACGT\n")
+        self.assertEqual(vis.reference_files(reference)["reference"], str(reference))
+        with self.assertRaisesRegex(ValueError, "points outside"):
+            vis.reference_window(index, "chr1", 1, 4, reference_size=9)
+        for invalid in ("4", "4\t-1\t4\t5", "4\t6\t0\t5", "4\t6\t4\t3"):
+            index.write_text(f"chr1\t{invalid}\n")
+            with self.subTest(fai=invalid):
+                with self.assertRaisesRegex(ValueError, "invalid coordinates"):
+                    vis.reference_window(index, "chr1", 1, 4)
+
+    def test_readable_variant_index_required_before_preparing_both_viewers(self):
+        from test_fast_gzip import bgzf
+
+        reference = self.root / "sample.fa"
+        reference.write_bytes(b">1\nACGT\n")
+        Path(str(reference) + ".fai").write_text("1\t4\t3\t4\t5\n")
+        track = self.root / "track.vcf.gz"
+        track.write_bytes(bgzf(self.p.read_bytes()) + bgzf(b""))
+        index = track.with_name(track.name + ".tbi")
+        index.write_bytes(b"CSI\x01" + bytes(8))
+        request = {
+            "person": "Synthetic",
+            "file": str(track),
+            "reference": str(reference),
+        }
+        with patch.object(vis, "installed", return_value=True):
+            for tool in ("igvjs", "jbrowse"):
+                with self.subTest(tool=tool):
+                    with self.assertRaisesRegex(ValueError, "not a readable TBI index"):
+                        vis.prepare(dict(request, tool=tool))
+        index.write_bytes(bgzf(b"TBI\x01" + bytes(8)) + bgzf(b""))
+        vis.validate_track_index(index, track.stat().st_size)
 
     def test_viewers_select_only_a_sidecar_for_the_track_format(self):
         bam = self.root / "fixture.bam"

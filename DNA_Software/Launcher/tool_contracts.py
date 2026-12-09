@@ -86,7 +86,7 @@ def probe(path):
                     out.update(format_version="GEDCOM " + m[1], header_checked=True)
         if out["format_version"]:
             out["format_version_status"] = "declared"
-    except (OSError, ValueError, EOFError, lzma.LZMAError) as e:
+    except (OSError, ValueError, EOFError, lzma.LZMAError, zlib.error) as e:
         out["header_error"] = str(e)
     return out
 

@@ -151,6 +151,16 @@ class Contracts(unittest.TestCase):
         p.write_text("not a VCF")
         self.assertFalse(self.gate("vcf_qc", "vcf", p)["accepted"])
 
+    def test_invalid_deflate_reports_a_header_error_with_stdlib(self):
+        path = self.root / "broken.vcf.gz"
+        damaged = bytearray(gzip.compress(self.vcf()))
+        damaged[10] |= 6  # Set both BTYPE bits to the reserved DEFLATE block type.
+        path.write_bytes(damaged)
+        with patch.dict("os.environ", {"DNA_GZIP_BACKEND": "stdlib"}):
+            header = c.probe(path)
+        self.assertEqual(header["compression"], "gzip")
+        self.assertTrue(header["header_error"])
+
     def test_single_chip_zip_only_and_multi_payload_requires_batch(self):
         p = self.root / "chip.zip"
         with zipfile.ZipFile(p, "w") as f:

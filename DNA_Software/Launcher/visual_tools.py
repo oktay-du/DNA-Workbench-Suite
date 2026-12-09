@@ -628,6 +628,10 @@ def reference_files(reference):
     compression = header["compression"]
     if header.get("header_error") or compression not in ("none", "bgzf"):
         raise ValueError("Reference must be an indexed plain or BGZF-compressed FASTA.")
+    opener = gzip.open if compression == "bgzf" else Path.open
+    with opener(p, "rb") as stream:
+        if not stream.read(4096).lstrip().startswith(b">"):
+            raise ValueError("The selected reference has no readable FASTA header.")
     fai = Path(str(p) + ".fai")
     if not fai.is_file():
         raise ValueError("Passender FASTA-Index fehlt: " + str(fai))
@@ -638,11 +642,17 @@ def reference_files(reference):
             raise ValueError(
                 "BGZF reference requires the matching .gzi index in addition to .fai."
             )
+        with gzi.open("rb") as stream:
+            count = stream.read(8)
+            if len(count) != 8 or os.fstat(
+                stream.fileno()
+            ).st_size != 8 + 16 * int.from_bytes(count, "little"):
+                raise ValueError("The reference GZI index is incomplete. Rebuild it.")
         files["gzi"] = str(gzi)
     return files
 
 
-def reference_window(index, chrom, start, end):
+def reference_window(index, chrom, start, end, reference_size=None):
     """Translate common chromosome spellings to names in the actual FASTA."""
     short = chrom.removeprefix("chr")
     if re.fullmatch(r"[0-9]+|X|Y", short):
@@ -669,15 +679,21 @@ def reference_window(index, chrom, start, end):
         )
     name, fields = next(iter(alternatives.items()))
     try:
-        length = int(fields.split(b"\t", 1)[0])
+        length, offset, bases, width = map(int, fields.split(b"\t")[:4])
+        if offset < 0 or bases < 1 or width < bases:
+            raise ValueError("Invalid FASTA index offsets or line lengths.")
     except ValueError as error:
         raise ValueError(
-            f"The FASTA index has an invalid length for {name}."
+            f"The FASTA index has invalid coordinates for {name}. Rebuild the FAI."
         ) from error
     if length < start:
         raise ValueError(
             f"The start position is beyond chromosome {name} ({length} bp)."
         )
+    if reference_size is not None:
+        line, column = divmod(length - 1, bases)
+        if offset + line * width + column >= reference_size:
+            raise ValueError(f"The FAI for {name} points outside the selected FASTA.")
     return {"chrom": name, "start": start, "end": min(end, length)}
 
 
@@ -744,6 +760,30 @@ def validate_crai(path, cram_size):
     if container < 26 or not length or container + offset + length > cram_size:
         raise ValueError(
             "The CRAI points outside this CRAM. Select its matching index."
+        )
+
+
+TRACK_INDEX_MAGIC = {".bai": b"BAI\x01", ".tbi": b"TBI\x01", ".csi": b"CSI\x01"}
+
+
+def validate_track_index(path, cram_size):
+    suffix = path.suffix.lower()
+    if suffix == ".crai":
+        validate_crai(path, cram_size)
+        return
+    expected = TRACK_INDEX_MAGIC[suffix]
+    try:
+        with path.open("rb") as source:
+            prefix = source.read(4)
+            if prefix.startswith(b"\x1f\x8b"):
+                source.seek(0)
+                with gzip.GzipFile(fileobj=source) as stream:
+                    prefix = stream.read(4)
+    except (OSError, EOFError, zlib.error) as error:
+        raise ValueError(f"The {suffix[1:].upper()} index is unreadable.") from error
+    if prefix != expected:
+        raise ValueError(
+            f"The selected file is not a readable {suffix[1:].upper()} index."
         )
 
 
@@ -915,13 +955,13 @@ def prepare(r):
             )
         ref = reference_files(r.get("reference", ""))
         manifest["files"].update(ref)
-        region = reference_window(ref["fai"], chrom, start, end)
+        reference_size = None if "gzi" in ref else Path(ref["reference"]).stat().st_size
+        region = reference_window(ref["fai"], chrom, start, end, reference_size)
         manifest["region"] = region
         chrom, start, end = region["chrom"], region["start"], region["end"]
         index = track_index(p, r.get("index", ""))
         if index:
-            if tool == "jbrowse" and alignment_format == "CRAM":
-                validate_crai(index, source[0])
+            validate_track_index(index, source[0])
             manifest["files"]["index"] = str(index.resolve())
         urls = {k: prefix + "file/" + k for k in manifest["files"]}
         urls["index_kind"] = index.suffix[1:].lower() if index else ""
