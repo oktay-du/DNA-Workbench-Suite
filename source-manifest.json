@@ -129,7 +129,7 @@
   },
   {
     "path": "DNA_Software/Launcher/linux_helpers.py",
-    "sha256": "92626e511b65680cda283f3a04cd8c2e451dc07795e5faa3eab503b99dd2e335"
+    "sha256": "e61214d881a89f2431eb1e8a8ced1d5d73e7f0c1bbd48cfb6f2e654e430324f2"
   },
   {
     "path": "DNA_Software/Launcher/family.py",
@@ -285,7 +285,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_plugin_workflows.py",
-    "sha256": "4d972fc729fa7152c363ed68a059fa854c99830f163b4f422217b8f999241474"
+    "sha256": "ca57d7491c884b7d39e18df464bbec5e57b931f0165eec583af4a830097110a6"
   },
   {
     "path": "DNA_Software/Launcher/PLUGINS_AND_LICENSES.md",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "6cfe9036d69615635dd74ac5380f3f81e937010891e34338df51e0e0b7ff6239"
+    "sha256": "547d0230fab19e7e71810c0be2e71c38c400b1160f10ea01d047050c8083f999"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",

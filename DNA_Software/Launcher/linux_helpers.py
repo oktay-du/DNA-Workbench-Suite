@@ -489,14 +489,31 @@ def pca_plot(eigenvec, labels, out):
         )
         if not idcol or not pop:
             raise ValueError("Metadata requires IID/Sample and Population/SuperPop.")
+        family = next(
+            (c for c in meta if c.lower() in ("fid", "familyid", "family_id")), None
+        )
+        key_columns = ["FID", "IID"] if family and "FID" in df else ["IID"]
+        label_columns = [family, idcol, pop] if len(key_columns) == 2 else [idcol, pop]
         lookup = {}
-        for sample, label in zip(meta[idcol], meta[pop]):
-            sample, label = sample.strip(), label.strip()
-            if not sample or not label:
+        for values in meta[label_columns].itertuples(index=False, name=None):
+            *identity, label = [value.strip() for value in values]
+            if not all(identity) or not label:
                 continue
-            if lookup.setdefault(sample, label) != label:
-                raise ValueError("Population labels conflict for the same sample ID.")
-        df["Population"] = df["IID"].map(lookup).fillna("Not labelled")
+            if lookup.setdefault(tuple(identity), label) != label:
+                raise ValueError(
+                    "Population labels conflict for the same sample identity."
+                )
+        identities = list(df[key_columns].itertuples(index=False, name=None))
+        if len(key_columns) == 1 and any(
+            count > 1 and key in lookup
+            for key, count in collections.Counter(identities).items()
+        ):
+            raise ValueError(
+                "Repeated sample IDs require family IDs (FID) in the metadata."
+            )
+        df["Population"] = [
+            lookup.get(identity, "Not labelled") for identity in identities
+        ]
     fig = px.scatter(
         df,
         x="PC1",

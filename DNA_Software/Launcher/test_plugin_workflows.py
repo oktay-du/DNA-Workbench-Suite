@@ -109,6 +109,32 @@ class PluginWorkflowTests(unittest.TestCase):
         pca_count(cohort, self.root, pruned)
         self.assertEqual((self.root / "pca_k.txt").read_text(), "3")
 
+    def test_pca_metadata_distinguishes_the_same_iid_in_different_families(self):
+        import csv
+        import importlib.util
+        from linux_helpers import pca_plot
+
+        if not all(importlib.util.find_spec(name) for name in ("pandas", "plotly")):
+            self.skipTest("Optional PCA plotting packages are not installed")
+        vectors = self.root / "pca.eigenvec"
+        vectors.write_text(
+            "#FID\tIID\tPC1\tPC2\nfamily1\t001\t0.1\t0.2\nfamily2\t001\t0.3\t0.4\n"
+        )
+        metadata = self.root / "labels.tsv"
+        metadata.write_text(
+            "FID\tIID\tPopulation\nfamily1\t001\tOne\nfamily2\t001\tTwo\n"
+        )
+        pca_plot(vectors, metadata, self.root)
+        with (self.root / "pca_mit_metadaten.tsv").open() as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        self.assertEqual(
+            [(row["IID"], row["Population"]) for row in rows],
+            [("001", "One"), ("001", "Two")],
+        )
+        metadata.write_text("IID\tPopulation\n001\tOne\n")
+        with self.assertRaisesRegex(ValueError, "require family IDs"):
+            pca_plot(vectors, metadata, self.root)
+
     def test_native_vep_passes_a_quoted_input_stream_and_explicit_vcf_format(self):
         variants = self.root / "O'Reilly sample.vcf.gz"
         variants.write_bytes(gzip.compress(b"##fileformat=VCFv4.2\n"))
