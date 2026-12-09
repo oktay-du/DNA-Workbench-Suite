@@ -57,7 +57,7 @@ These are selected tools the suite integrates or can launch. Availability varies
 3. On macOS, keep the app beside the extracted workspace files. The preview requires macOS 13 or later and Python 3.12 or later.
 4. Start with the included synthetic samples to try the workflows without using personal files.
 
-[Windows x64 2.1.4](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.4) · [SHA-256 checksums](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.4/SHA256SUMS.txt) · [Installation guide](docs/GETTING_STARTED.md)
+[Windows x64 2.1.5](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.5) · [SHA-256 checksums](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.5/SHA256SUMS.txt) · [Installation guide](docs/GETTING_STARTED.md)
 
 ## Command line and automation
 
