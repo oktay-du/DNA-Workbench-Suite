@@ -101,6 +101,49 @@ class ReportModelTests(unittest.TestCase):
         self.assertEqual(done["adapter"], "injected-completer")
         self.assertGreaterEqual(done.get("timing_ms", 0), 0)
 
+    def test_local_model_context_is_bounded_and_keeps_the_requested_job(self):
+        reports = [
+            {
+                "person": "Alex",
+                "job": f"job_{number:03d}",
+                "task": "vcf_qc",
+                "completed": f"{number:03d}",
+            }
+            for number in range(100)
+        ]
+        with patch.object(
+            report_model.report_meta_access,
+            "cached_read",
+            return_value={"reports": reports},
+        ):
+            messages = []
+
+            def complete(system, user):
+                messages.append((system, user))
+                return "See job_001."
+
+            result = report_model.stream(
+                self.root, "Alex", "Read job_001", completer=complete
+            )
+        self.assertTrue(result[0]["sources_limited"])
+        sources = [
+            event["source"]["job"] for event in result if event["event"] == "source"
+        ]
+        self.assertIn("job_001", sources)
+        self.assertLessEqual(len(sources), 12)
+        self.assertIn("job=job_001", messages[0][1])
+        self.assertNotIn("job=job_002 ", messages[0][1])
+
+    def test_long_multibyte_question_keeps_the_no_model_fallback(self):
+        question = "合" * 500
+        with patch.object(report_model, "model_status", return_value={"ready": True}):
+            result = report_model.stream(self.root, "Alex", question, backend="python")
+            model_required = report_model.stream(
+                self.root, "Alex", question, backend="python", require_model=True
+            )
+        self.assertEqual(model_required[0]["code"], "QUESTION_TOO_LONG")
+        self.assertEqual(result[-1]["event"], "done")
+
     def test_cancel_stops_before_completion(self):
         cancel = threading.Event()
         cancel.set()
