@@ -629,6 +629,45 @@ def reference_files(reference):
     return files
 
 
+def reference_window(index, chrom, start, end):
+    """Translate common chromosome spellings to names in the actual FASTA."""
+    short = chrom.removeprefix("chr")
+    if re.fullmatch(r"[0-9]+|X|Y", short):
+        aliases = {short, "chr" + short}
+    elif short in ("M", "MT"):
+        aliases = {"M", "MT", "chrM", "chrMT"}
+    else:
+        aliases = set()
+    alternatives = {}
+    with Path(index).open("rb") as handle:
+        for line in handle:
+            name, _, rest = line.partition(b"\t")
+            name = name.decode("utf-8", errors="replace")
+            if name == chrom:
+                alternatives = {name: rest}
+                break
+            if name in aliases:
+                alternatives[name] = rest
+    if not alternatives:
+        raise ValueError(f"Chromosome {chrom} is absent from the selected FASTA index.")
+    if len(alternatives) != 1:
+        raise ValueError(
+            f"Chromosome {chrom} is ambiguous in the FASTA index. Use the exact name."
+        )
+    name, fields = next(iter(alternatives.items()))
+    try:
+        length = int(fields.split(b"\t", 1)[0])
+    except ValueError as error:
+        raise ValueError(
+            f"The FASTA index has an invalid length for {name}."
+        ) from error
+    if length < start:
+        raise ValueError(
+            f"The start position is beyond chromosome {name} ({length} bp)."
+        )
+    return {"chrom": name, "start": start, "end": min(end, length)}
+
+
 COMPRESSED_TEXT_TRACKS = tuple(
     extension + packing
     for extension in (".vcf", ".bed", ".gff", ".gff3")
@@ -808,6 +847,9 @@ def prepare(r):
             )
         ref = reference_files(r.get("reference", ""))
         manifest["files"].update(ref)
+        region = reference_window(ref["fai"], chrom, start, end)
+        manifest["region"] = region
+        chrom, start, end = region["chrom"], region["start"], region["end"]
         index = track_index(p, r.get("index", ""))
         if index:
             manifest["files"]["index"] = str(index.resolve())

@@ -327,9 +327,9 @@ class VisualToolTests(unittest.TestCase):
                     "tool": "jbrowse",
                     "file": str(features),
                     "reference": str(fasta),
-                    "chrom": "chr1",
+                    "chrom": "1",
                     "start": 1,
-                    "end": 4,
+                    "end": 100,
                 }
             )
         folder = Path(run["folder"])
@@ -370,6 +370,23 @@ class VisualToolTests(unittest.TestCase):
         manifest = json.loads(path.read_text(encoding="utf-8"))
         self.assertIn("exact reference FASTA", manifest["note"])
         self.assertIn("does not verify the reference checksum", manifest["note"])
+
+    def test_reference_window_checks_bounds_and_preserves_exact_names(self):
+        index = self.root / "fixture.fa.fai"
+        index.write_bytes(
+            b"chr1\t40\t6\t40\t41\nchrM\t20\t52\t20\t21\nMT\t31\t77\t31\t32\n"
+        )
+        self.assertEqual(
+            vis.reference_window(index, "1", 4, 500),
+            {"chrom": "chr1", "start": 4, "end": 40},
+        )
+        self.assertEqual(vis.reference_window(index, "MT", 1, 200)["end"], 31)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            vis.reference_window(index, "M", 1, 20)
+        with self.assertRaisesRegex(ValueError, "absent"):
+            vis.reference_window(index, "2", 1, 20)
+        with self.assertRaisesRegex(ValueError, "beyond"):
+            vis.reference_window(index, "1", 41, 100)
 
     def test_visual_tool_list_survives_invalid_cached_rows(self):
         (self.root / "catalog.json").write_text('{"tools":[null,{"url":42}]}')
