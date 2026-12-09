@@ -1097,6 +1097,23 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same chromosome names"):
             beagle_chromosome(values)
 
+    def test_compressed_genetic_map_allowed_for_the_two_java_adapters(self):
+        genetic_map = self.root / "genetic.map.gz"
+        genetic_map.write_bytes(gzip.compress(b"1 rsA 0.1 10\n1 rsB 0.2 20\n"))
+        for task in ("beagle", "ibd"):
+            self.assertTrue(self.gate(task, "map", genetic_map)["accepted"])
+        self.assertFalse(self.gate("rfmix", "map", genetic_map)["accepted"])
+
+    def test_gatk_rejects_gzip_that_cannot_have_a_variant_index(self):
+        variants = self.root / "fixture.vcf.gz"
+        variants.write_bytes(gzip.compress(self.vcf()))
+        self.assertIn(
+            "decode_or_repack", self.gate("gatk_validate", "vcf", variants)["remedies"]
+        )
+        variants = self.root / "fixture.vcf"
+        variants.write_bytes(self.vcf())
+        self.assertTrue(self.gate("gatk_validate", "vcf", variants)["accepted"])
+
     def test_hap_ibd_preflight_catches_missing_and_unphased_genotypes(self):
         from engine import validate_hapibd_input
 

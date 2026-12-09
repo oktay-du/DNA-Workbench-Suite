@@ -790,6 +790,14 @@ class Job:
         if a == "gatk_validate":
             py("check_build", self.p("vcf"), v["build"])
             reference_path = reference()
+            variants = self.p("vcf")
+            suffix = gzip_suffix(v["vcf"])
+            if suffix or not variants.endswith(".vcf"):
+                staged = linux(self.folder / ("variants.vcf" + suffix))
+                cmd("ln", "-sfn", "--", variants, staged)
+                variants = staged
+            if suffix:
+                cmd("gatk", "IndexFeatureFile", "-I", variants)
             cmd(
                 "gatk",
                 "CreateSequenceDictionary",
@@ -802,7 +810,7 @@ class Job:
                 "gatk",
                 "ValidateVariants",
                 "-V",
-                self.p("vcf"),
+                variants,
                 "-R",
                 reference_path,
                 "--validation-type-to-exclude",

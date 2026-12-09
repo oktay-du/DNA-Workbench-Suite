@@ -129,9 +129,10 @@ def contract(task, field):
         "populations",
         "score",
     ):
+        compressed_map = k == "map" and tid in ("beagle", "ibd")
         c.update(
             formats=["TEXT"],
-            compression=TEXT_PACKS if k == "score" else ["none"],
+            compression=TEXT_PACKS if k == "score" or compressed_map else ["none"],
             version_policy="Tool-specific columns/IDs/map units required; parser checks content at execution.",
         )
     elif tid == "storybook":
@@ -232,6 +233,9 @@ def contract(task, field):
             if tid == "pca":
                 c["formats"].append("PGEN")
                 c["sidecars"] = ["PGEN requires matching .psam and .pvar or .pvar.zst"]
+            if tid == "gatk_validate":
+                c["compression"] = ["none", "bgzf"]
+                c["sidecars"] = ["A BGZF VCF index is created in the job folder."]
         elif tid == "variant_index":
             c.update(formats=["VCF"], compression=TEXT_PACKS, versions=VCF_VERSIONS)
         elif tid == "identity":
@@ -272,6 +276,8 @@ def logical_format(path, meta):
             ".csv",
             ".tsv",
             ".map",
+            ".map.gz",
+            ".map.bgz",
             ".ped",
             ".psam",
             ".samples",

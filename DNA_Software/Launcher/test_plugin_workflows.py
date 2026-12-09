@@ -1,4 +1,4 @@
-import json, tempfile, unittest
+import gzip, json, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import engine
@@ -70,6 +70,28 @@ class PluginWorkflowTests(unittest.TestCase):
             self.assertIn("whatshap phase --reference", script)
             self.assertIn("whatshap stats", script)
             self.assertNotIn("--ignore-read-groups", script)
+        finally:
+            job.log_handle.close()
+
+    def test_gatk_indexes_a_canonical_job_alias_for_compressed_vcf(self):
+        variants = self.root / "fixture.vcf.bgz"
+        variants.write_bytes(gzip.compress(b"##fileformat=VCFv4.2\n"))
+        job = self.job(
+            "gatk_validate",
+            {
+                "vcf": str(variants),
+                "reference": str(self.root / "a.fa"),
+                "build": "GRCh38",
+            },
+        )
+        try:
+            script = job.shell()
+            index = next(
+                line for line in script.splitlines() if "IndexFeatureFile" in line
+            )
+            self.assertIn("/gatk_validate/variants.vcf.gz", index)
+            self.assertNotIn("fixture.vcf.bgz", index)
+            self.assertLess(script.index(index), script.index("gatk ValidateVariants"))
         finally:
             job.log_handle.close()
 
