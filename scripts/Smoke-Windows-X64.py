@@ -8,6 +8,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -21,24 +22,36 @@ import runtime_patch
 
 def fetch(item, folder):
     destination = folder / Path(item["relative_path"]).name
-    if not destination.is_file():
-        part = destination.with_suffix(destination.suffix + ".part")
+    expected_size = item.get("expected_bytes")
+    expected_hash = item["expected_sha256"]
+    if destination.is_file():
+        if expected_size and destination.stat().st_size != expected_size:
+            raise ValueError("Existing native-tool archive size mismatch")
+        with destination.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != expected_hash:
+                raise ValueError("Existing native-tool archive checksum mismatch")
+        return destination
+    digest = hashlib.sha256()
+    size = 0
+    with tempfile.TemporaryDirectory(prefix=".download-", dir=folder) as staging:
+        part = Path(staging) / destination.name
         with (
             network_io.open_https(item["url"], timeout=120) as response,
             part.open("wb") as stream,
         ):
             while block := response.read(4 * 1024 * 1024):
+                size += len(block)
+                if expected_size and size > expected_size:
+                    raise ValueError(
+                        "Pinned native-tool archive is larger than expected"
+                    )
+                digest.update(block)
                 stream.write(block)
-        with part.open("rb") as stream:
-            if (
-                hashlib.file_digest(stream, "sha256").hexdigest()
-                != item["expected_sha256"]
-            ):
-                raise ValueError("Pinned native-tool archive checksum mismatch")
+        if (
+            expected_size and size != expected_size
+        ) or digest.hexdigest() != expected_hash:
+            raise ValueError("Pinned native-tool archive size or checksum mismatch")
         part.replace(destination)
-    with destination.open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != item["expected_sha256"]:
-            raise ValueError("Existing native-tool archive checksum mismatch")
     return destination
 
 
@@ -236,7 +249,8 @@ def igv_proof(items, java, store, policy, repair_store, fixture):
         capture_output=True,
         timeout=60,
     )
-    if run.returncode or not fixture.with_suffix(".vcf.idx").is_file():
+    index = fixture.with_suffix(".vcf.idx")
+    if run.returncode or not index.is_file() or index.stat().st_size == 0:
         raise RuntimeError("Repaired IGV did not index the synthetic VCF")
 
 

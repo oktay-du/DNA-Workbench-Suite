@@ -70,7 +70,7 @@ docker --context kiri build -t dna-workbench/pca:1 - < DNA_Software/Start/kiri-p
 Get-Content -Raw DNA_Software/Start/kiri-pca.Dockerfile | docker --context kiri build -t dna-workbench/pca:1 -
 ```
 
-PCA accepts a VCF or a PGEN cohort with matching PSAM and PVAR files. The selected cohort, sidecars and optional population labels are mounted individually and read-only. The HTML includes Plotly for offline viewing.
+PCA accepts a VCF or a PGEN cohort with matching PSAM and PVAR files. This workflow estimates linkage disequilibrium and allele frequencies from the selected cohort and requires at least 50 samples. PLINK uses chromosome, position and alleles as marker IDs during pruning and PCA. The generated PVAR retains the original IDs. The selected cohort, sidecars and optional population labels are mounted individually and read-only. The HTML includes Plotly for offline viewing.
 
 For Beagle 5.5 phasing, prepare the Java image:
 
