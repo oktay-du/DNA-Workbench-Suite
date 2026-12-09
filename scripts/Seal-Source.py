@@ -12,7 +12,7 @@ import public_package
 
 rows = [
     {"path": target, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
-    for source, target in public_package.entries()
+    for source, target in public_package.entries(preview=False)
     if not target.endswith("/release-integrity.json")
 ]
 version = json.loads((app / "install-lock.json").read_text(encoding="utf-8"))[
@@ -25,7 +25,7 @@ version = json.loads((app / "install-lock.json").read_text(encoding="utf-8"))[
 )
 manifest = [
     {"path": target, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
-    for source, target in public_package.entries()
+    for source, target in public_package.entries(preview=False)
 ]
 for source, target in public_package.presentation_entries():
     manifest.append(

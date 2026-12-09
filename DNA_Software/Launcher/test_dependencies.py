@@ -787,5 +787,78 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual((payload.parent / "clinvar.vcf.gz.tbi").read_bytes(), index)
 
 
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.app = self.root / "DNA_Software/Launcher"
+        self.app.mkdir(parents=True)
+        self.enterContext(patch.multiple(public_package, ROOT=self.root, HERE=self.app))
+        (self.app / "install-lock.json").write_text('{"app_version":"synthetic"}')
+        self.integrity = self.root / public_package.INTEGRITY_TARGET
+        self.integrity.write_bytes(b'{"version":"checkout","files":[]}')
+        self.entries = [(self.integrity, public_package.INTEGRITY_TARGET)]
+
+    def assert_archive_integrity(self, bundle):
+        manifest = json.loads(bundle.read(public_package.INTEGRITY_TARGET))
+        self.assertEqual(manifest["version"], "synthetic")
+        for item in manifest["files"]:
+            self.assertEqual(
+                hashlib.sha256(bundle.read(item["path"])).hexdigest(), item["sha256"]
+            )
+        self.assertEqual(
+            self.integrity.read_bytes(), b'{"version":"checkout","files":[]}'
+        )
+
+    def test_source_checksums_match_files_after_script_normalization(self):
+        import zipfile
+
+        (self.app / "Public").mkdir()
+        (self.app / "Public/FUNDING.yml").write_bytes(b"{}")
+        powershell = self.app / "fixture.ps1"
+        bash = self.app / "fixture.sh"
+        powershell.write_bytes(b"Write-Output 'fixture'\r\n")
+        bash.write_bytes(b"#!/bin/sh\r\n")
+        self.entries.extend(
+            (path, path.relative_to(self.root).as_posix())
+            for path in (powershell, bash)
+        )
+        with patch.object(public_package, "entries", return_value=self.entries):
+            public_package.package()
+        with zipfile.ZipFile(self.root / "DNAWorkbench_Source.zip") as bundle:
+            self.assert_archive_integrity(bundle)
+            self.assertTrue(
+                bundle.read("DNA_Software/Launcher/fixture.ps1").startswith(
+                    b"\xef\xbb\xbf"
+                )
+            )
+            self.assertEqual(
+                bundle.read("DNA_Software/Launcher/fixture.sh"), b"#!/bin/sh\n"
+            )
+
+    def test_windows_embedded_manifest_does_not_replace_the_source_manifest(self):
+        import zipfile
+
+        sdk = self.app / "WebView2"
+        sdk.mkdir()
+        for name in (
+            "Microsoft.Web.WebView2.Core.dll",
+            "Microsoft.Web.WebView2.WinForms.dll",
+            "WebView2Loader.dll",
+        ):
+            (sdk / name).write_bytes(b"synthetic SDK fixture")
+        native = self.root / "native.exe"
+        native.write_bytes(b"synthetic binary fixture")
+        self.entries.append((native, "bin/native.exe"))
+        with patch.object(public_package, "entries", return_value=self.entries):
+            public_package.payload()
+        with zipfile.ZipFile(self.app / "core-payload.zip") as bundle:
+            self.assert_archive_integrity(bundle)
+            self.assertIn(
+                b"bin/native.exe", bundle.read(public_package.INTEGRITY_TARGET)
+            )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

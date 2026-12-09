@@ -6,6 +6,7 @@ import localization
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
+INTEGRITY_TARGET = "DNA_Software/Launcher/release-integrity.json"
 LAUNCHER = [
     "runtime_security.py",
     "profile_memory.py",
@@ -383,7 +384,7 @@ def preview_entries():
             yield source, "apps/web/dist/assets/" + name
 
 
-def entries(*, native=False):
+def entries(*, native=False, preview=True):
     yield ROOT / "requirements-desktop.txt", "requirements-desktop.txt"
     if (HERE / "DNA.cmd").is_file():
         yield HERE / "DNA.cmd", "DNA.cmd"
@@ -404,7 +405,8 @@ def entries(*, native=False):
         source = ROOT / name
         if source.is_file():
             yield source, name
-    yield from preview_entries()
+    if preview:
+        yield from preview_entries()
     if native:
         suffix = ".exe" if os.name == "nt" else ""
         for name in ("dna-workbench", "dna-report-meta"):
@@ -456,23 +458,26 @@ def entries(*, native=False):
         yield samples / "manifest.json", "Samples/manifest.json"
 
 
-def integrity_manifest(selected):
+def integrity_document(files):
     return json.dumps(
         {
             "version": json.loads(
                 (HERE / "install-lock.json").read_text(encoding="utf-8")
             )["app_version"],
-            "files": [
-                {
-                    "path": target,
-                    "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                }
-                for source, target in selected
-                if source.name != "release-integrity.json"
-            ],
+            "files": files,
         },
         indent=2,
     ).encode("utf-8")
+
+
+def integrity_manifest(selected):
+    return integrity_document(
+        [
+            {"path": target, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+            for source, target in selected
+            if target != INTEGRITY_TARGET
+        ]
+    )
 
 
 def payload(arch="x64"):
@@ -480,10 +485,12 @@ def payload(arch="x64"):
     webview_sdk = HERE / ("WebView2" if arch == "x64" else "WebView2-arm64")
     host = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}
     selected = list(entries(native=host.get(platform.machine().lower()) == arch))
-    (HERE / "release-integrity.json").write_bytes(integrity_manifest(selected))
+    integrity = integrity_manifest(selected)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for source, target in selected:
-            z.write(source, target)
+            if target != INTEGRITY_TARGET:
+                z.write(source, target)
+        z.writestr(INTEGRITY_TARGET, integrity)
         for name in [
             "Microsoft.Web.WebView2.Core.dll",
             "Microsoft.Web.WebView2.WinForms.dll",
@@ -554,22 +561,32 @@ def package():
     dest.mkdir(exist_ok=True)
     copied = []
     for source, target in entries():
+        if target == INTEGRITY_TARGET:
+            continue
         p = dest / target
         p.parent.mkdir(parents=True, exist_ok=True)
-        if target == "DNA_Software/Launcher/release-integrity.json":
-            p.write_bytes(integrity_manifest(entries()))
-        else:
-            shutil.copy2(source, p)
+        shutil.copy2(source, p)
         if p.suffix == ".sh":
             p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
         if p.suffix == ".ps1":
             p.write_text(p.read_text(encoding="utf-8-sig"), encoding="utf-8-sig")
-        copied.append(
-            {
-                "path": target,
-                "sha256": hashlib.file_digest(p.open("rb"), "sha256").hexdigest(),
-            }
-        )
+        with p.open("rb") as stream:
+            copied.append(
+                {
+                    "path": target,
+                    "sha256": hashlib.file_digest(stream, "sha256").hexdigest(),
+                }
+            )
+    integrity = integrity_document(copied)
+    manifest_path = dest / INTEGRITY_TARGET
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_bytes(integrity)
+    copied.append(
+        {
+            "path": INTEGRITY_TARGET,
+            "sha256": hashlib.sha256(integrity).hexdigest(),
+        }
+    )
     for name in [
         "README.md",
         "LICENSE",

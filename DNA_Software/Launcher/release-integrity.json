@@ -203,7 +203,7 @@
     },
     {
       "path": "DNA_Software/Launcher/public_package.py",
-      "sha256": "5427a603f86fc137fe4ca3b5f2ecb868a6edb1cdad904588c525229f09f6ac6f"
+      "sha256": "c109edf2b33c9b3f10d3e069d3ec41ad098b244fbfca998afa00c1f4ccedf08b"
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
@@ -227,7 +227,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_dependencies.py",
-      "sha256": "a8c488c2bdcd7c82f16fde34c99b0c60d48abe4c5aec0b47212a12cd89fc42ec"
+      "sha256": "245d40683b46834880346f42f27266567ee3283fbeecb183716955faf288853a"
     },
     {
       "path": "DNA_Software/Launcher/matching.py",
@@ -1168,26 +1168,6 @@
     {
       "path": "crates/dna-cli/src/workbench.rs",
       "sha256": "ca8263dacd8df39617f7daf4d470eafa662303d901b8036fd2838b8b5e4cbcba"
-    },
-    {
-      "path": "apps/web/dist/assets/main.js",
-      "sha256": "5a10450864342f7d01d30132778065240e53bf4b257acda425ad028ef86f0d6e"
-    },
-    {
-      "path": "apps/web/dist/assets/main.css",
-      "sha256": "825b5984b1b64dd9b5c58134311e1729d668d2fbab8da5a1866c70af821623d0"
-    },
-    {
-      "path": "apps/web/dist/assets/dist-js.js",
-      "sha256": "6af28d4672b3d58c19cb2a259ce2e0f02f8856f92a63866ce95fff4adaddb99f"
-    },
-    {
-      "path": "bin/dna-workbench.exe",
-      "sha256": "a665409dde9af4574eb9cabf26dc54b272ec17dea243d280b76b0ef5a9856292"
-    },
-    {
-      "path": "bin/dna-report-meta.exe",
-      "sha256": "68ec17b96d50ba71edc83e628a9ae0e501414b148745e78fb1beb28c4166ac30"
     },
     {
       "path": "DNA_Software/Launcher/Locales/languages.json",
