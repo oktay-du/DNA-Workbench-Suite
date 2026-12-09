@@ -1311,6 +1311,39 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sorted by position"):
             validate_hapibd_input(path, lambda: False)
 
+    def test_hap_ibd_checks_per_sample_ploidy_across_records(self):
+        from engine import validate_hapibd_input
+
+        path = self.root / "ploidy.vcf"
+        header = (
+            b"##fileformat=VCFv4.2\n"
+            b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSampleA\tSampleB\n"
+        )
+        columns = b"\t.\tA\tG\t60\tPASS\t.\tGT:EXTRA\t"
+        for first, later, valid in (
+            (b"0:note|text\t0", b"1\t1", True),
+            (b"0|1\t1", b"1|0\t0", True),
+            (b"0|1\t1", b"0\t1|1", False),
+            (b"0|1\t1|1", b"0\t1|1", False),
+        ):
+            path.write_bytes(
+                header
+                + b"chr1\t100"
+                + columns
+                + first
+                + b"\n"
+                + b"chr2\t100"
+                + columns
+                + later
+                + b"\n"
+            )
+            with self.subTest(first=first, later=later):
+                if valid:
+                    validate_hapibd_input(path, lambda: False)
+                else:
+                    with self.assertRaisesRegex(ValueError, "same ploidy.*record 2"):
+                        validate_hapibd_input(path, lambda: False)
+
     def test_kiri_hap_ibd_preserves_gzip_input_and_all_three_outputs(self):
         import engine
         from unittest.mock import patch

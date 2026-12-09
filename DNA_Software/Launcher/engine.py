@@ -57,6 +57,10 @@ HAPIBD_GT_FIELDS = re.compile(
 HAPIBD_BIALLELIC_GT_FIELDS = re.compile(
     rb"[01](?:\|[01])?(?::[^\t\r\n]*)?(?:\t[01](?:\|[01])?(?::[^\t\r\n]*)?)*"
 )
+HAPIBD_DIPLOID_GT_FIELDS = re.compile(
+    rb"[01]\|[01](?::[^\t\r\n]*)?(?:\t[01]\|[01](?::[^\t\r\n]*)?)*"
+)
+HAPIBD_FORMAT_SUFFIX = re.compile(rb":[^\t]*")
 FASTQ_REPORT_ONLY = (
     "--disable_adapter_trimming",
     "--disable_quality_filtering",
@@ -118,6 +122,8 @@ def validate_hapibd_input(path, cancelled):
     opener = gzip.open if gzip_suffix(path) else open
     limit = 16 * 1024 * 1024
     samples = records = line_number = 0
+    expected_diploids = None
+    mixed_ploidy = None
     previous_chromosome, previous_position = b"", 0
     chromosomes = set()
     with opener(path, "rb") as stream:
@@ -151,8 +157,13 @@ def validate_hapibd_input(path, cancelled):
             previous_position = position
             gt_fields = columns[9]
             max_allele = 0 if columns[4] == b"." else 1 + columns[4].count(b",")
-            biallelic = max_allele == 1 and HAPIBD_BIALLELIC_GT_FIELDS.fullmatch(
-                gt_fields
+            uniform_diploid = (
+                expected_diploids == samples
+                and max_allele == 1
+                and HAPIBD_DIPLOID_GT_FIELDS.fullmatch(gt_fields)
+            )
+            biallelic = uniform_diploid or (
+                max_allele == 1 and HAPIBD_BIALLELIC_GT_FIELDS.fullmatch(gt_fields)
             )
             if (
                 columns[8].split(b":", 1)[0] != b"GT"
@@ -162,15 +173,37 @@ def validate_hapibd_input(path, cancelled):
                 raise ValueError(
                     f"hap-IBD requires phased, non-missing genotypes. Check variant record {records + 1}."
                 )
-            if not biallelic and any(
-                int(allele) > max_allele
-                for field in gt_fields.split(b"\t")
-                for allele in field.partition(b":")[0].split(b"|")
+            records += 1
+            if uniform_diploid:
+                continue
+            # The pinned reader infers each sample's ploidy from the first record.
+            # Count separators in GT only, since another FORMAT field can contain |.
+            genotypes = (
+                HAPIBD_FORMAT_SUFFIX.sub(b"", gt_fields)
+                if b":" in gt_fields
+                else gt_fields
+            )
+            diploids = genotypes.count(b"|")
+            if expected_diploids is None:
+                expected_diploids = diploids
+                if 0 < diploids < samples:
+                    mixed_ploidy = tuple(b"|" in gt for gt in genotypes.split(b"\t"))
+            elif diploids != expected_diploids or (
+                mixed_ploidy is not None
+                and mixed_ploidy != tuple(b"|" in gt for gt in genotypes.split(b"\t"))
             ):
                 raise ValueError(
-                    f"hap-IBD found a genotype allele absent from REF/ALT at variant record {records + 1}."
+                    f"hap-IBD requires each sample to keep the same ploidy. "
+                    f"Check variant record {records} and run chromosomes with different ploidy separately."
                 )
-            records += 1
+            if not biallelic and any(
+                int(allele) > max_allele
+                for field in genotypes.split(b"\t")
+                for allele in field.split(b"|")
+            ):
+                raise ValueError(
+                    f"hap-IBD found a genotype allele absent from REF/ALT at variant record {records}."
+                )
     if records == 0:
         raise ValueError("The selected hap-IBD VCF contains no variant records.")
 
