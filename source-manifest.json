@@ -173,7 +173,7 @@
   },
   {
     "path": "DNA_Software/Launcher/install-lock.json",
-    "sha256": "961bbfa6840dca5951931584b45881a4cde2a16bcbde61383fb571b9c3970b87"
+    "sha256": "1324718d623d97167fef2cf296f1cc0af6c71ebbfb5f32c1a90a8f93b3665cc8"
   },
   {
     "path": "DNA_Software/Launcher/windows-arm64-packages.json",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "feeadfd93e17ac028b009e5865874d723dcccd92b401bbbcaf3a07a8607038f2"
+    "sha256": "914e35be5283f29ad1081e045db14e2ed71879f7b1ea7eecd37a77dc538bd308"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -833,7 +833,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "8530aa2255b250f068e91126b83b99c843daddc085aa202a96ec9b8c1bd57150"
+    "sha256": "6ecca9c5e9696e9d406e5a55dc3f4fdb4c6bf59b95b54a6a92b0898e10cd5d12"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -1869,7 +1869,7 @@
   },
   {
     "path": "docs/VERSIONS.md",
-    "sha256": "8124e5f7030bc4944d72daecef39f3a7d9ebf4b9e8ca2c1226a91105427f46d8"
+    "sha256": "496661957fa9c4867c73caae40fcc89a7a7e6d3b19f0042fa971b787ebb0b023"
   },
   {
     "path": "docs/WORKFLOWS.md",
@@ -2177,7 +2177,7 @@
   },
   {
     "path": "docs/software-data-catalog.json",
-    "sha256": "7f5459e77fb94a8485024180fc676bb7d4ef90935e22547f7442a431d6acb90c"
+    "sha256": "28fa2a22568db67090124e5284024af955dc8aaf39f3b556d83f818dcf6d98e7"
   },
   {
     "path": "site/i18n/am.json",
@@ -2321,7 +2321,7 @@
   },
   {
     "path": "site/index.html",
-    "sha256": "c928ea952126ec669072de64b12cb5f9c4986501380f4e592ca86396443e3df0"
+    "sha256": "eeacdbd403751786289f1f6a01279b541772669ab4a4f3f86beaab7f478c6c99"
   },
   {
     "path": "site/language.js",
