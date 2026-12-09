@@ -642,6 +642,10 @@ class Job:
 
         def cmd(*args, thread_options=(), replace_shell=False):
             command, *arguments = args
+            if command == "multiqc" and os.name != "nt":
+                from on_demand import host_command
+
+                command = host_command(command) or command
             head = ("exec " if replace_shell else "") + Q(command)
             if command in {"plink19", "plink2"}:
                 head += " --threads " + threads
@@ -1007,20 +1011,14 @@ class Job:
         elif a == "multiqc":
             if not Path(v["folder"]).is_dir():
                 raise ValueError("Select a quality report folder.")
-            packages = linux(ROOT / "DNA_Software/Linux/PythonPackages")
-            environment = (
-                ""
-                if os.name == "nt"
-                else "PYTHONPATH=" + Q(packages) + "${PYTHONPATH:+:$PYTHONPATH} "
-            )
-            lines.append(
-                environment
-                + "python3 -m multiqc "
-                + Q(self.p("folder"))
-                + " --dirs "
-                + shlex.join([*MULTIQC_OUTPUT, "--data-dir", "-o"])
-                + " "
-                + Q(self.o())
+            cmd(
+                *("python3", "-m", "multiqc") if os.name == "nt" else ("multiqc",),
+                self.p("folder"),
+                "--dirs",
+                *MULTIQC_OUTPUT,
+                "--data-dir",
+                "-o",
+                self.o(),
             )
             lines.append(
                 "test -s "

@@ -123,7 +123,7 @@
     },
     {
       "path": "DNA_Software/Launcher/engine.py",
-      "sha256": "4e5aa25416009d43ee20b97724aeed395832fe17ccc83f94a91748fba9556e3b"
+      "sha256": "c75129410779b1e687dddcd59353dec4a0db2824aa9dac297b442ab2f11450fe"
     },
     {
       "path": "DNA_Software/Launcher/inspector.py",
@@ -951,7 +951,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_tool_hosts.py",
-      "sha256": "0b1bab8628c41e2b0f8014280ec1b53c2d44125e2e860212a9cc805964eb187a"
+      "sha256": "781af8709482ef706459c63ed4ec6c512630554e7ceadff25ed25aef585eeadc"
     },
     {
       "path": "DNA_Software/Launcher/build_linux.sh",
@@ -1019,7 +1019,7 @@
     },
     {
       "path": "DNA_Software/Launcher/on_demand.py",
-      "sha256": "fc9a8b5bcd83194b1877aca741a9d88224eae196ee71c8fc1ca5b9ba2759c420"
+      "sha256": "33849ab69b89726ae161a4da786fc9bd12b2efbbf3ffb71ffd68459d797d0a4e"
     },
     {
       "path": "DNA_Software/Launcher/Notices/RFMIX-LICENSE.txt",

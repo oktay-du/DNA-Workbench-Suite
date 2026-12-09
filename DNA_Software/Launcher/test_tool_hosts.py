@@ -15,6 +15,23 @@ import system_tools
 
 
 class ToolHostTests(unittest.TestCase):
+    def test_native_multiqc_prefers_the_installed_suite_wrapper(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            wrapper = root / "DNA_Software/Linux/bin/multiqc"
+            wrapper.parent.mkdir(parents=True)
+            wrapper.write_text("fixture")
+            filesystem = SimpleNamespace(name="posix", access=lambda *_: True, X_OK=1)
+            with (
+                mock.patch.object(on_demand, "ROOT", root),
+                mock.patch.object(on_demand, "os", filesystem),
+                mock.patch.object(on_demand.shutil, "which", return_value=None),
+            ):
+                self.assertEqual(on_demand.host_command("multiqc"), str(wrapper))
+                self.assertTrue(on_demand.host_tool_available("multiqc"))
+
     def test_container_cpu_budget_uses_the_local_vm_limit_when_available(self):
         from engine import container_cpu_threads
         from subprocess import TimeoutExpired

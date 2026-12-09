@@ -603,6 +603,10 @@ def host_command(tool):
             return str(launcher)
     if tool in NATIVE_SEQUENCE_TOOLS and os.name != "nt":
         return native_sequence_command(ROOT, tool)
+    if tool == "multiqc" and os.name != "nt":
+        wrapper = ROOT / "DNA_Software/Linux/bin/multiqc"
+        if wrapper.is_file() and os.access(wrapper, os.X_OK):
+            return str(wrapper)
     if tool == "haplogrep" and os.name != "nt":
         wrapper = ROOT / "DNA_Software/UserData/Launcher/Native/bin/haplogrep"
         if wrapper.is_file() and os.access(wrapper, os.X_OK):
