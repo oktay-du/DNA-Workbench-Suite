@@ -1090,7 +1090,7 @@ class Contracts(unittest.TestCase):
                 "roh.hom roh.hom.indiv roh.hom.summary roh.log",
             ),
             "kinship": (
-                "--make-king-table --out verwandtschaft",
+                "--set-all-var-ids '@:#:$r:$a' --rm-dup error --make-king-table",
                 "familie.pgen familie.pvar familie.psam familie.log "
                 "verwandtschaft.kin0 verwandtschaft.log",
             ),
@@ -1103,6 +1103,8 @@ class Contracts(unittest.TestCase):
                 job.out.mkdir(parents=True)
                 job.task = {"action": action}
                 job.v = {"vcf": str(source)}
+                if action == "kinship":
+                    self.assertIn(option, job.shell())
 
                 def run(args, **kwargs):
                     self.assertIn(option, args[-1])
