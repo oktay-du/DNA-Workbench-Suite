@@ -68,7 +68,7 @@ def metadata(path):
     kind = source_store.classify(p.name)
     format_info = tool_contracts.probe(p)
     detected = tool_contracts.logical_format(p, format_info)
-    if detected in {"VCF", "BCF", "BAM", "CRAM"}:
+    if detected in {"VCF", "BCF", "BAM", "CRAM", "FASTA", "FASTQ"}:
         kind = detected
     build = ""
     build_error = ""
@@ -77,7 +77,7 @@ def metadata(path):
             from linux_helpers import detected_build
 
             build = detected_build(p) or ""
-        elif kind not in {"BAM", "CRAM"}:
+        elif kind not in {"BAM", "CRAM", "FASTA", "FASTQ"}:
             build = source_store.build_hint(p, strict_variants=True)
     except (OSError, ValueError, EOFError) as error:
         build_error = str(error)

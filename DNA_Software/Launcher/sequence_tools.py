@@ -3,6 +3,7 @@
 from pathlib import Path
 import collections, hashlib, html, json, sqlite3, sys, uuid, zipfile
 import fast_gzip as gzip
+from tool_contracts import sequence_format
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages"))
@@ -11,11 +12,14 @@ _NUCLEOTIDE_DELETE = str.maketrans("", "", "".join(ALPHABET))
 _PHRED33_DELETE = str.maketrans("", "", "".join(chr(v) for v in range(33, 127)))
 
 
-def opener(path):
+def opener(path, *, encoding="utf-8-sig"):
+    p = Path(path)
+    with p.open("rb") as stream:
+        compressed = stream.read(2) == b"\x1f\x8b"
     return (
-        gzip.open(path, "rt", encoding="utf-8-sig")
-        if str(path).lower().endswith(".gz")
-        else Path(path).open(encoding="utf-8-sig")
+        gzip.open(p, "rt", encoding=encoding)
+        if compressed
+        else p.open(encoding=encoding)
     )
 
 
@@ -90,12 +94,11 @@ def stats(person, inputs, out, log=print, cancel=lambda: False):
     for value in inputs["files"]:
         before = stamp(value)
         sources.append(before)
-        name = Path(value).name.lower()
         counts = collections.Counter()
         lengths = collections.Counter()
         quality = collections.Counter()
         sampled = False
-        if name.endswith((".fastq", ".fastq.gz", ".fq", ".fq.gz")):
+        if sequence_format(value) == "FASTQ":
             from Bio.SeqIO.QualityIO import FastqGeneralIterator
 
             with opener(value) as f:
@@ -339,7 +342,7 @@ def extract_sequence(inputs, out):
         raise ValueError(
             "Choose a 1-based inclusive interval of at most 5 million bases"
         )
-    fastq = path.name.lower().endswith((".fastq", ".fastq.gz", ".fq", ".fq.gz"))
+    fastq = sequence_format(path) == "FASTQ"
     cls = pyfastx.Fastq if fastq else pyfastx.Fasta
     indexed = cls(str(path), index_file=str(Path(out) / "source.fxi"))
     name = inputs.get("record", "").strip() or next(iter(indexed.keys()))

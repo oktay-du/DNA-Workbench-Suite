@@ -797,6 +797,28 @@ class Contracts(unittest.TestCase):
         reference.write_bytes(gzip.compress(raw))
         self.assertFalse(self.gate("bam_qc", "reference", reference)["accepted"])
 
+    def test_reference_and_fastq_identification_without_conventional_suffixes(self):
+        from creative_exports import read_sequence
+        from test_fast_gzip import bgzf
+        from workflow_sources import metadata
+
+        reference = self.root / "download.bgz"
+        reference.write_bytes(bgzf(b">synthetic\r\nACGT\r\n") + bgzf(b""))
+        for task in ("bam_qc", "normalize", "whatshap", "truvari"):
+            self.assertTrue(self.gate(task, "reference", reference)["accepted"])
+        self.assertEqual(metadata(reference)["kind"], "FASTA")
+
+        reads = self.root / "download.data"
+        record = b"@synthetic/1\r\nACGT\r\n+\r\nIIII\r\n"
+        reads.write_bytes(gzip.compress(record))
+        self.assertTrue(self.gate("fastq_qc", "r1", reads)["accepted"])
+        self.assertEqual(metadata(reads)["kind"], "FASTQ")
+        self.assertEqual(read_sequence(reads, 4)[0], "ACGT")
+
+        reads.write_bytes(gzip.compress(record.replace(b"IIII", b"III")))
+        self.assertFalse(self.gate("fastq_qc", "r1", reads)["accepted"])
+        self.assertFalse(self.gate("bam_qc", "reference", reads)["accepted"])
+
     def test_build_detection_handles_uppercase_and_reads_only_zip_prefix(self):
         from linux_helpers import detected_build
 

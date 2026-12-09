@@ -15,6 +15,31 @@ HTSLIB_VCF_VERSIONS = [*VCF_VERSIONS, "VCFv4.4", "VCFv4.5"]
 BCFTOOLS_BINARY_INPUT = {"vcf_qc", "normalize", "filter", "variant_convert"}
 
 
+def sequence_header(head, *, truncated):
+    """Recognize common sequence headers without relying on filename suffixes."""
+    head = head.removeprefix(b"\xef\xbb\xbf")
+    if not head.startswith((b">", b"@")):
+        return None
+    header, *lines = (line.rstrip(b"\r") for line in head.split(b"\n", 4))
+    if not header[1:].strip() or not lines:
+        return None
+    bases_pattern = rb"[ACGTURYSWKMBDHVNX.\-]+"
+    if header.startswith(b">"):
+        bases = lines[0].strip()
+        if re.fullmatch(bases_pattern, bases, re.IGNORECASE):
+            return "FASTA"
+    elif len(lines) >= 3 and (not truncated or len(lines) == 4):
+        bases, separator, quality = lines[:3]
+        if (
+            separator.startswith(b"+")
+            and len(quality) == len(bases)
+            and re.fullmatch(bases_pattern, bases, re.IGNORECASE)
+            and re.fullmatch(rb"[!-~]+", quality)
+        ):
+            return "FASTQ"
+    return None
+
+
 def probe(path):
     p = security_paths.local_path(path)
     n = p.name.lower()
@@ -75,6 +100,8 @@ def probe(path):
             )
         elif head.startswith(b"BAM\x01"):
             out.update(format_version="BAM 1", header_checked=True)
+        elif sequence := sequence_header(head, truncated=len(head) == 65536):
+            out.update(sequence_format=sequence, header_checked=True)
         else:
             text = head.decode("utf-8-sig", errors="replace")
             m = re.search(r"^##fileformat=(VCFv[^\s]+)", text, re.M)
@@ -95,13 +122,18 @@ def sequence_format(path):
     """Use readable headers for tools; retain extension hints for catalog previews."""
     candidate = security_paths.local_path(path)
     if candidate.is_file():
-        version = probe(candidate).get("format_version") or ""
+        info = probe(candidate)
+        if sequence := info.get("sequence_format"):
+            return sequence
+        version = info.get("format_version") or ""
         for kind in ("BAM", "CRAM", "VCF", "BCF"):
             if version.startswith(kind):
                 return kind
     name = candidate.name.lower()
     if name.endswith((".vcf", ".vcf.gz", ".vcf.bgz")):
         return "VCF"
+    if name.removesuffix(".gz").removesuffix(".bgz").endswith((".fastq", ".fq")):
+        return "FASTQ"
     return {".bam": "BAM", ".cram": "CRAM", ".bcf": "BCF"}.get(candidate.suffix.lower())
 
 
@@ -395,6 +427,8 @@ def logical_format(path, meta):
     for f in ("VCF", "BCF", "BAM", "CRAM"):
         if v.startswith(f):
             return f
+    if sequence := meta.get("sequence_format"):
+        return sequence
     if kind in ("FASTQ", "FASTA"):
         return kind
     if kind in ("Chip / table", "Raw data / text"):

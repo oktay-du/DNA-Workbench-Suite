@@ -2,7 +2,6 @@
 
 from pathlib import Path
 import base64, hashlib, html, math, os, re, struct, sys, unicodedata, zipfile
-import fast_gzip as gzip
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -512,14 +511,16 @@ def avatar_pack(person, inputs, out, log=print):
 
 
 def read_sequence(path, length=30):
+    from sequence_tools import opener
+    from tool_contracts import sequence_format
+
     p = Path(path)
-    op = gzip.open if p.name.lower().endswith(".gz") else open
-    if not p.name.lower().endswith((".fastq", ".fastq.gz", ".fq", ".fq.gz")):
+    if sequence_format(p) != "FASTQ":
         raise ValueError(
             "Select FASTQ. Scattered VCF variants cannot form a contiguous personal sequence."
         )
     before = (p.stat().st_size, p.stat().st_mtime_ns)
-    with op(p, "rt", encoding="ascii", errors="strict") as f:
+    with opener(p, encoding="ascii") as f:
         for index in range(10000):
             name = f.readline().strip()
             if not name:
