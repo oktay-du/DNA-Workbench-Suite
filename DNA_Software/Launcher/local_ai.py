@@ -3,8 +3,7 @@ import localization
 
 """Small local assistant with bounded evidence access and typed action proposals."""
 from pathlib import Path
-from functools import lru_cache
-import atexit, hashlib, re, secrets, socket, subprocess, threading, time, urllib.request
+import atexit, hashlib, os, re, secrets, socket, stat, subprocess, threading, time, urllib.request
 
 import hardware
 import local_ai_runtime
@@ -26,6 +25,7 @@ PORT = None
 KEY = None
 INSTALL = {"state": "idle"}
 RUNTIME_PREPARATION = threading.Lock()
+VERIFIED_MODEL = None
 ROUTES = {
     "intake",
     "genocat",
@@ -109,22 +109,46 @@ def _installation_state(**state):
         INSTALL.update(state)
 
 
+def _revision(info):
+    return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_dev, info.st_ino
+
+
 def _payload_state(path):
-    info = path.stat()
-    return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino
+    return _revision(path.stat())
 
 
-@lru_cache(maxsize=4)
-def _verified_model(path, revision, expected):
-    if sha(path) != expected or _payload_state(path) != revision:
-        raise ValueError(
-            "The local AI model failed verification. Repair it in the tool library."
-        )
-
-
-def verify_model():
-    model = BASE / "models" / MANIFEST["model"]["filename"]
-    _verified_model(model, _payload_state(model), MANIFEST["model"]["sha256"])
+def verify_model(cancelled=lambda: False):
+    global VERIFIED_MODEL
+    spec = MANIFEST["model"]
+    model = BASE / "models" / spec["filename"]
+    expected = spec["sha256"]
+    with model.open("rb") as stream:
+        info = os.fstat(stream.fileno())
+        revision = _revision(info)
+        key = (model, revision, expected)
+        if cancelled():
+            raise InterruptedError("Local AI startup cancelled.")
+        if stat.S_ISREG(info.st_mode):
+            if key == VERIFIED_MODEL:
+                return
+            digest = hashlib.sha256()
+            while block := stream.read(1024 * 1024):
+                if cancelled():
+                    raise InterruptedError("Local AI startup cancelled.")
+                digest.update(block)
+            if (
+                digest.hexdigest() == expected
+                and _revision(os.fstat(stream.fileno())) == revision
+            ):
+                # Windows can report different file times for Path.stat() and
+                # an open handle. Compare open handles to detect replacement.
+                with model.open("rb") as current:
+                    if _revision(os.fstat(current.fileno())) == revision:
+                        VERIFIED_MODEL = key
+                        return
+    raise ValueError(
+        "The local AI model failed verification. Repair it in the tool library."
+    )
 
 
 def _install_payload(kind, destination):
@@ -299,7 +323,7 @@ def start(cancel=None):
             raise ValueError(
                 "Lokales Modell zuerst installieren / install the local model first."
             )
-        verify_model()
+        verify_model(cancelled)
         if cancelled():
             raise InterruptedError("Local AI startup cancelled.")
         with socket.socket() as sock:

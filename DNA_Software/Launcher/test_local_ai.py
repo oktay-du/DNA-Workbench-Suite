@@ -43,11 +43,12 @@ class LocalAITests(unittest.TestCase):
             with (
                 patch.object(local_ai, "BASE", base),
                 patch.object(local_ai, "MANIFEST", spec),
-                patch.object(local_ai, "sha", wraps=local_ai.sha) as digest,
+                patch.object(local_ai, "VERIFIED_MODEL", None),
+                patch.object(hashlib, "sha256", wraps=hashlib.sha256) as digest,
             ):
                 local_ai.verify_model()
                 local_ai.verify_model()
-                digest.assert_called_once_with(path)
+                digest.assert_called_once_with()
                 before = path.stat()
                 path.write_bytes(b"bad!")
                 os.utime(
@@ -55,6 +56,31 @@ class LocalAITests(unittest.TestCase):
                 )
                 with self.assertRaisesRegex(ValueError, "failed verification"):
                     local_ai.verify_model()
+
+    def test_interrupted_model_verification_does_not_cache_partial_hash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            path = base / "models/fixture.gguf"
+            path.parent.mkdir()
+            payload = b"synthetic!" * (1024 * 1024 // 5)
+            path.write_bytes(payload)
+            spec = {
+                "model": {
+                    "filename": path.name,
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                }
+            }
+            checks = iter((False, False, True))
+            with (
+                patch.object(local_ai, "BASE", base),
+                patch.object(local_ai, "MANIFEST", spec),
+                patch.object(local_ai, "VERIFIED_MODEL", None),
+            ):
+                with self.assertRaisesRegex(InterruptedError, "cancelled"):
+                    local_ai.verify_model(lambda: next(checks))
+                self.assertIsNone(local_ai.VERIFIED_MODEL)
+                local_ai.verify_model()
+                self.assertIsNotNone(local_ai.VERIFIED_MODEL)
 
     def test_shortened_model_does_not_keep_its_ready_status(self):
         model_bytes = b"verified fixture model"

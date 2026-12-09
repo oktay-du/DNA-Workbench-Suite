@@ -321,7 +321,7 @@
   },
   {
     "path": "DNA_Software/Launcher/local_ai.py",
-    "sha256": "72e131c17a913939ab92199080a0fe92900ab7013690e21f887fb140d4b3997b"
+    "sha256": "ab4a35ca43e95407f68c2e6847fc606b7983277ac5ca83af6f24c0fc7393065a"
   },
   {
     "path": "DNA_Software/Launcher/hardware.py",
@@ -357,7 +357,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_local_ai.py",
-    "sha256": "d4a0aadec96297cedb3dc4ba4e25e47aa606eab136f23466008abfa91bf0617e"
+    "sha256": "0f6fb7c0de60d9e5a2b6e2ef442a41982aadd17110313af0e7e8741ae62b02e0"
   },
   {
     "path": "DNA_Software/Launcher/test_hardware.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "fc62869011cb033f4771da9b37c9ac2496a8862b3cc741e15a5efb2f6c6e9f59"
+    "sha256": "e2429845889ada5279961d9ca36b048d27c97d02dae247580ea01a1d4890280c"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
