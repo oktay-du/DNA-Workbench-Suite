@@ -89,6 +89,24 @@ class Contracts(unittest.TestCase):
         self.assertEqual(sum(map(len, messages)), 262155)
         self.assertLessEqual(max(map(len, messages)), 64 * 1024)
 
+    def test_analysis_waits_for_completion_instead_of_sleeping_after_a_short_tool(self):
+        import engine
+        from unittest.mock import Mock
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        process = Mock(returncode=0, stdout=io.StringIO("ready\n"))
+        process.poll.side_effect = [None, 0]
+        with (
+            patch.object(engine.subprocess, "Popen", return_value=process),
+            patch.object(job, "log") as log,
+            patch.object(job, "save") as save,
+        ):
+            job.run_process(["synthetic-tool"])
+        process.wait.assert_called_once_with(timeout=1)
+        save.assert_called_once()
+        log.assert_any_call("ready")
+
     def test_cancelled_analysis_never_spawns_its_tool(self):
         import engine
 

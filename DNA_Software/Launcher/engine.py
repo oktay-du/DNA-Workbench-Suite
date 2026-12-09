@@ -1795,7 +1795,11 @@ class Job:
                 if marker.exists():
                     raise InterruptedError("Order cancelled on request.")
                 self.save()
-                time.sleep(1)
+                try:
+                    proc.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    continue
+                break
         except BaseException:
             stop()
             if started:
