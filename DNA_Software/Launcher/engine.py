@@ -582,6 +582,7 @@ class Job:
             "cd " + Q(self.o()),
         ]
         helper = linux(Path(__file__).with_name("linux_helpers.py"))
+        output_input_links = []
 
         def cmd(*args, thread_options=(), replace_shell=False):
             command, *arguments = args
@@ -713,10 +714,14 @@ class Job:
             cmd("bcftools", "index", "-ft", target)
             return target
 
+        def link_input(source, target):
+            cmd("ln", "-s", "--", source, target)
+            output_input_links.append(target)
+
         def reference():
             source = self.p("reference")
-            dest = self.o(reference_filename(source))
-            cmd("ln", "-s", source, dest)
+            dest = self.o("referenz.fa" + gzip_suffix(v["reference"]))
+            link_input(source, dest)
             cmd("samtools", "faidx", dest)
             return dest
 
@@ -834,7 +839,7 @@ class Job:
             if iscram and not v.get("reference"):
                 raise ValueError("CRAM requires the exact matching reference FASTA.")
             align = self.o("reads.cram" if iscram else "reads.bam")
-            cmd("ln", "-s", source, align)
+            link_input(source, align)
             rf = reference() if v.get("reference") else None
             cmd("samtools", "quickcheck", "-v", align)
             cmd("samtools", "index", align)
@@ -959,11 +964,13 @@ class Job:
                 + " || { printf '%s\\n' 'MultiQC found no supported quality reports in this folder.' >&2; exit 1; }"
             )
         elif a == "sarek":
-            rf = self.o("referenz.fa") if kiri_pipeline else reference()
+            rf = linux(self.folder / "referenz.fa") if kiri_pipeline else reference()
+            inputs_dir = linux(self.folder / "sarek-inputs")
+            cmd("mkdir", "-p", inputs_dir)
             reads = []
             for key in ("r1", "r2"):
                 source = self.p(key)
-                target = self.o(key + ".fastq.gz")
+                target = str(PurePosixPath(inputs_dir) / (key + ".fastq.gz"))
                 if gzip_suffix(v[key]):
                     cmd("ln", "-s", source, target)
                 else:
@@ -1139,7 +1146,7 @@ class Job:
                 "reads.cram" if original.lower().endswith(".cram") else "reads.bam"
             )
             fasta = reference()
-            cmd("ln", "-s", original, alignment)
+            link_input(original, alignment)
             cmd("samtools", "quickcheck", "-v", alignment)
             cmd("samtools", "index", alignment)
             cmd(
@@ -1419,6 +1426,10 @@ class Job:
         else:
             raise ValueError("Not yet an execution adapter for" + a)
         if not kiri_pipeline:
+            # Remove just the aliases made for the tool, preserving result indexes.
+            for target in output_input_links:
+                path = Q(target)
+                lines.append(f"if [ -L {path} ]; then unlink -- {path}; fi")
             lines.append('printf "\\nDNA_LAUNCHER_STEP_SUCCESS\\n"')
         return "\n".join(lines) + "\n"
 
@@ -1585,9 +1596,9 @@ class Job:
                 "ln -s -- "
                 + Q(self.p("reference"))
                 + " "
-                + Q(self.o("referenz.fa"))
+                + Q(linux(self.folder / "referenz.fa"))
                 + "\nsamtools faidx "
-                + Q(self.o("referenz.fa"))
+                + Q(linux(self.folder / "referenz.fa"))
                 + "\n"
                 if action == "sarek"
                 else shlex.join(

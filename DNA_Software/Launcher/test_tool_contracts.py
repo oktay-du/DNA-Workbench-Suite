@@ -303,6 +303,25 @@ class Contracts(unittest.TestCase):
         self.assertNotIn("liftover", command)
         self.assertNotIn("bcftools norm", command)
 
+    def test_alignment_jobs_discard_input_aliases_after_producing_outputs(self):
+        import engine
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.task = self.task("bam_qc")
+        fasta = self.root / "reference.fa.bgz"
+        fasta.write_bytes(gzip.compress(b">1\nACGT\n"))
+        job.v = {"bam": str(self.root / "alignment.cram"), "reference": str(fasta)}
+        script = job.shell()
+        align = engine.Q(job.o("reads.cram"))
+        reference = engine.Q(job.o("referenz.fa.gz"))
+        self.assertIn(f"if [ -L {align} ]; then unlink -- {align}; fi", script)
+        self.assertIn(f"if [ -L {reference} ]; then unlink -- {reference}; fi", script)
+        self.assertGreater(script.index("unlink"), script.index("multiqc "))
+        self.assertNotIn("unlink -- " + engine.Q(engine.linux(fasta)), script)
+        self.assertNotIn("unlink -- " + engine.Q(job.o("reads.cram.crai")), script)
+
     def test_sarek_writes_schema_compatible_samplesheet(self):
         import csv
         import engine
@@ -321,6 +340,7 @@ class Contracts(unittest.TestCase):
             "sex": "XX",
             "caller": "haplotypecaller",
         }
+        Path(job.v["reference"]).write_bytes(b">1\nACGT\n")
         raw = b"@fixture\nACGT\n+\nIIII\n"
         Path(job.v["r1"]).write_bytes(gzip.compress(raw))
         Path(job.v["r2"]).write_bytes(raw)
@@ -339,8 +359,12 @@ class Contracts(unittest.TestCase):
             sample = next(csv.DictReader(sheet))
         self.assertEqual(sample["sample"], "P001_Ich")
         self.assertEqual(sample["sex"], "XX")
-        self.assertEqual(sample["fastq_1"], job.o("r1.fastq.gz"))
-        self.assertEqual(sample["fastq_2"], job.o("r2.fastq.gz"))
+        self.assertEqual(
+            sample["fastq_1"], engine.linux(self.root / "sarek-inputs/r1.fastq.gz")
+        )
+        self.assertEqual(
+            sample["fastq_2"], engine.linux(self.root / "sarek-inputs/r2.fastq.gz")
+        )
         self.assertIn(
             "Read One.fastq.BGZ",
             next(
