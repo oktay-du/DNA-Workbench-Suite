@@ -612,6 +612,43 @@ class VisualToolTests(unittest.TestCase):
         handler.send_error.assert_not_called()
         self.assertIs(handler.close_connection, True)
 
+    def test_range_requests_can_queue_while_the_viewer_server_is_busy(self):
+        from contextlib import ExitStack
+        from http.client import HTTPResponse
+        from socket import create_connection
+
+        payload = self.root / "jbrowse" / "worker.js"
+        payload.parent.mkdir()
+        payload.write_bytes(b"0123456789")
+        with (
+            patch.object(vis, "BASE", self.root),
+            family.FamilyHTTPServer(("127.0.0.1", 0), family.Handler) as server,
+            ExitStack() as stack,
+        ):
+            request = (
+                "GET /tool-assets/jbrowse/worker.js HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{server.server_port}\r\n"
+                "Range: bytes=3-5\r\nConnection: close\r\n\r\n"
+            ).encode("ascii")
+            clients = [
+                stack.enter_context(create_connection(server.server_address, timeout=1))
+                for _ in range(16)
+            ]
+            for client in clients:
+                client.sendall(request)
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                for client in clients:
+                    client.settimeout(5)
+                    with HTTPResponse(client) as response:
+                        response.begin()
+                        self.assertEqual(response.status, 206)
+                        self.assertEqual(response.read(), b"345")
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_private_files_range_head_and_traversal(self):
         job = "a" * 32
         folder = self.root / job

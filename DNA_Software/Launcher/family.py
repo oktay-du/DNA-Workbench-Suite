@@ -962,8 +962,14 @@ def calculate(r):
     return execution_journal.execute("family.calculate", r, compute_calculate)
 
 
+class FamilyHTTPServer(ThreadingHTTPServer):
+    # Genome viewers request reference and alignment byte ranges in parallel.
+    # Queue the bursts while the local process is busy accepting connections.
+    request_queue_size = max(64, ThreadingHTTPServer.request_queue_size)
+
+
 def main():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = FamilyHTTPServer(("127.0.0.1", 0), Handler)
     server.token = secrets.token_hex(24)
     import agent_control
 
