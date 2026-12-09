@@ -116,8 +116,9 @@ def configure(person, task, values, origin="manual workflow configuration", reci
     return {"saved": True, "task": task}
 
 
-def remembered(person, task, history):
-    with contextlib.closing(source_store.connect(person)) as db:
+def remembered(person, task, history, *, workspace=None):
+    workspace = root() if workspace is None else Path(workspace)
+    with contextlib.closing(source_store.connect(person, root=workspace)) as db:
         schema(db)
         row = db.execute(
             "SELECT inputs,updated,origin FROM workflow_inputs WHERE task=?", (task,)
@@ -131,7 +132,7 @@ def remembered(person, task, history):
                 return {
                     "inputs": json.loads(
                         (
-                            root()
+                            workspace
                             / "Projects/Launcher"
                             / person
                             / job["job"]
@@ -146,9 +147,9 @@ def remembered(person, task, history):
     return None
 
 
-def augment(person, task, history, plan):
+def augment(person, task, history, plan, *, workspace=None):
     """Keep current biological ranking; reuse available non-biological configuration."""
-    saved = remembered(person, task, history)
+    saved = remembered(person, task, history, workspace=workspace)
     plan["autofill"] = []
     for key in workflow_sources.ROLES.get(task, {}):
         value = plan["inputs"].get(key)

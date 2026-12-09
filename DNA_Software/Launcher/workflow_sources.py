@@ -366,13 +366,13 @@ def result_files(root, pid, job):
 
 def plan(root, pid, task, history, scope_ids=None):
     pid = security_paths.identifier(pid)
-    rows = source_store.listing(pid)
+    rows = source_store.listing(pid, root=root)
     if scope_ids is not None:
         rows = [x for x in rows if x["id"] in scope_ids]
         history = []
     roles = ROLES.get(task, {})
     preferred = set()
-    with closing(source_store.connect(pid)) as register, register:
+    with closing(source_store.connect(pid, root=root)) as register, register:
         if register.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preferred_sets'"
         ).fetchone():
@@ -413,7 +413,7 @@ def plan(root, pid, task, history, scope_ids=None):
     if prefers_qc or {"alignment", "r1", "r2"}.intersection(roles.values()):
         import best_assets
 
-        raw_assets = best_assets.snapshot(pid)["assets"]
+        raw_assets = best_assets.snapshot(pid, root=root)["assets"]
     if prefers_qc:
         preferred.update(a["path"] for a in raw_assets)
     # Completed VCF outputs belong to this profile as well. They do not inherit
@@ -711,4 +711,4 @@ def plan(root, pid, task, history, scope_ids=None):
         "reason": reason,
         "ranking": "Appropriate format and tool requirements; measured before imputed, then QC confirmation and occupied points. file size and download date are not proof of quality.",
     }
-    return workflows.augment(pid, task, history, assembled)
+    return workflows.augment(pid, task, history, assembled, workspace=root)

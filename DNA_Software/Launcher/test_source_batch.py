@@ -193,7 +193,15 @@ class SourceBatchTests(unittest.TestCase):
                 }
             )
         )
-        (out / "fastq_quality.json").write_text(
+        report = out / "fastq_quality.json"
+        report.write_text(
+            json.dumps(
+                {"summary": {"before_filtering": {"q30_rate": 0.98, "total_reads": 0}}}
+            )
+        )
+        result_cache.seal(job)
+        self.assertFalse(best_assets.snapshot("P1")["assets"])
+        report.write_text(
             json.dumps(
                 {"summary": {"before_filtering": {"q30_rate": 0.98, "total_reads": 1}}}
             )

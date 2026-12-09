@@ -7,15 +7,16 @@ import result_cache
 import source_store
 
 
-def snapshot(person):
-    rows = source_store.listing(person)
+def snapshot(person, *, root=None):
+    workspace = source_store.ROOT if root is None else Path(root)
+    rows = source_store.listing(person, root=workspace)
     indexed = {
         str(Path(r["path"]).resolve()): r
         for r in rows
         if r["available"] and r.get("qc_color") not in ("red", "black")
     }
     assets = []
-    base = source_store.ROOT / "Projects/Launcher" / person
+    base = workspace / "Projects/Launcher" / person
     for sf in base.glob("*/status.json"):
         try:
             status = json.loads(sf.read_text(encoding="utf-8"))
@@ -76,6 +77,9 @@ def snapshot(person):
                     continue
                 data = json.loads(report.read_text())
                 metrics = data["summary"]["before_filtering"]
+                count = metrics.get("total_reads")
+                if type(count) is not int or count <= 0:
+                    continue
                 score = float(metrics.get("q30_rate", 0))
                 keys = ["r1", "r2"]
             for key in keys:
@@ -112,7 +116,7 @@ def snapshot(person):
                         "status": "source-matched QC completed; not clinical or biological identity verification",
                     }
                 )
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
     # Keep different builds/formats separate; paired reads selected from one QC run.
     alignment = {}

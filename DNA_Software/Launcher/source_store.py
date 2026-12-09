@@ -141,10 +141,10 @@ def _by_key(db, sql, key):
     return {row[key]: row for row in db.execute(sql)}
 
 
-def listing(person):
-    db = connect(person)
+def listing(person, *, root=None):
+    workspace = ROOT if root is None else Path(root)
+    db = connect(person, root=workspace)
     db.row_factory = sqlite3.Row
-    __import__("layout_migration").database(db, ROOT)
     containers = _by_key(
         db,
         "SELECT file_id,parent_sha256,member FROM archive_payloads",
@@ -168,7 +168,7 @@ def listing(person):
         """SELECT f.id,f.batch_id,b.provider,b.label,b.declared_build,b.measurement,b.created,f.original_name,f.original_path,f.index_state,f.call_count,o.sha256,o.stored_rel,o.bytes,o.kind,o.detected_build FROM files f JOIN batches b ON f.batch_id=b.id JOIN blobs o ON f.sha256=o.sha256 WHERE NOT EXISTS(SELECT 1 FROM file_tombstones t WHERE t.file_id=f.id) ORDER BY b.created DESC,f.original_name"""
     ):
         r = dict(row)
-        r["path"] = str(ROOT / r["stored_rel"])
+        r["path"] = str(workspace / r["stored_rel"])
         r["build"] = r["detected_build"] or r["declared_build"] or "Unknown"
         r["available"] = Path(r["path"]).is_file()
         r["origin"] = "imported"

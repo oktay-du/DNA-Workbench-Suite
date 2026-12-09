@@ -9,7 +9,9 @@ class WorkflowSourcesTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.rows = []
-        self.mock = patch.object(source_store, "listing", lambda person: self.rows)
+        self.mock = patch.object(
+            source_store, "listing", lambda person, *, root=None: self.rows
+        )
         self.mock.start()
 
     def tearDown(self):
@@ -56,6 +58,16 @@ class WorkflowSourcesTests(unittest.TestCase):
 
     def plan(self, task="pharmcat", history=None):
         return ws.plan(self.root, "P1", task, history or [])
+
+    def test_planning_initializes_only_the_selected_workspace(self):
+        ambient = self.root / "unrelated-workspace"
+        ambient.mkdir()
+        selected = self.root / "selected-workspace"
+        selected.mkdir()
+        with patch.object(source_store, "ROOT", ambient):
+            ws.plan(selected, "P1", "multiqc", [])
+        self.assertTrue((selected / "Projects/Databases/P1/sources.sqlite").is_file())
+        self.assertFalse((ambient / "Projects").exists())
 
     def test_multiqc_suggests_a_completed_quality_folder(self):
         folder = self.root / "Projects/Launcher/P1/job_fastp/Results"
