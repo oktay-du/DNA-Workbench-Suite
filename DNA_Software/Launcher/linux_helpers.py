@@ -412,17 +412,22 @@ def pca_plot(eigenvec, labels, out):
     import pandas as pd
     import plotly.express as px
 
-    df = pd.read_csv(eigenvec, sep=r"\s+")
+    df = pd.read_csv(
+        eigenvec,
+        sep=r"\s+",
+        converters={key: str for key in ("FID", "#FID", "IID", "#IID")},
+    )
     df.columns = [x.lstrip("#") for x in df.columns]
     df["Population"] = "Not labelled"
     if labels:
+        options = {"dtype": str, "keep_default_na": False}
         try:
-            meta = pd.read_csv(labels, sep=None, engine="python")
-        except Exception:
-            meta = pd.read_csv(labels, sep=r"\s+")
+            meta = pd.read_csv(labels, sep=None, engine="python", **options)
+        except (pd.errors.ParserError, ValueError):
+            meta = pd.read_csv(labels, sep=r"\s+", **options)
         if len(meta.columns) == 1:
-            meta = pd.read_csv(labels, sep=r"\s+")
-        meta.columns = [str(c).lstrip("#") for c in meta.columns]
+            meta = pd.read_csv(labels, sep=r"\s+", **options)
+        meta.columns = [str(c).strip().lstrip("#") for c in meta.columns]
         idcol = next(
             (c for c in meta if c.lower() in ["iid", "sample", "sampleid", "id"]), None
         )
@@ -436,8 +441,14 @@ def pca_plot(eigenvec, labels, out):
         )
         if not idcol or not pop:
             raise ValueError("Metadata requires IID/Sample and Population/SuperPop.")
-        lookup = dict(zip(meta[idcol].astype(str), meta[pop].astype(str)))
-        df["Population"] = df["IID"].astype(str).map(lookup).fillna("Not labelled")
+        lookup = {}
+        for sample, label in zip(meta[idcol], meta[pop]):
+            sample, label = sample.strip(), label.strip()
+            if not sample or not label:
+                continue
+            if lookup.setdefault(sample, label) != label:
+                raise ValueError("Population labels conflict for the same sample ID.")
+        df["Population"] = df["IID"].map(lookup).fillna("Not labelled")
     fig = px.scatter(
         df,
         x="PC1",
