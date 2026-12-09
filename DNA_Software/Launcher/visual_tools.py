@@ -4,7 +4,7 @@ import durable_store, network_io, security_paths
 from pathlib import Path
 from urllib.parse import urlparse, unquote, urlencode
 from html.parser import HTMLParser
-import base64, datetime, hashlib, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile
+import base64, datetime, hashlib, math, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile
 import fast_gzip as gzip
 import portable_json as json
 
@@ -509,15 +509,9 @@ def _install(tool, item, dest):
 def records(path, chrom, start, end, limit=20000):
     """Bounded view adapter, not a genotype/QC or coverage engine."""
     p = Path(path)
-    name = p.name.lower()
-    fmt = (
-        "vcf"
-        if name.endswith((".vcf", ".vcf.gz", ".vcf.bgz"))
-        else "gff"
-        if name.endswith((".gff", ".gff3", ".gff.gz", ".gff3.gz"))
-        else "bed"
-        if name.endswith((".bed", ".bed.gz"))
-        else ""
+    name = p.name.lower().removesuffix(".gz").removesuffix(".bgz")
+    fmt = {".vcf": "vcf", ".gff": "gff", ".gff3": "gff", ".bed": "bed"}.get(
+        Path(name).suffix
     )
     if not fmt:
         raise ValueError(
@@ -526,13 +520,14 @@ def records(path, chrom, start, end, limit=20000):
     rows = []
     scanned = 0
     truncated = False
-    with (
-        gzip.open(p, "rt", encoding="utf-8-sig")
-        if name.endswith((".gz", ".bgz"))
-        else p.open(encoding="utf-8-sig")
-    ) as f:
+    with p.open("rb") as stream:
+        compressed = stream.read(2) == b"\x1f\x8b"
+    opener = gzip.open if compressed else open
+    with opener(p, "rt", encoding="utf-8-sig") as f:
         for line in f:
-            if line.startswith(("#", "track", "browser")) or not line.strip():
+            if fmt == "gff" and line.rstrip("\r\n") == "##FASTA":
+                break
+            if line.startswith(("#", "track ", "browser ")) or not line.strip():
                 continue
             scanned += 1
             if scanned > 15_000_000:
@@ -548,8 +543,14 @@ def records(path, chrom, start, end, limit=20000):
                         raise ValueError("VCF with less than eight columns.")
                     pos = int(c[1])
                     stop = pos + max(1, len(c[3]))
+                    if any(alt.startswith("<") for alt in c[4].split(",")):
+                        span = re.search(r"(?:^|;)END=(\d+)(?:;|$)", c[7])
+                        if span:
+                            stop = int(span[1]) + 1
                     label = c[2] if c[2] != "." else c[3] + ">" + c[4]
                     quality = float(c[5]) if c[5] != "." else None
+                    if quality is not None and not math.isfinite(quality):
+                        quality = None
                     status = c[6]
                 elif fmt == "gff":
                     pos = int(c[3])
@@ -569,6 +570,8 @@ def records(path, chrom, start, end, limit=20000):
                     label = c[3] if len(c) > 3 else "Intervall"
                     quality = None
                     status = "Intervall"
+                if pos < 1 or stop < pos or (stop == pos and fmt != "bed"):
+                    raise ValueError("Invalid interval coordinates.")
             except (ValueError, IndexError) as e:
                 raise ValueError("Non-readable" + fmt + "-Eintrag: " + str(e))
             if pos > end or stop <= start:

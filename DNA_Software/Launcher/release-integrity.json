@@ -1063,7 +1063,7 @@
     },
     {
       "path": "DNA_Software/Launcher/visual_tools.py",
-      "sha256": "d4e566f8e072b9973491fbbbb1e860c329062f35581a8df7e4c8d8f577c44662"
+      "sha256": "580bd4330da5b8464fd4f75e4ab3a06eef8ebdc39b84268949c22bfac643ca5c"
     },
     {
       "path": "DNA_Software/Launcher/visual_plot.py",
@@ -1083,7 +1083,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_visual_tools.py",
-      "sha256": "26cbfa4a13e49ab3e7f37db0f405d45852064c390cdab6078b29dbc2ee662480"
+      "sha256": "0ab848922b465b00f4ba26f3218196131ea51c31b40655f8f8008b78da2a41e1"
     },
     {
       "path": "DNA_Software/Launcher/GENOME_VISUALIZATION.md",

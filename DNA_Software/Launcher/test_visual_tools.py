@@ -35,6 +35,36 @@ class VisualToolTests(unittest.TestCase):
         rows, _ = vis.records(p, "1", 1, 10)
         self.assertEqual((rows[0]["pos"], rows[0]["end"]), (1, 11))
 
+    def test_compressed_feature_tracks_preserve_their_features(self):
+        from test_fast_gzip import bgzf
+
+        for name, payload in (
+            ("fixture.bed.bgz", b"1\t0\t10\tfixture\n"),
+            (
+                "fixture.gff3.bgz",
+                b"1\t.\tgene\t1\t10\t.\t+\t.\tID=fixture\n##FASTA\n>1\nACGT\n",
+            ),
+        ):
+            with self.subTest(name=name):
+                path = self.root / name
+                path.write_bytes(bgzf(payload) + bgzf(b""))
+                rows, stats = vis.records(path, "1", 1, 10)
+                self.assertEqual(stats["scanned_records"], 1)
+                self.assertEqual(rows[0]["label"], "fixture")
+                self.assertEqual((rows[0]["pos"], rows[0]["end"]), (1, 11))
+
+    def test_symbolic_variants_overlap_their_reported_interval(self):
+        path = self.root / "structural.vcf"
+        path.write_text(
+            "##fileformat=VCFv4.2\n"
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+            "1\t10\tdeletion\tA\t<DEL>\tNaN\tPASS\tSVTYPE=DEL;END=200\n"
+        )
+        rows, _ = vis.records(path, "1", 100, 110)
+        self.assertEqual((rows[0]["pos"], rows[0]["end"]), (10, 201))
+        self.assertIsNone(rows[0]["quality"])
+        self.assertFalse(vis.records(path, "1", 201, 210)[0])
+
     def test_raw_chip_rejected(self):
         with self.assertRaises(ValueError):
             vis.records(self.root / "chip.txt", "1", 1, 100)
