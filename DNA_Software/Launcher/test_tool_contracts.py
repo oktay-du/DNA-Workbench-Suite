@@ -1023,10 +1023,16 @@ class Contracts(unittest.TestCase):
             "chrom": "1",
         }
 
+        prefixed = self.vcf().replace(b"\n1\t", b"\nchr1\t")
+        Path(job.v["vcf"]).write_bytes(gzip.compress(prefixed))
+        Path(job.v["refpanel"]).write_bytes(prefixed)
+        Path(job.v["map"]).write_bytes(b"chr1 rs1 0.1 1\n")
+
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
             self.assertIn("gt=/input.vcf.gz", args[-1])
             self.assertIn("map=/map", args[-1])
+            self.assertIn("chrom=chr1", args[-1])
             self.assertIn("ref=/panel.vcf", args[-1])
             self.assertIn("impute=false", args[-1])
             for target in ("/input.vcf.gz", "/map", "/panel.vcf"):
@@ -1043,6 +1049,24 @@ class Contracts(unittest.TestCase):
         self.assertEqual(
             {p.name for p in job.out.iterdir()}, {"phasiert.vcf.gz", "phasiert.log"}
         )
+
+    def test_beagle_names_must_match_the_target_and_the_genetic_map(self):
+        from engine import beagle_chromosome
+
+        vcf = self.root / "fixture.vcf"
+        genetic_map = self.root / "genetic.map"
+        vcf.write_bytes(self.vcf().replace(b"\n1\t", b"\nchr1\t"))
+        values = {"vcf": str(vcf), "chrom": "1", "map": str(genetic_map)}
+        genetic_map.write_text("1 rs1 0.1 1\n")
+        with self.assertRaisesRegex(ValueError, "chromosome chr1"):
+            beagle_chromosome(values)
+        genetic_map.write_text("chr1 rs1 0.1 1\n")
+        self.assertEqual(beagle_chromosome(values), "chr1")
+        unprefixed = self.root / "panel.vcf"
+        unprefixed.write_bytes(self.vcf())
+        values["refpanel"] = str(unprefixed)
+        with self.assertRaisesRegex(ValueError, "same chromosome names"):
+            beagle_chromosome(values)
 
     def test_kiri_hap_ibd_preserves_gzip_input_and_all_three_outputs(self):
         import engine

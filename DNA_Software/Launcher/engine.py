@@ -109,6 +109,60 @@ def vcf_mount(stem, source):
     return stem + (".vcf.gz" if source.lower().endswith((".gz", ".bgz")) else ".vcf")
 
 
+def variant_contig(source, chromosome):
+    """Use the exact supported autosomal name found in a VCF preview."""
+    names = set()
+    total = 0
+    opener = gzip.open if gzip_suffix(source) else open
+    with opener(source, "rb") as stream:
+        while line := stream.readline(1024 * 1024):
+            total += len(line)
+            if total > 16 * 1024 * 1024:
+                break
+            if line.startswith(b"##contig=<"):
+                match = re.search(rb"(?:<|,)ID=((?:chr)?[0-9]+)(?:,|>)", line)
+                if match:
+                    names.add(match[1].decode("ascii"))
+            elif not line.startswith(b"#"):
+                token = line.partition(b"\t")[0]
+                if re.fullmatch(rb"(?:chr)?[0-9]+", token):
+                    names.add(token.decode("ascii"))
+                if len(names) or total > 1024 * 1024:
+                    break
+    candidates = names.intersection((chromosome, "chr" + chromosome))
+    if len(candidates) > 1:
+        raise ValueError(
+            f"VCF declares both {chromosome} and chr{chromosome}. Select an unambiguous file."
+        )
+    if candidates:
+        return candidates.pop()
+    if names and all(name.startswith("chr") for name in names):
+        return "chr" + chromosome
+    return chromosome
+
+
+def beagle_chromosome(values):
+    chromosome = values["chrom"]
+    if chromosome not in {str(number) for number in range(1, 23)}:
+        raise ValueError("Select a chromosome between 1 and 22.")
+    chromosome = variant_contig(values["vcf"], chromosome)
+    panel = values.get("refpanel")
+    if panel and variant_contig(panel, chromosome.removeprefix("chr")) != chromosome:
+        raise ValueError(
+            "Beagle requires the same chromosome names in the VCF and reference panel."
+        )
+    genetic_map = values["map"]
+    opener = gzip.open if gzip_suffix(genetic_map) else open
+    with opener(genetic_map, "rb") as stream:
+        for line in stream:
+            fields = line.split(None, 1)
+            if fields and fields[0] == chromosome.encode("ascii"):
+                return chromosome
+    raise ValueError(
+        f"Beagle genetic map does not contain the VCF chromosome {chromosome}."
+    )
+
+
 def optional_variant_index(path, workers):
     index = path + ".csi"
     temporary = index + ".partial"
@@ -1207,7 +1261,7 @@ class Job:
                 "beagle",
                 "gt=" + self.p("vcf"),
                 "map=" + self.p("map"),
-                "chrom=" + v["chrom"],
+                "chrom=" + beagle_chromosome(v),
                 "out=" + self.o("phasiert"),
                 "impute=false",
                 *(["ref=" + self.p("refpanel")] if v.get("refpanel") else []),
@@ -1657,9 +1711,7 @@ class Job:
             names = ["vcf_statistik.txt"]
             command = "bcftools stats -s - /input > vcf_statistik.txt"
         elif action == "beagle":
-            chrom = self.v["chrom"]
-            if chrom not in {str(n) for n in range(1, 23)}:
-                raise ValueError("Select a chromosome between 1 and 22.")
+            chrom = beagle_chromosome(self.v)
             vcf = vcf_mount("/input", self.v["vcf"])
             inputs = {"vcf": vcf, "map": "/map"}
             command_args = [
