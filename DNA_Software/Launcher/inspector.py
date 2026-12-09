@@ -285,13 +285,20 @@ def _inspect(path, log=lambda x: None):
                             "BCF header exceeds the bounded preview; inspect with BCFtools"
                         )
                     payload = raw.read(length)
-                    if len(payload) != length:
-                        raise ValueError("Truncated BCF header")
-                    header = payload.rstrip(b"\x00").decode("utf-8", errors="strict")
+                    if len(payload) != length or not payload.endswith(b"\x00"):
+                        raise ValueError("Truncated or unterminated BCF header")
+                    header = payload[:-1].decode("utf-8", errors="strict")
                 result["format_version"] = "BCF 2.2"
                 result["header_checked"] = True
                 result["content_header"] = header
             result.update(tokens(header, p.name))
+            if result["format"] == "BCF":
+                from linux_helpers import declared_variant_build
+
+                result["build"] = ""
+                result["build"] = (
+                    declared_variant_build(header.splitlines(), p.name) or ""
+                )
             result["issues"].append(
                 "Binary header only: run BCFtools/SAMtools for complete records, sample checks and QC. No measured-point count is inferred."
             )
@@ -473,6 +480,13 @@ def _inspect(path, log=lambda x: None):
                 "The number of variants is not covered by the genome, and absent positions remain unknown without any additional evidence."
             )
             result.update(tokens(result["content_header"], p.name))
+            from linux_helpers import declared_variant_build
+
+            result["build"] = ""
+            result["build"] = (
+                declared_variant_build(result["content_header"].splitlines(), p.name)
+                or ""
+            )
         elif re.search(r"(^|\n)0\s+HEAD", head):
             result["format"] = "GEDCOM / Stammbaum"
             result["records"] = sum(
@@ -490,7 +504,7 @@ def _inspect(path, log=lambda x: None):
                 "Sequences / reference, no proven WGS coverage or finished individual genotypes."
             )
         elif head.lstrip().startswith("@") and p.name.lower().endswith(
-            (".fastq", ".fastq.gz", ".fq", ".fq.gz")
+            (".fastq", ".fastq.gz", ".fastq.bgz", ".fq", ".fq.gz", ".fq.bgz")
         ):
             result["format"] = "FASTQ"
             result["issues"].append(

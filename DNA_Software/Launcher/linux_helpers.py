@@ -67,39 +67,41 @@ def detected_build(path):
         with op(path, "rb") as f:
             text = read_header(f)
     header = text.lower().splitlines()
-    if any(
+    name = Path(path).name
+    if name.lower().endswith((".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")) or any(
         line.startswith(("##fileformat=vcf", "##reference=", "#chrom\t"))
         for line in header
     ):
-        metadata = []
-        for line in header:
-            if line.startswith("#chrom\t"):
-                break
-            if line.startswith(("##reference=", "##assembly=")):
-                metadata.append(line.split("=", 1)[1])
-            elif line.startswith("##contig=<"):
-                metadata.extend(re.findall(r"(?:<|,)assembly=([^,>]+)", line))
-        evidence = "\n".join(metadata)
-    else:
-        # Keep the existing behavior for provider exports with free-form headers.
-        low = text.lower()
-        if re.search(r"grch38|hg38|hs38|build[ =:]*38", low):
-            return "GRCh38"
-        if re.search(r"grch37|hg19|hs37|build[ =:]*37", low):
-            return "GRCh37"
-        return None
+        return declared_variant_build(header, name)
+    # Keep the existing behavior for provider exports with free-form headers.
+    if re.search(r"grch38|hg38|hs38|build[ =:]*38", text, re.I):
+        return "GRCh38"
+    if re.search(r"grch37|hg19|hs37|build[ =:]*37", text, re.I):
+        return "GRCh37"
+    return None
+
+
+def declared_variant_build(header, name):
+    metadata = []
+    for line in header:
+        line = line.lower()
+        if line.startswith("#chrom\t"):
+            break
+        if line.startswith(("##reference=", "##assembly=")):
+            metadata.append(line.split("=", 1)[1])
+        elif line.startswith("##contig=<"):
+            metadata.extend(re.findall(r"(?:<|,)assembly=([^,>]+)", line))
+    evidence = "\n".join(metadata)
     builds = {
-        name
-        for name, pattern in (
+        build
+        for build, pattern in (
             ("GRCh38", r"(?<![a-z0-9])(?:grch38|hg38|hs38|build[ =:]*38)(?![0-9])"),
             ("GRCh37", r"(?<![a-z0-9])(?:grch37|hg19|hs37|build[ =:]*37)(?![0-9])"),
         )
         if re.search(pattern, evidence)
     }
     if len(builds) > 1:
-        raise ValueError(
-            f"Conflicting reference builds in the input header: {Path(path).name}"
-        )
+        raise ValueError(f"Conflicting reference builds in the input header: {name}")
     return next(iter(builds), None)
 
 

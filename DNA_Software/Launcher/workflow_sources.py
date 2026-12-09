@@ -63,13 +63,19 @@ ROLES.update(
 def metadata(path):
     p = security_paths.local_path(path)
     kind = source_store.classify(p.name)
-    build = source_store.build_hint(p)
+    build_error = ""
+    try:
+        build = source_store.build_hint(p, strict_variants=True)
+    except (OSError, ValueError, EOFError) as error:
+        build = ""
+        build_error = str(error)
     import tool_contracts
 
     out = {
         "path": str(p),
         "kind": kind,
         "build": build,
+        "build_error": build_error,
         "samples": None,
         "phased": False,
         "sv": False,

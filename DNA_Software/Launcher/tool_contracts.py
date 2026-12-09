@@ -387,6 +387,11 @@ def evaluate(task, field, path, meta):
             "Compressed/header input could not be decoded: " + meta["header_error"],
             "finish_download",
         )
+    if meta.get("build_error"):
+        fail(
+            "Variant reference metadata could not be checked: " + meta["build_error"],
+            "inspect",
+        )
     build = meta.get("build")
     if c["builds"] and build in ("GRCh37", "GRCh38") and build not in c["builds"]:
         fail(

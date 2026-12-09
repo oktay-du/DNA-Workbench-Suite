@@ -110,11 +110,21 @@ def classify(name):
     return "Other"
 
 
-def build_hint(path):
-    if classify(path.name) not in ["VCF", "Raw data / text", "Chip / table"]:
+def build_hint(path, *, strict_variants=False):
+    kind = classify(path.name)
+    if kind in ("VCF", "BCF"):
+        from linux_helpers import detected_build
+
+        try:
+            return detected_build(path) or ""
+        except (OSError, ValueError, EOFError):
+            if strict_variants:
+                raise
+            return ""
+    if kind not in ("Raw data / text", "Chip / table"):
         return ""
     try:
-        op = gzip.open if str(path).endswith((".gz", ".bgz")) else open
+        op = gzip.open if path.name.lower().endswith((".gz", ".bgz")) else open
         with op(path, "rt", encoding="utf-8-sig", errors="replace") as f:
             text = f.read(25000).lower()
         if re.search(r"grch38|hg38|hs38|build[ =:]*(?:38)", text):
@@ -616,13 +626,10 @@ def index_vcfs(person, paths, fallback="", log=print, cancel=lambda: False):
         if row["index_state"] == "Complete":
             log("Already fully indexed:" + path.name)
             continue
-        if (
-            row["detected_build"]
-            and fallback in ["GRCh37", "GRCh38"]
-            and row["detected_build"] != fallback
-        ):
+        detected = build_hint(path, strict_variants=True)
+        if detected and fallback in ("GRCh37", "GRCh38") and detected != fallback:
             raise ValueError("Abweichender Build: " + path.name)
-        build = row["detected_build"] or row["declared_build"] or fallback or "Unknown"
+        build = detected or row["declared_build"] or fallback or "Unknown"
         fid = row["id"]
         db.execute("DELETE FROM calls WHERE file_id=?", (fid,))
         db.execute(
@@ -630,7 +637,9 @@ def index_vcfs(person, paths, fallback="", log=print, cancel=lambda: False):
             ("Incomplete", fid),
         )
         db.commit()
-        op = gzip.open if str(path).endswith((".gz", ".bgz")) else open
+        with path.open("rb") as stream:
+            compressed = stream.read(2) == b"\x1f\x8b"
+        op = gzip.open if compressed else open
         records = 0
         batch = []
         samples = []

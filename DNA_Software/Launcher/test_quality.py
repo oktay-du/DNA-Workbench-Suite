@@ -48,6 +48,61 @@ class QualityTests(unittest.TestCase):
         )
         self.assertIn("Not", r["genome_completeness"])
 
+    def test_variant_provenance_ignores_build_names_in_prior_commands(self):
+        import source_store
+        import workflow_sources
+
+        path = self.vcf(n=1)
+        original = path.read_text()
+        path.write_text(
+            original.replace(
+                "##reference=GRCh38",
+                "##reference=GRCh37\n##previousCommand=--target GRCh38",
+            )
+        )
+        self.assertEqual(source_store.build_hint(path), "GRCh37")
+        self.assertEqual(workflow_sources.metadata(path)["build"], "GRCh37")
+        self.assertEqual(inspector.inspect(path)["build"], "GRCh37")
+        path.write_text(
+            original.replace("##reference=GRCh38", "##previousCommand=--target GRCh38")
+        )
+        self.assertEqual(source_store.build_hint(path), "")
+        self.assertEqual(inspector.inspect(path)["build"], "")
+
+    def test_variant_build_conflict_is_reported_in_inspection_and_tool_preflight(self):
+        import workflow_sources
+
+        path = self.vcf(n=1)
+        path.write_text(
+            path.read_text().replace(
+                "##reference=GRCh38", "##reference=GRCh38\n##assembly=GRCh37"
+            )
+        )
+        result = inspector.inspect(path)
+        self.assertEqual(result["build"], "")
+        self.assertFalse(result["verified"])
+        self.assertTrue(
+            any("Conflicting reference builds" in x for x in result["issues"])
+        )
+        meta = workflow_sources.metadata(path)
+        self.assertEqual(meta["build"], "")
+        self.assertIn("Conflicting reference builds", meta["build_error"])
+
+    def test_exact_length_bcf_header_still_needs_its_terminator(self):
+        path = self.dir / "unterminated.bcf"
+        header = b"##fileformat=VCFv4.2\n##reference=GRCh37\n"
+        path.write_bytes(b"BCF\x02\x02" + len(header).to_bytes(4, "little") + header)
+        result = inspector.inspect(path)
+        self.assertFalse(result["verified"])
+        self.assertTrue(any("unterminated BCF header" in x for x in result["issues"]))
+
+    def test_fastq_bgzf_extension_is_recognized_in_inspection(self):
+        from test_fast_gzip import bgzf
+
+        path = self.dir / "paired_R1.FASTQ.BGZ"
+        path.write_bytes(bgzf(b"@fixture/1\nACGT\n+\nIIII\n") + bgzf(b""))
+        self.assertEqual(inspector.inspect(path)["format"], "FASTQ")
+
     def test_small_is_not_invalid(self):
         r = inspector.inspect(self.vcf(n=4))
         self.assertEqual(r["color"], "orange")
