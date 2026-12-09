@@ -2,12 +2,25 @@
 from pathlib import Path
 import sys,json,os,re,shlex
 
+
+def previous_mount(marker):
+    try:
+        settings = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        settings = {}
+    value = settings.get("mount") if isinstance(settings, dict) else None
+    if isinstance(value, str) and not any(char in value for char in "\x00\r\n"):
+        mount = Path(value)
+        if mount.is_absolute() and mount != mount.parent:
+            return str(mount)
+    return "/mnt/d"  # Migration of pre-portable installations only.
+
+
 def relocate(new,linux_base=Path('/opt/dna'),extra_files=()):
     new=Path(new).resolve()
     if not (new/'DNA_Linux/DNA-SSD/ext4.vhdx').is_file():raise ValueError('App WSL disk marker missing')
     linux_base.mkdir(parents=True,exist_ok=True);marker=linux_base/'ssd-location.json';alias=linux_base/'ssd'
-    try:old=json.loads(marker.read_text())['mount']
-    except (OSError,ValueError,KeyError):old='/mnt/d' # Migration of pre-portable installations only.
+    old = previous_mount(marker)
     if alias.exists() and not alias.is_symlink():raise ValueError('Managed app alias is a real directory; no data removed')
     temp=linux_base/'ssd.next'
     if temp.is_symlink():temp.unlink()

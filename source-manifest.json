@@ -673,7 +673,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_portability_linux.py",
-    "sha256": "a473fc2aaf68886cd2780a8f02e75cea14329c5d8177b8028adeb502330299ee"
+    "sha256": "f4cc944970df55c26c548df698cdd0aa6710aa4e7bbf1309850864f1fb7c9d54"
   },
   {
     "path": "DNA_Software/Launcher/sequence_tools.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "0413ffcebff0459716cccba93bc146219a2d5008ff2401e089bf5de2995b46b4"
+    "sha256": "36b270b358dc9501e007be716f477f27fa429feda76998edfa8c7b5d7b3f6b37"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -1529,7 +1529,7 @@
   },
   {
     "path": "DNA_Software/Start/relocate-linux.py",
-    "sha256": "134e0340baaad2ba59e5afbd3a1b37573618e5e20428762123fd5a12f64415fa"
+    "sha256": "b28d66a993ab439f7cd9e04cb772ece4c0ec1067e6ec2b13c1067a8fe88bcb59"
   },
   {
     "path": "DNA_Software/Start/profile-dna.sh",
