@@ -526,6 +526,42 @@ class DemandTests(unittest.TestCase):
             with self.subTest(encoding=encoding):
                 self.assertEqual(demand._wsl_names(text.encode(encoding)), wanted)
 
+    def test_installed_shared_opencravat_models_do_not_need_a_container(self):
+        with (
+            tempfile.TemporaryDirectory() as scratch,
+            patch.object(
+                demand, "kiri_opencravat_modules", return_value=Path("shared")
+            ),
+            patch.object(demand, "kiri_docker", side_effect=AssertionError),
+            patch.object(demand, "ROOT", Path(scratch)),
+        ):
+            self.assertEqual(demand.install("opencravat-models")["path"], "shared")
+
+    @unittest.skipUnless(os.name == "nt", "Windows dependency status")
+    def test_native_opencravat_uses_shared_references_when_its_local_modules_are_absent(
+        self,
+    ):
+        from subprocess import CompletedProcess
+
+        with (
+            patch.object(demand, "linux_state", return_value={"running": True}),
+            patch.object(demand, "distro_name", return_value="FixtureLinux"),
+            patch.object(
+                demand, "kiri_opencravat_modules", return_value=Path("shared")
+            ),
+            patch.object(
+                demand.subprocess,
+                "run",
+                return_value=CompletedProcess(
+                    [], 0, b'{"open-cravat": true, "opencravat-models": false}'
+                ),
+            ) as probe,
+        ):
+            self.assertTrue(demand.status("opencravat_run", allow_kiri=False)["ready"])
+        self.assertEqual(
+            probe.call_args.kwargs["creationflags"], demand.subprocess.CREATE_NO_WINDOW
+        )
+
     @unittest.skipUnless(os.name == "nt", "Windows dependency status")
     def test_wsl_probe_does_not_trust_non_boolean_or_non_object_results(self):
         from subprocess import CompletedProcess

@@ -885,6 +885,7 @@ def linux_state():
                 [windows_executable("wsl.exe"), "--list", "--running", "--quiet"],
                 capture_output=True,
                 timeout=8,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             result["running"] = (
                 p.returncode == 0 and distribution.casefold() in _wsl_names(p.stdout)
@@ -903,6 +904,9 @@ def linux_state():
 
 def status(task, filename="", *, allow_kiri=True):
     required = mapped(task, filename)
+    shared_cravat = (
+        kiri_opencravat_modules(ROOT) if "opencravat-models" in required else None
+    )
     host_packages = uses_host_tool_packages()
     needs_linux = os.name == "nt" and any(not skips_wsl(tool) for tool in required)
     state = (
@@ -941,7 +945,12 @@ def status(task, filename="", *, allow_kiri=True):
             code,
         ]
         try:
-            r = subprocess.run(cmd, capture_output=True, timeout=12)
+            r = subprocess.run(
+                cmd,
+                capture_output=True,
+                timeout=12,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
             values = (
                 json.loads(r.stdout.decode("utf-8-sig")) if r.returncode == 0 else None
             )
@@ -1046,6 +1055,8 @@ def status(task, filename="", *, allow_kiri=True):
             known = bool(known and native_pipeline_docker_socket())
         if task == "deepvariant" and tool == "deepvariant":
             known = deepvariant_regular_image(state)
+        if tool == "opencravat-models" and shared_cravat:
+            known = True
         if task == "vep":
             if tool == "vep-cache":
                 known = bool(kiri_vep_cache(ROOT))
@@ -1099,7 +1110,7 @@ def status(task, filename="", *, allow_kiri=True):
         kiri_tool = None
     if kiri_tool == "vep" and not kiri_vep_cache(ROOT):
         kiri_tool = None
-    if kiri_tool == "opencravat_run" and not kiri_opencravat_modules(ROOT):
+    if kiri_tool == "opencravat_run" and not shared_cravat:
         kiri_tool = None
     if kiri_tool and any(not record["installed"] for record in records):
         if kiri_sequence_tool(kiri_tool):
@@ -1801,6 +1812,10 @@ def _install(tool, license_reviewed=False):
         }
     if tool == "vep-cache":
         return install_vep_cache()
+    if tool == "opencravat-models":
+        modules = kiri_opencravat_modules(ROOT)
+        if modules:
+            return {"tool": tool, "path": str(modules), "status": "Modules ready"}
     if tool in {"rfmix", "vep", "open-cravat", "opencravat-models"}:
         local = kiri_docker()
         if local and tool == "rfmix":
