@@ -203,7 +203,7 @@
     },
     {
       "path": "DNA_Software/Launcher/public_package.py",
-      "sha256": "c109edf2b33c9b3f10d3e069d3ec41ad098b244fbfca998afa00c1f4ccedf08b"
+      "sha256": "5b4a5d3b16bc1615347589fd647d7e9ca089cd7b0ee2907bd9231f843d3759e6"
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
@@ -227,7 +227,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_dependencies.py",
-      "sha256": "3e372dcb6d7ffcdb58c5ad7ccd78869f6643f151f03627dfde2b8b3c5f9ec916"
+      "sha256": "b052829c85d34cc96ee569854f3ffdb1d2905629df2b1a87058aefd36663eff0"
     },
     {
       "path": "DNA_Software/Launcher/matching.py",

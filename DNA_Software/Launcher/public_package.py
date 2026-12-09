@@ -3,6 +3,7 @@
 from pathlib import Path
 import hashlib, json, os, platform, shutil, zipfile
 import localization
+import security_paths
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
@@ -481,7 +482,9 @@ def integrity_manifest(selected):
 
 
 def payload(arch="x64"):
-    out = HERE / ("core-payload.zip" if arch == "x64" else "core-payload-arm64.zip")
+    out = security_paths.contained(
+        HERE, "core-payload.zip" if arch == "x64" else "core-payload-arm64.zip"
+    )
     webview_sdk = HERE / ("WebView2" if arch == "x64" else "WebView2-arm64")
     host = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}
     selected = list(entries(native=host.get(platform.machine().lower()) == arch))
@@ -557,15 +560,27 @@ def presentation_entries():
 
 
 def package():
-    dest = ROOT / "DNAWorkbench_Source"
+    dest = security_paths.contained(ROOT, "DNAWorkbench_Source")
+    archive = security_paths.contained(ROOT, "DNAWorkbench_Source.zip")
     dest.mkdir(exist_ok=True)
     copied = []
+
+    def stage(source, name):
+        target = security_paths.contained(dest, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        return target
+
+    def include_extra(source, name):
+        target = stage(source, name)
+        copied.append(
+            {"path": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest()}
+        )
+
     for source, target in entries():
         if target == INTEGRITY_TARGET:
             continue
-        p = dest / target
-        p.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, p)
+        p = stage(source, target)
         if p.suffix == ".sh":
             p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
         if p.suffix == ".ps1":
@@ -578,7 +593,7 @@ def package():
                 }
             )
     integrity = integrity_document(copied)
-    manifest_path = dest / INTEGRITY_TARGET
+    manifest_path = security_paths.contained(dest, INTEGRITY_TARGET)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_bytes(integrity)
     copied.append(
@@ -598,20 +613,13 @@ def package():
     ]:
         p = HERE / "Public" / name
         if p.exists():
-            shutil.copy2(p, dest / name)
-    (dest / ".github/workflows").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(HERE / "Public/FUNDING.yml", dest / ".github/FUNDING.yml")
+            include_extra(p, name)
+    include_extra(HERE / "Public/FUNDING.yml", ".github/FUNDING.yml")
     ci = HERE / "Public/build.yml"
     if ci.exists():
-        shutil.copy2(ci, dest / ".github/workflows/build.yml")
-    extra = []
+        include_extra(ci, ".github/workflows/build.yml")
     for source, target in presentation_entries():
-        p = dest / target
-        p.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, p)
-        extra.append(
-            {"path": target, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
-        )
+        include_extra(source, target)
     for name in [
         "AGENTS.md",
         ".editorconfig",
@@ -662,37 +670,13 @@ def package():
     ]:
         source = ROOT / name
         if source.is_file():
-            target = dest / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
-            extra.append(
-                {
-                    "path": name,
-                    "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
-                }
-            )
-    copied += extra
-    (dest / "source-manifest.json").write_text(
-        json.dumps(copied, indent=2), encoding="utf-8"
-    )
-    archive = ROOT / "DNAWorkbench_Source.zip"
+            include_extra(source, name)
+    source_manifest = security_paths.contained(dest, "source-manifest.json")
+    source_manifest.write_text(json.dumps(copied, indent=2), encoding="utf-8")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
         for row in copied:
             z.write(dest / row["path"], row["path"])
-        for name in [
-            "README.md",
-            "LICENSE",
-            "THIRD_PARTY.md",
-            "SECURITY.md",
-            "RELEASING.md",
-            ".gitignore",
-            ".gitattributes",
-            "source-manifest.json",
-            ".github/workflows/build.yml",
-            ".github/FUNDING.yml",
-        ]:
-            if (dest / name).exists():
-                z.write(dest / name, name)
+        z.write(source_manifest, source_manifest.name)
     print(
         "Public source package:",
         dest,

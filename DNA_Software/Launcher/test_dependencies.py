@@ -908,6 +908,41 @@ class PackageTests(unittest.TestCase):
                 bundle.read("DNA_Software/Launcher/fixture.sh"), b"#!/bin/sh\n"
             )
 
+    def test_public_archive_ignores_docs_left_by_an_older_staging_run(self):
+        import zipfile
+
+        (self.app / "Public").mkdir()
+        (self.app / "Public/FUNDING.yml").write_bytes(b"{}")
+        dest = self.root / "DNAWorkbench_Source"
+        dest.mkdir()
+        (dest / "README.md").write_text("stale synthetic staging fixture")
+        with patch.object(public_package, "entries", return_value=self.entries):
+            public_package.package()
+        with zipfile.ZipFile(self.root / "DNAWorkbench_Source.zip") as bundle:
+            self.assertNotIn("README.md", bundle.namelist())
+            listed = json.loads(bundle.read("source-manifest.json"))
+            self.assertEqual(
+                set(bundle.namelist()),
+                {"source-manifest.json", *(entry["path"] for entry in listed)},
+            )
+            for entry in listed:
+                self.assertEqual(
+                    hashlib.sha256(bundle.read(entry["path"])).hexdigest(),
+                    entry["sha256"],
+                )
+
+    def test_source_staging_directory_must_not_link_outside_the_build(self):
+        dest = self.root / "DNAWorkbench_Source"
+        unchanged = self.root / "existing"
+        unchanged.mkdir()
+        try:
+            dest.symlink_to(unchanged, target_is_directory=True)
+        except OSError:
+            self.skipTest("Symbolic links are unavailable")
+        with self.assertRaisesRegex(ValueError, "Linked paths"):
+            public_package.package()
+        self.assertEqual(list(unchanged.iterdir()), [])
+
     def test_windows_embedded_manifest_does_not_replace_the_source_manifest(self):
         import zipfile
 
