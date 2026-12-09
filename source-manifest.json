@@ -125,7 +125,7 @@
   },
   {
     "path": "DNA_Software/Launcher/source_store.py",
-    "sha256": "2e4634b0520f8561aaa1458593d75974af3b0ac0f81333c4129fecbd5e7aeafd"
+    "sha256": "4fed9f7f59b3d71af05e763da3c10f90d9dc6fb35cc3a7b6898630115c0a9970"
   },
   {
     "path": "DNA_Software/Launcher/linux_helpers.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "544a443f325a93770fdcf5ea881bd2dcdf377025565eb42ecb6af51148f95ed3"
+    "sha256": "f6e94f182e0d69591036628767656cb961c17416fc889b2949df28832c22634e"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",

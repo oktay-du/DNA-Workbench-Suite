@@ -168,9 +168,15 @@ def listing(person, *, root=None):
         """SELECT f.id,f.batch_id,b.provider,b.label,b.declared_build,b.measurement,b.created,f.original_name,f.original_path,f.index_state,f.call_count,o.sha256,o.stored_rel,o.bytes,o.kind,o.detected_build FROM files f JOIN batches b ON f.batch_id=b.id JOIN blobs o ON f.sha256=o.sha256 WHERE NOT EXISTS(SELECT 1 FROM file_tombstones t WHERE t.file_id=f.id) ORDER BY b.created DESC,f.original_name"""
     ):
         r = dict(row)
-        r["path"] = str(workspace / r["stored_rel"])
+        try:
+            stored = security_paths.contained(
+                workspace, r["stored_rel"].replace("\\", "/")
+            )
+        except (OSError, ValueError):
+            stored = None
+        r["path"] = str(stored) if stored is not None else ""
         r["build"] = r["detected_build"] or r["declared_build"] or "Unknown"
-        r["available"] = Path(r["path"]).is_file()
+        r["available"] = stored is not None and stored.is_file()
         r["origin"] = "imported"
         r["lifecycle"] = "imported"
         r["comparison"] = {}
@@ -246,6 +252,12 @@ def listing(person, *, root=None):
         if analysis.get("status") == "excluded":
             r["qc_color"] = "red"
             r["qc_verified"] = False
+        if stored is None:
+            r["qc_color"] = "black"
+            r["qc_verified"] = False
+            r["qc_issues"] = "\n".join(
+                x for x in (r["qc_issues"], "Registered storage path is invalid.") if x
+            )
         rows.append(r)
     db.close()
     return rows
@@ -393,8 +405,13 @@ def import_batch(
             renamed = False
             new_blob = False
             if existing:
-                stored = (ROOT / existing[0]).resolve()
-                if not stored.is_relative_to(ROOT.resolve()) or not stored.is_file():
+                try:
+                    stored = security_paths.contained(
+                        ROOT, existing[0].replace("\\", "/")
+                    )
+                except (OSError, ValueError):
+                    stored = None
+                if stored is None or not stored.is_file():
                     deleted = (
                         db.execute(
                             "SELECT count(*) FROM files f WHERE f.sha256=? AND NOT EXISTS(SELECT 1 FROM file_tombstones t WHERE t.file_id=f.id)",

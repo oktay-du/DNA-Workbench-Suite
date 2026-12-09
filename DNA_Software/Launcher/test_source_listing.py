@@ -112,6 +112,27 @@ class SourceListingTests(unittest.TestCase):
         self.patch.stop()
         self.temp.cleanup()
 
+    def test_registry_paths_are_validated_without_breaking_windows_entries(self):
+        from contextlib import closing
+
+        with tempfile.TemporaryDirectory() as other:
+            external = Path(other) / "unregistered.txt"
+            external.write_text("synthetic")
+            with closing(source_store.connect("P1")) as db, db:
+                db.execute(
+                    "UPDATE blobs SET stored_rel=? WHERE sha256='aaaa'",
+                    (str(external),),
+                )
+                db.execute(
+                    "UPDATE blobs SET stored_rel=? WHERE sha256='bbbb'",
+                    (r"Profiles\P1\present.txt",),
+                )
+            rows = {row["id"]: row for row in source_store.listing("P1")}
+        self.assertTrue(rows["keep"]["available"])
+        self.assertFalse(rows["gone"]["available"])
+        self.assertFalse(rows["gone"]["path"])
+        self.assertIn("storage path is invalid", rows["gone"]["qc_issues"])
+
     def test_listing_keeps_annotations_order_and_tombstones(self):
         rows = source_store.listing("P1")
         self.assertEqual([row["id"] for row in rows], ["gone", "keep", "old"])
