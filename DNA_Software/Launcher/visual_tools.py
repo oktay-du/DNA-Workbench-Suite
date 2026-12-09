@@ -533,6 +533,7 @@ def records(path, chrom, start, end, limit=20000):
     rows = []
     scanned = 0
     truncated = False
+    selected_chromosome = chrom.removeprefix("chr")
     with p.open("rb") as stream:
         compressed = stream.read(2) == b"\x1f\x8b"
     opener = gzip.open if compressed else open
@@ -546,10 +547,13 @@ def records(path, chrom, start, end, limit=20000):
             if scanned > 15_000_000:
                 truncated = True
                 break
-            c = line.rstrip().split("\t")
-            chrname = c[0].removeprefix("chr")
-            if chrname != chrom.removeprefix("chr"):
+            separator = line.find("\t")
+            chrname = (
+                line[:separator] if separator >= 0 else line.strip()
+            ).removeprefix("chr")
+            if chrname != selected_chromosome:
                 continue
+            c = line.rstrip("\r\n").split("\t", 8)
             try:
                 if fmt == "vcf":
                     if len(c) < 8:
@@ -587,7 +591,7 @@ def records(path, chrom, start, end, limit=20000):
                     raise ValueError("Invalid interval coordinates.")
             except (ValueError, IndexError) as e:
                 raise ValueError("Non-readable" + fmt + "-Eintrag: " + str(e))
-            if pos > end or stop <= start:
+            if pos > end or max(stop, pos + 1) <= start:
                 continue
             rows.append(
                 {

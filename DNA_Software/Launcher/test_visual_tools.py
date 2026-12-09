@@ -60,6 +60,15 @@ class VisualToolTests(unittest.TestCase):
         rows, _ = vis.records(p, "1", 1, 10)
         self.assertEqual((rows[0]["pos"], rows[0]["end"]), (1, 11))
 
+    def test_bed_insertion_at_window_start_is_visible_without_an_adjacent_span(self):
+        track = self.root / "insertions.bed"
+        track.write_text("1\t1\t9\tadjacent\n1\t9\t9\tinsertion\n")
+        rows, _ = vis.records(track, "1", 10, 15)
+        self.assertEqual(
+            [(item["label"], item["pos"], item["end"]) for item in rows],
+            [("insertion", 10, 10)],
+        )
+
     def test_compressed_feature_tracks_preserve_their_features(self):
         from test_fast_gzip import bgzf
 
