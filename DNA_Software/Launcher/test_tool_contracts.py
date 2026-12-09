@@ -322,6 +322,31 @@ class Contracts(unittest.TestCase):
         self.assertNotIn("unlink -- " + engine.Q(engine.linux(fasta)), script)
         self.assertNotIn("unlink -- " + engine.Q(job.o("reads.cram.crai")), script)
 
+    def test_alignment_routing_uses_bytes_when_the_filename_disagrees(self):
+        import engine
+        import on_demand
+
+        cram = self.root / "export.bam"
+        cram.write_bytes(b"CRAM\x03\x01" + b"\x00" * 20)
+        variant = self.root / "renamed.cram"
+        variant.write_bytes(self.vcf())
+        self.assertEqual(on_demand.mapped("inspect", str(cram)), ["samtools"])
+        self.assertEqual(on_demand.mapped("inspect", str(variant)), ["bcftools"])
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.task = self.task("bam_qc")
+        job.v = {"bam": str(cram)}
+        with self.assertRaisesRegex(ValueError, "exact matching reference"):
+            job.shell()
+        fasta = self.root / "reference.fa"
+        fasta.write_bytes(b">chr1\nACGT\n")
+        job.v["reference"] = str(fasta)
+        self.assertIn("reads.cram", job.shell())
+        job.task = self.task("inspect")
+        job.v = {"file": str(variant)}
+        self.assertIn("bcftools stats", job.shell())
+
     def test_sarek_writes_schema_compatible_samplesheet(self):
         import csv
         import engine

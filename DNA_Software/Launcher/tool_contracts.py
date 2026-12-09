@@ -88,6 +88,20 @@ def probe(path):
     return out
 
 
+def sequence_format(path):
+    """Use readable headers for tools; retain extension hints for catalog previews."""
+    candidate = security_paths.local_path(path)
+    if candidate.is_file():
+        version = probe(candidate).get("format_version") or ""
+        for kind in ("BAM", "CRAM", "VCF", "BCF"):
+            if version.startswith(kind):
+                return kind
+    name = candidate.name.lower()
+    if name.endswith((".vcf", ".vcf.gz", ".vcf.bgz")):
+        return "VCF"
+    return {".bam": "BAM", ".cram": "CRAM", ".bcf": "BCF"}.get(candidate.suffix.lower())
+
+
 def contract(task, field):
     """Every file field has an explicit policy. Unknown adapters are not guessed."""
     tid = task["id"]

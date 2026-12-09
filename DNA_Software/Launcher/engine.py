@@ -15,6 +15,7 @@ from system_tools import (
 
 """Portable local job runner for DNA Workbench. Never uploads DNA files."""
 from portable_paths import distro_name
+from tool_contracts import sequence_format
 from pathlib import Path, PurePosixPath
 from contextlib import suppress
 import sys, os, subprocess, shlex, time, datetime, traceback, hashlib, csv, zipfile, html, re, socket, threading, gzip, shutil
@@ -839,11 +840,11 @@ class Job:
             )
         elif a == "inspect":
             source = self.p("file")
-            name = source.lower()
-            if name.endswith((".vcf", ".vcf.gz", ".bcf", ".vcf.bgz")):
+            kind = sequence_format(v["file"])
+            if kind in {"VCF", "BCF"}:
                 lines.append("bcftools view -h " + Q(source) + " > vcf_header.txt")
                 lines.append("bcftools stats " + Q(source) + " > vcf_statistik.txt")
-            elif name.endswith((".bam", ".cram")):
+            elif kind in {"BAM", "CRAM"}:
                 cmd("samtools", "quickcheck", "-v", source)
                 lines.append(
                     "samtools view -H " + Q(source) + " > alignment_header.txt"
@@ -898,7 +899,7 @@ class Job:
             cmd(*args, thread_options=("-w", threads))
         elif a in ["bam_qc", "deepvariant"]:
             source = self.p("bam")
-            iscram = source.lower().endswith(".cram")
+            iscram = sequence_format(v["bam"]) == "CRAM"
             if iscram and not v.get("reference"):
                 raise ValueError("CRAM requires the exact matching reference FASTA.")
             align = self.o("reads.cram" if iscram else "reads.bam")
@@ -1206,7 +1207,9 @@ class Job:
             py("check_build", self.p("vcf"), v["build"])
             original = self.p("alignment")
             alignment = self.o(
-                "reads.cram" if original.lower().endswith(".cram") else "reads.bam"
+                "reads.cram"
+                if sequence_format(v["alignment"]) == "CRAM"
+                else "reads.bam"
             )
             fasta = reference()
             link_input(original, alignment)
@@ -2058,7 +2061,7 @@ class Job:
             vcf = vcf_mount("/input", self.v["vcf"])
             alignment = (
                 "reads.cram"
-                if self.v["alignment"].lower().endswith(".cram")
+                if sequence_format(self.v["alignment"]) == "CRAM"
                 else "reads.bam"
             )
             reference = "reference.fa" + gzip_suffix(self.v["reference"])
@@ -2338,13 +2341,14 @@ class Job:
             )
         elif action == "inspect":
             inputs = {"file": "/input"}
-            if self.v["file"].lower().endswith((".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")):
+            kind = sequence_format(self.v["file"])
+            if kind in {"VCF", "BCF"}:
                 names = ["vcf_header.txt", "vcf_statistik.txt"]
                 command = (
                     "bcftools view -h /input > vcf_header.txt && "
                     "bcftools stats /input > vcf_statistik.txt"
                 )
-            elif self.v["file"].lower().endswith((".bam", ".cram")):
+            elif kind in {"BAM", "CRAM"}:
                 names = ["alignment_header.txt"]
                 command = (
                     "samtools quickcheck -v /input && "
@@ -2361,7 +2365,9 @@ class Job:
             if model not in {"WGS", "WES", "PACBIO"}:
                 raise ValueError("Select the model matching the sequencing technology.")
             alignment = (
-                "reads.cram" if self.v["bam"].lower().endswith(".cram") else "reads.bam"
+                "reads.cram"
+                if sequence_format(self.v["bam"]) == "CRAM"
+                else "reads.bam"
             )
             reference = "referenz.fa"
             if self.v["reference"].lower().endswith((".gz", ".bgz")):
@@ -2385,7 +2391,7 @@ class Job:
                 f"--num_shards={min(threads, 4)}"
             )
         elif action == "bam_qc":
-            cram = self.v["bam"].lower().endswith(".cram")
+            cram = sequence_format(self.v["bam"]) == "CRAM"
             reference = self.v.get("reference")
             if cram and not reference:
                 raise ValueError("CRAM requires the exact matching reference FASTA.")

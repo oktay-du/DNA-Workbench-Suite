@@ -282,11 +282,14 @@ def mapped(task, filename="", *, windows=None):
             "Admixtools": ["admixtools"],
         }.get(entry.get("core"), [])
     if entry["action"] == "inspect" and filename:
+        from tool_contracts import sequence_format
+
+        kind = sequence_format(filename)
         return (
             ["bcftools"]
-            if filename.lower().endswith((".vcf", ".vcf.gz", ".vcf.bgz", ".bcf"))
+            if kind in {"VCF", "BCF"}
             else ["samtools"]
-            if filename.lower().endswith((".bam", ".cram"))
+            if kind in {"BAM", "CRAM"}
             else ["snps"]
         )
     if entry["action"] in (
