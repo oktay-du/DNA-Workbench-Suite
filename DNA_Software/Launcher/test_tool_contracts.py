@@ -1565,6 +1565,7 @@ class Contracts(unittest.TestCase):
                 if p.is_dir() and p.name not in {"Results", "References"}
             )
             with closing(sqlite3.connect(stage / "annotation/varianten.sqlite")) as db:
+                db.execute("CREATE TABLE variant (base__uid INTEGER)")
                 db.execute("CREATE TABLE variant_annotator (name TEXT)")
                 db.executemany(
                     "INSERT INTO variant_annotator VALUES (?)",

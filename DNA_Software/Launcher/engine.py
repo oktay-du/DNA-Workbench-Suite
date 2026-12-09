@@ -324,6 +324,8 @@ def verify_opencravat_report(path):
         with closing(
             sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
         ) as db:
+            # A readable annotation list alone can remain after a failed conversion.
+            db.execute("SELECT 1 FROM variant LIMIT 1")
             annotators = {
                 name for (name,) in db.execute("SELECT name FROM variant_annotator")
             }
@@ -1387,7 +1389,7 @@ class Job:
             cmd(
                 "oc",
                 "run",
-                self.p("vcf"),
+                named_input("vcf", ".vcf"),
                 "-l",
                 "hg38" if v["build"] == "GRCh38" else "hg19",
                 "-a",
