@@ -1079,6 +1079,7 @@ def serve(handler, head=False):
     if not route.startswith(("/tool-assets/", "/visual-run/")):
         return False
     stream = None
+    serving_body = False
     try:
         role = None
         parts = route.strip("/").split("/")
@@ -1201,11 +1202,13 @@ def serve(handler, head=False):
             handler.send_header("Content-Range", f"bytes {first}-{last}/{size}")
         handler.end_headers()
         if not head:
+            serving_body = True
             stream.seek(first)
             remaining = last - first + 1
             while remaining > 0:
                 data = stream.read(min(65536, remaining))
                 if not data:
+                    handler.close_connection = True
                     break
                 handler.wfile.write(data)
                 remaining -= len(data)
@@ -1213,7 +1216,10 @@ def serve(handler, head=False):
     except (BrokenPipeError, ConnectionResetError):
         return True
     except (ValueError, KeyError, OSError):
-        handler.send_error(404)
+        if serving_body:
+            handler.close_connection = True
+        else:
+            handler.send_error(404)
         return True
     finally:
         if stream is not None:

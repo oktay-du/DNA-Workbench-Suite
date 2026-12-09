@@ -50,6 +50,45 @@ def repack_gzip_as_bgzf(source, destination):
         output.write(block(b""))
 
 
+def run_opencravat(*arguments):
+    """Avoid an in-memory copy of the exact reviewed hg38 index for small jobs."""
+    import os, sqlite3
+    from hashlib import file_digest
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        from cravat import oc, util
+
+        supported = version("open-cravat") == "3.2.4"
+    except (ImportError, PackageNotFoundError):
+        supported = False
+    if not supported:
+        os.execvp("oc", ["oc", *arguments])
+
+    load_class = util.load_class
+
+    def open_index(path):
+        uri = Path(path).resolve().as_uri() + "?mode=ro"
+        return sqlite3.connect(uri, uri=True)
+
+    def load_mapper(path, class_name=None):
+        loaded = load_class(path, class_name)
+        if class_name == "Mapper" and Path(path).name == "hg38.py":
+            with open(path, "rb") as source:
+                digest = file_digest(source, "sha256").hexdigest()
+            # hg38 1.47.2 only queries the index connection returned by this method.
+            if (
+                digest
+                == "a3e30d5bf7cf508d2a18ccce6b603e2c909c66086e600b29606eeccfc4738982"
+            ):
+                loaded._get_db = staticmethod(open_index)
+        return loaded
+
+    util.load_class = load_mapper
+    sys.argv[1:] = arguments
+    raise SystemExit(oc.main())
+
+
 def detected_build(path):
     import zipfile
 
@@ -503,6 +542,8 @@ def main():
         check_build(*a)
     elif action == "repack_gzip_as_bgzf":
         repack_gzip_as_bgzf(*a)
+    elif action == "opencravat":
+        run_opencravat(*a)
     else:
         raise ValueError("Unbekannter lokaler Helfer: " + action)
 

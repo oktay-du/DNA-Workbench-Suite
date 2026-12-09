@@ -123,6 +123,35 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(people[0]["name"], "Primary")
         self.assertEqual(len(edges), 2)
 
+    def test_gedcom_preserves_literal_at_and_unicode_names(self):
+        with family.connect() as db:
+            db.execute(
+                "UPDATE people SET label=? WHERE id='a'", ("Renée @ Nord\u2028李",)
+            )
+        text = ged.compute_mini_export()["text"]
+        self.assertIn("1 NAME Renée @@ Nord 李\n", text)
+        people, _, _ = ged.parse(text.replace("\n", "\r\n"))
+        self.assertEqual(people[0]["name"], "Renée @ Nord 李")
+
+    def test_concurrent_imports_reject_the_second_copy_of_the_same_tree(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        text = ged.compute_mini_export()["text"]
+        begin = Barrier(2)
+
+        def import_once(label):
+            begin.wait(timeout=5)
+            try:
+                return ged.import_file({"label": label, "text": text})["people"]
+            except ValueError as error:
+                return str(error)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(import_once, ["First", "Second"]))
+        self.assertCountEqual(result, [4, "This pedigree is already indicated."])
+        self.assertEqual(len(ged.index()["documents"]), 1)
+
     def test_http_token_assets_and_feature_registry(self):
         server = family.ThreadingHTTPServer(("127.0.0.1", 0), family.Handler)
         server.token = "test-token"

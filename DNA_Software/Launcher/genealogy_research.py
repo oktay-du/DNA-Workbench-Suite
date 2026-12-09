@@ -14,7 +14,9 @@ def parse(text):
     if not isinstance(text, str) or len(text) > 16 * 1024**2:
         raise ValueError("GEDCOM text exceeds the supported size")
     text = str(text).lstrip("\ufeff")
-    lines = text.splitlines()
+    lines = re.split(r"\r\n?|\n", text)
+    if not lines[-1]:
+        lines.pop()
     if len(lines) > 100000:
         raise ValueError("Maximal 100.000 GEDCOM-Zeilen pro Import.")
     records = []
@@ -70,7 +72,7 @@ def parse(text):
                 if level == 1:
                     event = tag
                     if tag == "NAME" and value and not name_found:
-                        p["name"] = value[:300]
+                        p["name"] = value.replace("@@", "@")[:300]
                         name_found = True
                     elif tag == "SEX":
                         p["sex"] = value[:10]
@@ -134,6 +136,7 @@ def import_file(r):
 
     with family.connect() as db:
         init(db)
+        db.execute("BEGIN IMMEDIATE")
         if db.execute(
             "SELECT 1 FROM research_gedcoms WHERE sha256=?", (sha,)
         ).fetchone():
@@ -295,7 +298,9 @@ def compute_mini_export():
                 parent_families[parent].append(fid)
     for p in people:
         person = p["id"]
-        name = re.sub(r"[\r\n\x00-\x1f]", " ", p["label"]).replace("@", "(at)")
+        name = re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", p["label"]).replace(
+            "@", "@@"
+        )
         text += ["0 " + ids[person] + " INDI", "1 NAME " + name]
         if p["synthetic"]:
             text += ["1 NOTE Empty or hypothetical profile; no measured DNA implies."]

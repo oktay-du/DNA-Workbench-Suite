@@ -507,6 +507,20 @@ class VisualToolTests(unittest.TestCase):
                     self.assertTrue(vis.serve(handler))
                 handler.send_header.assert_any_call("Content-Type", content_type)
 
+    def test_interrupted_range_does_not_send_a_second_http_status(self):
+        folder = self.root / "jbrowse"
+        folder.mkdir()
+        (folder / "worker.js").write_bytes(b"0123456789")
+        handler = Mock(
+            path="/tool-assets/jbrowse/worker.js", headers={"Range": "bytes=0-4"}
+        )
+        handler.wfile.write.side_effect = OSError("fixture connection lost")
+        with patch.object(vis, "BASE", self.root):
+            self.assertTrue(vis.serve(handler))
+        handler.send_response.assert_called_once_with(206)
+        handler.send_error.assert_not_called()
+        self.assertIs(handler.close_connection, True)
+
     def test_private_files_range_head_and_traversal(self):
         job = "a" * 32
         folder = self.root / job

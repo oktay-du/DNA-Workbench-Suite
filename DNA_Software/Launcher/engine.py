@@ -15,7 +15,7 @@ from system_tools import (
 
 """Portable local job runner for DNA Workbench. Never uploads DNA files."""
 from portable_paths import distro_name
-from tool_contracts import probe, sequence_format
+from tool_contracts import probe, sequence_format, small_opencravat_batch
 from pathlib import Path, PurePosixPath
 from contextlib import suppress
 import sys, os, subprocess, shlex, time, datetime, traceback, hashlib, csv, zipfile, html, re, socket, threading, gzip, shutil
@@ -394,7 +394,7 @@ def atomic(path, obj):
     durable_store.write(path, obj)
 
 
-def verify_opencravat_report(path):
+def verify_opencravat_report(path, build):
     import sqlite3
     from contextlib import closing
 
@@ -403,10 +403,15 @@ def verify_opencravat_report(path):
             sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
         ) as db:
             # A readable annotation list alone can remain after a failed conversion.
-            db.execute("SELECT 1 FROM variant LIMIT 1")
+            has_variants = (
+                db.execute("SELECT 1 FROM variant LIMIT 1").fetchone() is not None
+            )
             annotators = {
                 name for (name,) in db.execute("SELECT name FROM variant_annotator")
             }
+            genome = db.execute(
+                "SELECT colval FROM info WHERE colkey = ?", ("Input genome",)
+            ).fetchone()
     except sqlite3.Error as error:
         raise RuntimeError("OpenCRAVAT did not produce a readable report.") from error
     missing = {"clinvar", "gnomad4"} - annotators
@@ -414,6 +419,12 @@ def verify_opencravat_report(path):
         raise RuntimeError(
             "OpenCRAVAT annotation was incomplete: " + ", ".join(sorted(missing))
         )
+    expected = {"GRCh37": "hg19", "GRCh38": "hg38"}[build]
+    if genome != (expected,):
+        raise RuntimeError(
+            f"OpenCRAVAT did not report the requested input assembly ({expected})."
+        )
+    return has_variants
 
 
 def verify_truvari_report(path):
@@ -638,6 +649,8 @@ class Job:
             if Path(self.v["r1"]).samefile(self.v["r2"]):
                 raise ValueError("Read 1 and read 2 must be different files.")
             tool_contracts.check_fastq_mates(self.v["r1"], self.v["r2"])
+        if self.task["action"] == "pharmcat":
+            tool_contracts.check_pharmcat_calls(self.v["vcf"])
         if self.task["action"] == "beagle" and self.v.get("refpanel"):
             from linux_helpers import detected_build
 
@@ -1480,8 +1493,13 @@ class Job:
             modules = kiri_opencravat_modules(ROOT)
             if modules:
                 lines.append("export OPENCRAVAT_MD=" + Q(linux(modules)))
+            route = (
+                (analysis_python(), helper, "opencravat")
+                if small_opencravat_batch(v["vcf"])
+                else ("oc",)
+            )
             cmd(
-                "oc",
+                *route,
                 "run",
                 named_input("vcf", ".vcf"),
                 "-l",
@@ -1855,6 +1873,22 @@ class Job:
             network="bridge",
         )
 
+    def verify_analysis_output(self, folder):
+        action = self.task["action"]
+        if action == "opencravat_run":
+            if not verify_opencravat_report(
+                folder / "annotation/varianten.sqlite", self.v["build"]
+            ):
+                self.log(
+                    "OpenCRAVAT completed without reportable variants. See the converter log."
+                )
+        elif action == "truvari":
+            verify_truvari_report(folder / "sv_vergleichsergebnis/summary.json")
+        elif action == "vep":
+            verify_vep_report(folder / "vep_annotation.vcf")
+        elif action in FASTP_REPORT_NAME:
+            verify_fastp_report(folder / FASTP_REPORT_NAME[action])
+
     def run_with_kiri(self, route, *, gpu=False):
         import tempfile
         import uuid
@@ -2028,9 +2062,15 @@ class Job:
             names = ["annotation/varianten.sqlite"]
             directories.append("annotation")
             assembly = "hg38" if build == "GRCh38" else "hg19"
+            route = "oc"
+            if small_opencravat_batch(self.v["vcf"]):
+                file_mounts.append(
+                    (Path(__file__).with_name("linux_helpers.py"), "/helpers.py")
+                )
+                route = "python /helpers.py opencravat"
             command = (
                 "HOME=/tmp TMPDIR=/tmp OPENCRAVAT_MD=/modules "
-                f"oc run {vcf} -l {assembly} -a clinvar gnomad4 -d annotation "
+                f"{route} run {vcf} -l {assembly} -a clinvar gnomad4 -d annotation "
                 f"-n varianten -t text excel --mp {min(threads, 2)}"
             )
         elif action == "vep":
@@ -2642,16 +2682,7 @@ class Job:
                     raise RuntimeError(
                         "Kiri returned an unexpected entry in the report."
                     )
-            if action == "opencravat_run":
-                verify_opencravat_report(Path(staging) / "annotation/varianten.sqlite")
-            elif action == "truvari":
-                verify_truvari_report(
-                    Path(staging) / "sv_vergleichsergebnis/summary.json"
-                )
-            elif action == "vep":
-                verify_vep_report(Path(staging) / "vep_annotation.vcf")
-            elif action in {"fastq_qc", "fastq_report"}:
-                verify_fastp_report(Path(staging) / FASTP_REPORT_NAME[action])
+            self.verify_analysis_output(Path(staging))
             for directory in directories:
                 (Path(staging) / directory).rename(self.out / directory)
             for path in outputs:
@@ -3453,19 +3484,7 @@ class Job:
                     start_new_session=True,
                 )
             if not kiri:
-                if self.task["action"] == "opencravat_run":
-                    verify_opencravat_report(self.out / "annotation/varianten.sqlite")
-                elif self.task["action"] == "truvari":
-                    verify_truvari_report(
-                        self.out / "sv_vergleichsergebnis/summary.json"
-                    )
-                elif self.task["action"] == "vep":
-                    verify_vep_report(self.out / "vep_annotation.vcf")
-                elif action in {"fastq_qc", "fastq_report"}:
-                    name = (
-                        "fastp.json" if action == "fastq_qc" else "fastq_quality.json"
-                    )
-                    verify_fastp_report(self.out / name)
+                self.verify_analysis_output(self.out)
         else:
             self.windows()
         for entry in sources if self.task["action"] != "import" else []:

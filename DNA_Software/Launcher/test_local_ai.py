@@ -12,6 +12,14 @@ from types import SimpleNamespace
 
 
 class LocalAITests(unittest.TestCase):
+    def test_model_catalog_preserves_order_and_complete_utf8_json_entries(self):
+        leading = {"id": "first", "title": "Översikt", "description": 'Quoted "entry"'}
+        large = {"id": "long", "title": "日本語" * 100, "description": "Large entry"}
+        trailing = {"id": "last", "title": "Test", "description": "Tool"}
+        raw = local_ai.model_catalog([leading, large, leading, trailing], budget=160)
+        self.assertLessEqual(len(raw.encode("utf-8")), 160)
+        self.assertEqual(json.loads(raw), [leading, trailing])
+
     def test_runtime_tar_size_is_checked_before_extracting_each_file(self):
         entry = tarfile.TarInfo("llama-server")
         entry.size = 4096

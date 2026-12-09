@@ -509,6 +509,27 @@ def model_context(context):
     }
 
 
+def model_catalog(tasks, budget=1800):
+    entries = []
+    seen = set()
+    remaining = budget - 2
+    for task in tasks:
+        identifier = task["id"]
+        if identifier in seen:
+            continue
+        row = json.dumps(
+            {key: task[key] for key in ("id", "title", "description")},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        size = len(row.encode("utf-8")) + bool(entries)
+        if size <= remaining:
+            seen.add(identifier)
+            entries.append(row)
+            remaining -= size
+    return "[" + ",".join(entries) + "]"
+
+
 def chat(r):
     cancel = start_signal()
     pid = suite_api.checked_person(r["person"])
@@ -844,11 +865,10 @@ def chat(r):
                 :3
             ]
             break
-    brief = json.dumps(model_context(context), ensure_ascii=False)[:3500]
-    catalog = json.dumps(
-        [{k: t[k] for k in ("id", "title", "description")} for t in ranked],
-        ensure_ascii=False,
-    )[:1800]
+    brief = json.dumps(
+        model_context(context), ensure_ascii=False, separators=(",", ":")
+    )
+    catalog = model_catalog(ranked)
     system = (
         "You are a local DNA Workbench assistant. Answer in "
         + (localization.text("English", language))

@@ -146,3 +146,27 @@ for (const search of ["", "?native=1"]) {
   assert.equal(elements.get("#view").child.src, viewUrl);
 }
 console.log("JBrowse uses same-origin assets and config in both desktop and web modes.");
+
+const viewerAst = require("espree").parse(viewerScript, {
+  ecmaVersion: "latest",
+  sourceType: "module",
+  range: true,
+});
+const viewFunction = viewerAst.body.find(
+  (node) => node.type === "FunctionDeclaration" && node.id.name === "genomeSpySpec"
+);
+const genomeSpy = vm.runInNewContext(
+  viewerScript.slice(...viewFunction.range) + "\ngenomeSpySpec",
+  {}
+);
+const region = { chrom: "chr1", start: 100, end: 120 };
+const points = [{ pos: 25, end: 145, quality: null, score: 0, label: "Synthetic interval" }];
+const intervalSpec = genomeSpy({ region, stats: { format: "bed" } }, points);
+assert.equal(intervalSpec.mark.type, "rule");
+assert.equal(intervalSpec.encoding.x2.field, "visibleEnd");
+assert.equal(intervalSpec.data.values[0].visibleStart, 100);
+assert.equal(intervalSpec.data.values[0].visibleEnd, 121);
+assert.equal(intervalSpec.data.values[0].pos, 25);
+assert.equal(intervalSpec.data.values[0].lastBase, 144);
+assert.equal(genomeSpy({ region, stats: { format: "vcf" } }, points).mark.type, "point");
+console.log("GenomeSpy keeps intersecting feature intervals visible at both view boundaries.");

@@ -63,6 +63,53 @@
   ><p id="status">Local view is being prepared ...</p
   ><div id="view"></div>
   <script type="module">
+    function genomeSpySpec(run, points) {
+      const { chrom, start, end } = run.region;
+      const interval = ["bed", "gff"].includes(run.stats?.format);
+      const hasQuality = points.some((point) => point.quality !== null);
+      const displayPoints = interval
+        ? points.map((point) => ({
+            ...point,
+            visibleStart: Math.max(point.pos, start),
+            visibleEnd: Math.min(Math.max(point.end, point.pos + 1), end + 1),
+            lastBase: Math.max(point.pos, point.end - 1),
+          }))
+        : points;
+      return {
+        width: "container",
+        height: 380,
+        data: { values: displayPoints },
+        mark: interval
+          ? { type: "rule", size: 5, opacity: 0.8 }
+          : { type: "point", size: 55, opacity: 0.7 },
+        encoding: {
+          x: {
+            field: interval ? "visibleStart" : "pos",
+            type: "quantitative",
+            title: "Position · Chromosome " + chrom,
+            scale: { domain: [start, interval ? end + 1 : end], zoom: true },
+          },
+          ...(interval && { x2: { field: "visibleEnd" } }),
+          y: {
+            field: "score",
+            type: "quantitative",
+            title: interval
+              ? "Feature intervals"
+              : hasQuality
+                ? "VCF QUAL (no clinical safety)"
+                : "QUAL unavailable · marker positions",
+          },
+          color: { field: "status", type: "nominal" },
+          tooltip: [
+            { field: "label", type: "nominal" },
+            { field: "pos", type: "quantitative" },
+            { field: interval ? "lastBase" : "quality", type: "quantitative" },
+            { field: "status", type: "nominal" },
+          ],
+        },
+      };
+    }
+
     const run = __RUN__;
     const assetRoot = new URLSearchParams(location.search).has("native")
       ? "https://dna-assets.local"
@@ -100,35 +147,7 @@
       if (run.tool === "genomespy") {
         const { embed } = await import(assetRoot + "/genomespy/dist/bundle/index.es.js");
         const points = await (await fetch(root + "points.json")).json();
-        const hasQuality = points.some((p) => p.quality !== null);
-        await embed(document.querySelector("#view"), {
-          width: "container",
-          height: 380,
-          data: { values: points },
-          mark: { type: "point", size: 55, opacity: 0.7 },
-          encoding: {
-            x: {
-              field: "pos",
-              type: "quantitative",
-              title: "Position · Chromosome " + run.region.chrom,
-              scale: { domain: [run.region.start, run.region.end], zoom: true },
-            },
-            y: {
-              field: "score",
-              type: "quantitative",
-              title: hasQuality
-                ? "VCF QUAL (no clinical safety)"
-                : "QUAL unavailable · marker positions",
-            },
-            color: { field: "status", type: "nominal" },
-            tooltip: [
-              { field: "label", type: "nominal" },
-              { field: "pos", type: "quantitative" },
-              { field: "quality", type: "quantitative" },
-              { field: "status", type: "nominal" },
-            ],
-          },
-        });
+        await embed(document.querySelector("#view"), genomeSpySpec(run, points));
       } else if (run.tool === "igvjs") {
         const { default: igv } = await import(assetRoot + "/igvjs/dist/igv.esm.min.js");
         const config = await (await fetch(root + "config.json")).json();

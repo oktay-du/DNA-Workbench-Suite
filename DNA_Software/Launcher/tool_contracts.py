@@ -5,7 +5,7 @@ Bounded header probes never certify a complete file or biological identity.
 """
 from pathlib import Path
 from contextlib import ExitStack
-import bz2, lzma, re, zipfile
+import bz2, lzma, re, zipfile, zlib
 import fast_gzip as gzip
 
 ARCHIVES = {"zip", "tar", "7z", "rar"}
@@ -160,6 +160,69 @@ def check_fastq_mates(read1, read2):
                 raise ValueError(
                     f"FASTQ R1 and R2 contain different read IDs at pair {index}."
                 )
+
+
+def small_opencravat_batch(path):
+    """Keep the indexed on-disk mapper for small VCFs with bounded probe cost."""
+    limit = 512 * 1024
+    candidate = security_paths.input_file(path)
+    if candidate.stat().st_size > limit:
+        return False
+    try:
+        with candidate.open("rb") as source:
+            compressed = source.read(2) == b"\x1f\x8b"
+            source.seek(0)
+            if compressed:
+                with gzip.GzipFile(fileobj=source) as stream:
+                    content = stream.read(limit + 1)
+            else:
+                content = source.read(limit + 1)
+    except (OSError, EOFError, zlib.error):
+        return False
+    if len(content) > limit:
+        return False
+    return (
+        0
+        < sum(1 for line in content.splitlines() if line and not line.startswith(b"#"))
+        <= 256
+    )
+
+
+def check_pharmcat_calls(path):
+    candidate = security_paths.input_file(path)
+    with candidate.open("rb") as probe_file:
+        compressed = probe_file.read(2) == b"\x1f\x8b"
+    opener = gzip.open if compressed else open
+    found_samples = False
+    remaining = 4 * 1024 * 1024
+    with opener(candidate, "rb") as stream:
+        while remaining and (line := stream.readline(remaining + 1)):
+            remaining -= len(line)
+            if remaining <= 0:
+                # Large inputs still go through PharmCAT's own parser.
+                return
+            if line.startswith(b"#CHROM\t"):
+                found_samples = line.count(b"\t") >= 9
+                if not found_samples:
+                    break
+            if not found_samples or line.startswith(b"#"):
+                continue
+            columns = line.rstrip(b"\r\n").split(b"\t")
+            if len(columns) < 10:
+                continue
+            fields = columns[8].split(b":")
+            if b"GT" not in fields:
+                continue
+            index = fields.index(b"GT")
+            for sample in columns[9:]:
+                values = sample.split(b":", index + 1)
+                if len(values) > index and re.fullmatch(
+                    rb"[0-9]+(?:[|/][0-9]+)*", values[index]
+                ):
+                    return
+    if not found_samples:
+        raise ValueError("PharmCAT requires a VCF with a sample genotype column.")
+    raise ValueError("The PharmCAT VCF has no called sample genotypes to assess.")
 
 
 def contract(task, field):

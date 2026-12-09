@@ -391,6 +391,31 @@ class Contracts(unittest.TestCase):
                 else:
                     c.check_fastq_mates(first, second)
 
+    def test_opencravat_only_uses_the_bounded_mapper_for_small_batches(self):
+        path = self.root / "variants.vcf.gz"
+        header, _, row = self.vcf().rstrip(b"\n").rpartition(b"\n")
+        for count, expected in ((0, False), (1, True), (256, True), (257, False)):
+            path.write_bytes(gzip.compress(header + b"\n" + (row + b"\n") * count))
+            self.assertEqual(c.small_opencravat_batch(path), expected)
+        path.write_bytes(gzip.compress(b"#" * (512 * 1024 + 1)))
+        self.assertFalse(c.small_opencravat_batch(path))
+
+    def test_pharmcat_distinguishes_empty_sources_from_called_reference_genotypes(self):
+        path = self.root / "variants.vcf.gz"
+        header, _, row = self.vcf().rstrip(b"\n").rpartition(b"\n")
+        path.write_bytes(gzip.compress(header + b"\n"))
+        with self.assertRaisesRegex(ValueError, "sample genotype column"):
+            c.check_pharmcat_calls(path)
+        header += b"\tFORMAT\tSynthetic\n"
+        path.write_bytes(gzip.compress(header))
+        with self.assertRaisesRegex(ValueError, "no called sample genotypes"):
+            c.check_pharmcat_calls(path)
+        path.write_bytes(gzip.compress(header + row + b"\tGT:DP\t.|.:2\n"))
+        with self.assertRaisesRegex(ValueError, "no called sample genotypes"):
+            c.check_pharmcat_calls(path)
+        path.write_bytes(gzip.compress(header + row + b"\tGT:DP\t0|0:20\n"))
+        c.check_pharmcat_calls(path)
+
     def test_sarek_writes_schema_compatible_samplesheet(self):
         import csv
         import engine
@@ -1653,6 +1678,8 @@ class Contracts(unittest.TestCase):
             self.assertIn("--network=none", args)
             self.assertTrue(any("target=/modules,readonly" in arg for arg in args))
             self.assertIn("OPENCRAVAT_MD=/modules", args[-1])
+            self.assertTrue(any("target=/helpers.py,readonly" in arg for arg in args))
+            self.assertIn("python /helpers.py opencravat run", args[-1])
             self.assertIn("-l hg38 -a clinvar gnomad4", args[-1])
             stage = next(
                 p
@@ -1662,6 +1689,8 @@ class Contracts(unittest.TestCase):
             with closing(sqlite3.connect(stage / "annotation/varianten.sqlite")) as db:
                 db.execute("CREATE TABLE variant (base__uid INTEGER)")
                 db.execute("CREATE TABLE variant_annotator (name TEXT)")
+                db.execute("CREATE TABLE info (colkey TEXT, colval TEXT)")
+                db.execute("INSERT INTO info VALUES (?, ?)", ("Input genome", genome))
                 db.executemany(
                     "INSERT INTO variant_annotator VALUES (?)",
                     [(name,) for name in annotators],
@@ -1670,10 +1699,11 @@ class Contracts(unittest.TestCase):
             (stage / "annotation/varianten.xlsx").write_text("synthetic")
 
         annotators = ["clinvar"]
+        genome = "hg19"
 
         with (
             patch.object(engine, "ROOT", self.root),
-            patch.object(job, "log"),
+            patch.object(job, "log") as report_log,
             patch.object(job, "run_process", side_effect=run) as process,
         ):
             with self.assertRaisesRegex(ValueError, "OpenCRAVAT modules"):
@@ -1684,7 +1714,14 @@ class Contracts(unittest.TestCase):
                 job.run_with_kiri(route)
             self.assertFalse((job.out / "annotation").exists())
             annotators.append("gnomad4")
+            with self.assertRaisesRegex(RuntimeError, "requested input assembly"):
+                job.run_with_kiri(route)
+            self.assertFalse((job.out / "annotation").exists())
+            genome = "hg38"
             job.run_with_kiri(route)
+            report_log.assert_any_call(
+                "OpenCRAVAT completed without reportable variants. See the converter log."
+            )
         self.assertEqual(
             {p.name for p in (job.out / "annotation").iterdir()},
             {"varianten.sqlite", "varianten.xlsx"},
