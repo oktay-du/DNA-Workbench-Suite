@@ -64,7 +64,7 @@ def reference_filename(path):
     )
 
 
-def fastq_suffix(source):
+def gzip_suffix(source):
     with Path(source).open("rb") as stream:
         return ".gz" if stream.read(2) == b"\x1f\x8b" else ""
 
@@ -614,13 +614,13 @@ class Job:
                 replace_shell=kiri_pipeline,
             )
 
-        def fastp_input(key):
+        def named_input(key, extension):
             source = self.p(key)
-            suffix = fastq_suffix(v[key])
-            if source.endswith(".gz") == bool(suffix):
+            suffix = extension + gzip_suffix(v[key])
+            if source.endswith(suffix):
                 return source
-            # fastp chooses its reader by the lowercase .gz suffix.
-            alias = linux(self.folder / (key + ".fastq" + suffix))
+            # Some tools choose their parser by the filename instead of the file bytes.
+            alias = linux(self.folder / (key + suffix))
             cmd("ln", "-sfn", "--", source, alias)
             return alias
 
@@ -740,7 +740,7 @@ class Job:
             args = [
                 "fastp",
                 "-i",
-                fastp_input("r1"),
+                named_input("r1", ".fastq"),
                 "-o",
                 self.o("gefiltert_R1.fastq.gz"),
                 "-h",
@@ -749,7 +749,12 @@ class Job:
                 self.o("fastp.json"),
             ]
             if v.get("r2"):
-                args += ["-I", fastp_input("r2"), "-O", self.o("gefiltert_R2.fastq.gz")]
+                args += [
+                    "-I",
+                    named_input("r2", ".fastq"),
+                    "-O",
+                    self.o("gefiltert_R2.fastq.gz"),
+                ]
             cmd(*args, thread_options=("-w", threads))
         elif a in ["bam_qc", "deepvariant"]:
             source = self.p("bam")
@@ -951,8 +956,8 @@ class Job:
             cmd(
                 "fastp",
                 "--in1",
-                fastp_input("r1"),
-                *(["--in2", fastp_input("r2")] if v.get("r2") else []),
+                named_input("r1", ".fastq"),
+                *(["--in2", named_input("r2", ".fastq")] if v.get("r2") else []),
                 *FASTQ_REPORT_ONLY,
                 "--html",
                 self.o("fastq_quality.html"),
@@ -1308,7 +1313,7 @@ class Job:
             cmd(
                 "pharmcat",
                 "-vcf",
-                self.p("vcf"),
+                named_input("vcf", ".vcf"),
                 "-o",
                 self.o("pharmcat"),
                 "-bf",
@@ -1804,9 +1809,7 @@ class Job:
             if self.v["build"] != "GRCh38":
                 raise ValueError("PharmCAT requires the appropriate GRCh38-VCF.")
             check_build(self.v["vcf"], "GRCh38")
-            vcf = "/input.vcf"
-            if self.v["vcf"].lower().endswith((".gz", ".bgz")):
-                vcf += ".gz"
+            vcf = "/input.vcf" + gzip_suffix(self.v["vcf"])
             inputs = {"vcf": vcf}
             names = []
             directories.append("pharmcat")
@@ -2285,8 +2288,7 @@ class Job:
             if self.v.get("r2"):
                 inputs["r2"] = "/read2"
             inputs = {
-                key: target + fastq_suffix(self.v[key])
-                for key, target in inputs.items()
+                key: target + gzip_suffix(self.v[key]) for key, target in inputs.items()
             }
             read1 = inputs["r1"]
             if action == "fastq_qc":

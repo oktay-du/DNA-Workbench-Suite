@@ -478,6 +478,30 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least 0"):
             variant_filter_options({"dp": -1})
 
+    def test_pharmcat_command_uses_a_canonical_suffix_without_copying_vcf(self):
+        from engine import Job, linux
+
+        job = Job.__new__(Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.task = self.task("pharmcat")
+        for name, content, alias in (
+            ("compressed.vcf", gzip.compress(self.vcf()), "vcf.vcf.gz"),
+            ("reads.VCF.BGZ", gzip.compress(self.vcf()), "vcf.vcf.gz"),
+            ("plain.vcf.gz", self.vcf(), "vcf.vcf"),
+        ):
+            with self.subTest(name=name):
+                source = self.root / name
+                source.write_bytes(content)
+                job.v = {"vcf": str(source), "build": "GRCh38"}
+                script = job.shell()
+                self.assertIn("ln -sfn --", script)
+                command = next(
+                    line for line in script.splitlines() if line.startswith("pharmcat ")
+                )
+                self.assertIn(linux(job.folder / alias), command)
+                self.assertEqual(source.read_bytes(), content)
+
     def test_fastp_shell_uses_suffixes_that_match_streams(self):
         from engine import Job, linux
 
