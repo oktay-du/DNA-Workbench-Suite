@@ -90,12 +90,17 @@ def field(row, *keys, default=None):
     return next((row[k] for k in keys if k in row), default)
 
 
-def import_segments(r):
+def segment_source(r):
     build = r.get("build")
     source = str(r.get("source", "")).strip()
-    text = str(r.get("text", ""))
     if build not in ("GRCh37", "GRCh38") or not source:
         raise ValueError("Specify build and source/analysis version.")
+    return build, source
+
+
+def import_segments(r):
+    build, source = segment_source(r)
+    text = str(r.get("text", ""))
     mapping = r.get("mapping", {})
     known = {p["id"] for p in people()}
     batch = secrets.token_hex(12)
@@ -194,19 +199,36 @@ def import_segments(r):
 
 
 def import_hapibd(r):
-    text = str(r.get("text", ""))
+    segment_source(r)
+    text = str(r.get("text", "")).lstrip("\ufeff")
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["id1", "hap1", "id2", "hap2", "chrom", "start", "end", "cm"])
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("#"):
+    parsed = 0
+    for line in io.StringIO(text):
+        line = line.strip()
+        if not line or line.startswith("#"):
             continue
         values = line.split()
         if len(values) != 8:
             raise ValueError(
                 "hap-IBD requires 8 columns: ID1 HAP1 ID2 HAP2 CHR START END CM."
             )
+        if values[0] == values[2]:
+            raise ValueError(
+                "Pair matching requires the hap-IBD .ibd report. The .hbd report describes one sample per segment."
+            )
+        parsed += 1
+        if parsed > 20000:
+            raise ValueError("Maximum 20,000 lines per import; split large results.")
         writer.writerow(values)
+    if parsed == 0:
+        return {
+            "batch": None,
+            "segments": 0,
+            "duplicates_skipped": 0,
+            "note": "The hap-IBD report contains no matching segments.",
+        }
     return import_segments(dict(r, text=out.getvalue()))
 
 

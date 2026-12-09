@@ -231,7 +231,7 @@
     },
     {
       "path": "DNA_Software/Launcher/matching.py",
-      "sha256": "e9977e58bab7c099ec9248f7d7d5a44c8c6231331c9e2527cba489e48adf62bd"
+      "sha256": "107a9c2893d6f6f67158c1088149a14bba797c574d2288f587dbf1930902ab08"
     },
     {
       "path": "DNA_Software/Launcher/matching_features.py",
@@ -255,7 +255,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_matching.py",
-      "sha256": "15d08b610d5ed46feefcffd92e3fd3c2e6456ece8b28eec49c9921e85df8bf15"
+      "sha256": "c1f8237f6aff618f1179fb826aad13300169ce2c99f689e3d05375e21d2149a4"
     },
     {
       "path": "DNA_Software/Launcher/DNA_COMPARISONS.md",

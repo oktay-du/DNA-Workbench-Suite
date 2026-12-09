@@ -48,6 +48,18 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    def test_empty_hapibd_report_and_single_sample_hbd_are_distinct(self):
+        options = {"build": "GRCh38", "source": "Synthetic phased fixture"}
+        empty = matching.import_hapibd(dict(options, text="\ufeff # No segments\n"))
+        self.assertEqual(empty["segments"], 0)
+        self.assertIsNone(empty["batch"])
+        with self.assertRaisesRegex(ValueError, r"\.hbd"):
+            matching.import_hapibd(dict(options, text="a 1 a 2 chr1 100 300 5"))
+        imported = matching.import_hapibd(
+            dict(options, text="\ufeffa 1 b 2 chr1 100 300 5")
+        )
+        self.assertEqual(imported["segments"], 1)
+
     def test_stale_sources_excluded(self):
         self.load()
         with patch.object(matching, "signature", return_value="changed"):
