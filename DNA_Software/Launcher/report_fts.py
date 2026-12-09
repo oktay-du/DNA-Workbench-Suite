@@ -101,8 +101,10 @@ def _index_path(root, person):
 
 @contextmanager
 def _connect(path):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path, timeout=20)) as db, db:
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    location = path if path is not None else ":memory:"
+    with closing(sqlite3.connect(location, timeout=20)) as db, db:
         db.row_factory = sqlite3.Row
         # A search and the index revision it reports must share a transaction.
         db.execute("PRAGMA synchronous=NORMAL")
@@ -295,6 +297,20 @@ def _read_current_index(path, person, revision, match, count):
     return None
 
 
+def _search_index(path, person, read_document, match, count):
+    if path is not None and path.is_file():
+        document = read_document()
+        indexed = _read_current_index(
+            path, person, str(document.get("revision") or ""), match, count
+        )
+        if indexed is not None:
+            return indexed
+    with _connect(path) as db:
+        # Another request may have rebuilt the index while we waited.
+        info = _sync(db, path, person, read_document())
+        return info, _hits(db, person, match, count)
+
+
 def search(root, person, query, limit=8, backend=None, store=None):
     """Return FTS hits for one profile only."""
     if not report_metadata.valid_identifier(person):
@@ -310,30 +326,30 @@ def search(root, person, query, limit=8, backend=None, store=None):
         ) from error
     path = _index_path(root, person)
     match = _fts_query(text)
-    indexed = None
-    if path.is_file():
-        document = report_meta_access.cached_read(
+
+    def read_document():
+        return report_meta_access.cached_read(
             root, person, backend=backend, store=store
         )
-        indexed = _read_current_index(
-            path, person, str(document.get("revision") or ""), match, count
-        )
-    if indexed is None:
-        with _connect(path) as db:
-            # Another request may have rebuilt the index while we waited.
-            document = report_meta_access.cached_read(
-                root, person, backend=backend, store=store
-            )
-            info = _sync(db, path, person, document)
-            hits = _hits(db, person, match, count)
-    else:
-        info, hits = indexed
+
+    try:
+        info, hits = _search_index(path, person, read_document, match, count)
+        index_storage = "disk"
+    except sqlite3.DatabaseError as error:
+        primary_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+        if primary_code not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            raise
+        # Report files are authoritative. Keep the damaged index intact and
+        # answer from an isolated, temporary index for this profile.
+        info, hits = _search_index(None, person, read_document, match, count)
+        index_storage = "memory"
     return {
         "schema": 1,
         "person": person,
         "query": text[:200],
         "revision": info["revision"],
         "indexed": info["indexed"],
+        "index_storage": index_storage,
         "hits": hits,
         "sources": [
             {"person": person, "job": hit["job"], "task": hit["task"]} for hit in hits

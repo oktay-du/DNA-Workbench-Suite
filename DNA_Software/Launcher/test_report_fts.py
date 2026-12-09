@@ -1,6 +1,7 @@
 """Synthetic profile isolation and revision tests for report FTS."""
 
 import json
+import sqlite3
 import tempfile
 import unicodedata
 import unittest
@@ -123,6 +124,31 @@ class ReportFtsTests(unittest.TestCase):
         self.assertTrue(path.is_file())
         report_fts.drop(self.root, "Alex")
         self.assertFalse(path.is_file())
+
+    def test_corrupt_derived_index_keeps_search_available_in_memory(self):
+        options = {"backend": "python", "store": self.store}
+        expected = report_fts.search(self.root, "Alex", "summary mito", **options)
+        path = report_fts.db_path(self.root, "Alex")
+        damaged = b"damaged SQLite database"
+        path.write_bytes(damaged)
+        actual = report_fts.search(self.root, "Alex", "summary mito", **options)
+        self.assertEqual(actual["index_storage"], "memory")
+        self.assertEqual(actual["revision"], expected["revision"])
+        self.assertEqual(actual["hits"], expected["hits"])
+        self.assertEqual(actual["sources"], expected["sources"])
+        self.assertEqual(path.read_bytes(), damaged)
+        self.assertEqual(
+            report_fts.search(self.root, "Robin", "mito", **options)["index_storage"],
+            "disk",
+        )
+
+    def test_busy_index_error_remains_visible(self):
+        error = sqlite3.OperationalError("database is locked")
+        error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+        with patch.object(report_fts, "_search_index", side_effect=error) as search:
+            with self.assertRaises(sqlite3.OperationalError):
+                report_fts.search(self.root, "Alex", "summary")
+        search.assert_called_once()
 
     def test_command_bus_search(self):
         with (

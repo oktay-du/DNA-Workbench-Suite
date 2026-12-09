@@ -599,11 +599,11 @@
     },
     {
       "path": "DNA_Software/Launcher/report_fts.py",
-      "sha256": "1080d793b2117e4a56f598b3ad6e704e9d4b7b6b2e7a49b8413f5dfa172048bc"
+      "sha256": "f6821622bb173cdbe771c791a93529b73dc632674f5ed0b9faa5e78b8be35801"
     },
     {
       "path": "DNA_Software/Launcher/test_report_fts.py",
-      "sha256": "35071c4e03d918d90848cfa052794b2fbe084c86e1d2ee91f3ef13a3c5061c85"
+      "sha256": "30b85e37fb06ef8de521b3bc7da87f0a7a78663b1e1e8be77e8a01f479bf6248"
     },
     {
       "path": "DNA_Software/Launcher/report_model.py",
