@@ -144,11 +144,17 @@ def kiri_opencravat_modules(root):
 
 
 def kiri_vep_cache(root):
-    cache = root / "References" / "VEP"
-    assembly = cache / "homo_sapiens" / "116_GRCh38"
+    import security_paths
+
+    try:
+        cache = security_paths.contained(root, "References/VEP")
+        assembly = security_paths.contained(cache, "homo_sapiens/116_GRCh38")
+    except ValueError:
+        return None
+    info = assembly / "info.txt"
     return (
         cache
-        if (assembly / "info.txt").is_file() and any(assembly.glob("*/*.gz"))
+        if info.is_file() and info.stat().st_size and any(assembly.glob("*/*.gz"))
         else None
     )
 

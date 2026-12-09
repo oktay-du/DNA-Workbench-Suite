@@ -1204,25 +1204,46 @@ def install_vep_cache():
     import security_paths
 
     cache = security_paths.contained(ROOT, "References/VEP")
-    if not kiri_vep_cache(ROOT):
+    result = {"tool": "vep-cache", "path": str(cache), "status": "GRCh38 cache ready"}
+    if kiri_vep_cache(ROOT):
+        return result
+
+    def checked_member(member, target):
+        member = tarfile.data_filter(member, target)
+        if member.isfile():
+            missing = member.size - shutil.disk_usage(target).free
+            if missing > 0:
+                raise OSError(
+                    f"The VEP cache volume needs {missing:,} more free bytes."
+                )
+        return member
+
+    with archive_lock(cache / "extract-116-GRCh38"):
+        if kiri_vep_cache(ROOT):
+            return result
+        destination = security_paths.contained(cache, "homo_sapiens/116_GRCh38")
+        if destination.exists():
+            raise ValueError(
+                "An incomplete VEP 116 GRCh38 cache already exists. Move it before extracting again."
+            )
         archive = fetch("vep-cache-116-grch38")
         with tempfile.TemporaryDirectory(dir=cache) as directory:
             stage = Path(directory)
             with tarfile.open(archive, "r|gz") as packed:
-                packed.extractall(stage, filter="data")
+                packed.extractall(stage, filter=checked_member)
             source = stage / "homo_sapiens/116_GRCh38"
-            if not (source / "info.txt").is_file() or not any(source.glob("*/*.gz")):
+            info = source / "info.txt"
+            if (
+                not info.is_file()
+                or not info.stat().st_size
+                or not any(source.glob("*/*.gz"))
+            ):
                 raise ValueError(
                     "The Ensembl archive does not contain the expected cache."
                 )
-            destination = cache / "homo_sapiens/116_GRCh38"
             destination.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                source.rename(destination)
-            except OSError:
-                if not kiri_vep_cache(ROOT):
-                    raise
-    return {"tool": "vep-cache", "path": str(cache), "status": "GRCh38 cache ready"}
+            source.rename(destination)
+    return result
 
 
 class ImageBuildFailed(subprocess.CalledProcessError):
@@ -2248,7 +2269,9 @@ def _install(tool, license_reviewed=False):
     elif tool == "vep":
         archive = fetch(artifact)
         apt(
-            "build-essential perl cpanminus libarchive-zip-perl libdbi-perl libdbd-mysql-perl libjson-perl libperlio-gzip-perl libwww-perl libtext-csv-perl liblist-moreutils-perl"
+            "build-essential perl cpanminus libarchive-zip-perl libdbi-perl libdbd-mysql-perl "
+            "libjson-perl libperlio-gzip-perl libwww-perl libtext-csv-perl liblist-moreutils-perl "
+            "libbio-perl-perl libbio-db-hts-perl"
         )
         unpack(archive, "/opt/dna/build")
         item = next(i for i in LOCK["items"] if i["id"] == artifact)
@@ -2258,6 +2281,7 @@ def _install(tool, license_reviewed=False):
             "perl INSTALL.pl --AUTO a --NO_UPDATE --NO_BIOPERL --NO_TEST",
         ]
         wrapper("vep", "cd " + Q(folder) + '\nexec perl ./vep "$@"')
+        lines.append("/opt/dna/bin/vep --help >/dev/null")
     else:
         raise ValueError("Installationsrezept fehlt.")
     log = shell(lines)

@@ -1094,6 +1094,7 @@ class Contracts(unittest.TestCase):
                 self.assertTrue(any(f"target={target},readonly" in arg for arg in args))
             self.assertIn("--pfile /cohort vzs", args[-1])
             self.assertEqual(args[-1].count("--set-all-var-ids '@:#:$r:$a'"), 2)
+            self.assertEqual(args[-1].count("--rm-dup error"), 2)
             self.assertLess(
                 args[-1].index("pca_count"), args[-1].index("--indep-pairwise")
             )
@@ -1569,7 +1570,7 @@ class Contracts(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "116 GRCh38 cache"):
                 job.run_with_kiri(route)
             process.assert_not_called()
-            (cache / "info.txt").touch()
+            (cache / "info.txt").write_text("Fixture cache 116 GRCh38")
             (cache / "1").mkdir()
             (cache / "1/1-1000000.gz").touch()
             job.run_with_kiri(route)

@@ -1377,6 +1377,8 @@ class Job:
                 prefix,
                 "--set-all-var-ids",
                 PCA_VARIANT_ID,
+                "--rm-dup",
+                "error",
                 "--indep-pairwise",
                 "200",
                 "50",
@@ -1392,7 +1394,7 @@ class Job:
                 + Q(prefix)
                 + " --set-all-var-ids "
                 + Q(PCA_VARIANT_ID)
-                + " --extract "
+                + " --rm-dup error --extract "
                 + Q(self.o("ld.prune.in"))
                 + ' --pca "$(cat pca_k.txt)" $(cat pca_mode.txt) --out '
                 + Q(self.o("pca"))
@@ -1502,7 +1504,9 @@ class Job:
                     "The installed VEP cache is GRCh38. For GRCh37, first use the appropriate cache or validated harmonization."
                 )
             py("check_build", self.p("vcf"), v["build"])
-            cache = linux(ROOT / "References/VEP")
+            cache = linux(
+                kiri_vep_cache(ROOT) or security_paths.contained(ROOT, "References/VEP")
+            )
             lines.append(
                 "test -s "
                 + Q(cache + "/homo_sapiens/116_GRCh38/info.txt")
@@ -2283,10 +2287,10 @@ class Job:
                 "--snps-only just-acgt --geno 0.05 --make-pgen --out kohorte "
                 "&& /opt/pca/bin/python /pca_helpers.py pca_count kohorte.psam . "
                 f"&& plink2 --threads {threads} --pfile kohorte --set-all-var-ids {Q(PCA_VARIANT_ID)} "
-                "--indep-pairwise 200 50 0.2 --out ld "
+                "--rm-dup error --indep-pairwise 200 50 0.2 --out ld "
                 "&& /opt/pca/bin/python /pca_helpers.py pca_count kohorte.psam . ld.prune.in "
                 f"&& plink2 --threads {threads} --pfile kohorte --set-all-var-ids {Q(PCA_VARIANT_ID)} "
-                "--extract ld.prune.in "
+                "--rm-dup error --extract ld.prune.in "
                 '--pca "$(cat pca_k.txt)" $(cat pca_mode.txt) --out pca '
                 f"&& /opt/pca/bin/python /pca_helpers.py pca_plot pca.eigenvec {labels} ."
             )
