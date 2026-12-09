@@ -493,6 +493,22 @@ class DependencyTests(unittest.TestCase):
             all("synthetic timeout" in row["status"] for row in items.values())
         )
 
+    def test_external_release_metadata_read_is_bounded(self):
+        dm.LOCK["items"] = [
+            dict(self.item, id="tool", source="https://github.com/owner/tool")
+        ]
+        limit = 128
+        response = io.BytesIO(b" " * (limit * 2))
+        with (
+            patch.object(dm, "RELEASE_METADATA_LIMIT", limit),
+            patch.object(response, "read", wraps=response.read) as read,
+            patch.object(dm, "get", return_value=response),
+        ):
+            result = dm.check_updates(["tool"])["items"]["tool"]
+
+        self.assertIn("metadata exceeds", result["status"])
+        read.assert_called_once_with(limit + 1)
+
     def test_overlapping_checks_merge_different_package_results(self):
         standby = threading.Event()
         go = threading.Event()

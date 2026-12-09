@@ -24,6 +24,7 @@ UPDATE_JOB = {}
 UPDATE_REVIEW = {}
 UPDATE_CHECKING = False
 REVIEW_LIFETIME = 600
+RELEASE_METADATA_LIMIT = 4 * 1024 * 1024
 
 
 def write(path, obj):
@@ -91,6 +92,13 @@ def app_asset(release):
     return None
 
 
+def read_release_metadata(response):
+    raw = response.read(RELEASE_METADATA_LIMIT + 1)
+    if len(raw) > RELEASE_METADATA_LIMIT:
+        raise ValueError("Release metadata exceeds the supported size")
+    return json.loads(raw)
+
+
 def check_app(item, result, include_preview):
     repo = LOCK.get("release_repository", "")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
@@ -99,11 +107,7 @@ def check_app(item, result, include_preview):
     with app_get(
         endpoint + ("?per_page=20" if include_preview else "/latest")
     ) as response:
-        limit = 4 * 1024 * 1024
-        raw = response.read(limit + 1)
-        if len(raw) > limit:
-            raise ValueError("Application release metadata exceeds the supported size")
-        data = json.loads(raw)
+        data = read_release_metadata(response)
     if not isinstance(data, list if include_preview else dict):
         raise ValueError("Unexpected application release metadata")
     eligible = []
@@ -261,7 +265,7 @@ def check_updates(ids, include_preview=False):
                         with get(
                             "https://api.github.com/repos/" + repo + "/releases/latest"
                         ) as response:
-                            releases[repo] = json.load(response)
+                            releases[repo] = read_release_metadata(response)
                     except (OSError, ValueError) as error:
                         releases[repo] = error
                 release = releases[repo]

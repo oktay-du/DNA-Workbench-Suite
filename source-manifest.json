@@ -169,7 +169,7 @@
   },
   {
     "path": "DNA_Software/Launcher/dependency_manager.py",
-    "sha256": "177edceec62fc6f7116ee985d90d52b252daa66c3d51a7649277a05e206d8649"
+    "sha256": "8dacef90ad7d26340cce2903ab4690e7af13aee2b3cbdd9c9e4c6a2b007496eb"
   },
   {
     "path": "DNA_Software/Launcher/install-lock.json",
@@ -221,7 +221,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_dependencies.py",
-    "sha256": "a12e5da2456c09abeee46a8ca64a2330c7a0b126a84bb60eb5e4630360bf2d6f"
+    "sha256": "c1211c551adf72519fd7e81a37654a963e0a660033a2aefcf283ed2d4cd445fe"
   },
   {
     "path": "DNA_Software/Launcher/matching.py",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "e2429845889ada5279961d9ca36b048d27c97d02dae247580ea01a1d4890280c"
+    "sha256": "f727aec51bb0192a36573a9585c7a0a8d13a3e54b3a8a7816c31ebbc2fd666fd"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
