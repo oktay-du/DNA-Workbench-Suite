@@ -112,6 +112,12 @@ class SourceListingTests(unittest.TestCase):
         self.patch.stop()
         self.temp.cleanup()
 
+    def test_selected_sources_use_the_same_metadata_and_exclude_tombstones(self):
+        full = next(row for row in source_store.listing("P1") if row["id"] == "keep")
+        listed = source_store.listing("P1", file_ids=("hidden", "keep", "unregistered"))
+        self.assertEqual(listed, [full])
+        self.assertEqual(source_store.listing("P1", file_ids=()), [])
+
     def test_registry_paths_are_validated_without_breaking_windows_entries(self):
         from contextlib import closing
 

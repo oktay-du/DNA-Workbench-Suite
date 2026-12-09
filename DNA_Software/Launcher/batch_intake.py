@@ -499,10 +499,11 @@ def organize(person, row, log, mode="move"):
     base = (source_store.profile_dir(person) / "Sources").resolve()
     if src.is_relative_to(base):
         return str(src)
+    detected_build = source_store.build_hint(src)
     if (
-        source_store.build_hint(src)
+        detected_build
         and row["build"] in ("GRCh37", "GRCh38")
-        and source_store.build_hint(src) != row["build"]
+        and detected_build != row["build"]
     ):
         raise ValueError("Build differs from the register; review first.")
     with src.open("rb") as f:
@@ -658,7 +659,8 @@ def process(folder, v):
 
     try:
         # One provider batch keeps read mates and matching sidecar index names together.
-        imported_paths = {}
+        imported_sources = {}
+        dependency_checks = {}
         groups = {}
         for x in v["accepted"]:
             if not x["registered_id"]:
@@ -695,27 +697,25 @@ def process(folder, v):
                     log=log,
                     cancel=cancel.exists,
                 )
-                imported_ids = set(batch["ids"])
                 fresh = {
-                    r["original_path"]: r["path"]
-                    for r in source_store.listing(person)
-                    if r["id"] in imported_ids
+                    r["original_path"]: (r["id"], r["path"])
+                    for r in source_store.listing(person, file_ids=batch["ids"])
                 }
                 for x in items:
                     if x["path"] in fresh:
-                        imported_paths[x["id"]] = fresh[x["path"]]
+                        imported_sources[x["id"]] = fresh[x["path"]]
             except Exception as e:
                 # Partial imports stay registered and source-safe; expose each row below.
                 log("Storage group needs review: " + str(e))
                 recovered = {
-                    (r["sha256"], r["original_path"]): r["path"]
+                    (r["sha256"], r["original_path"]): (r["id"], r["path"])
                     for r in source_store.listing(person)
                     if r["available"]
                 }
                 for x in items:
                     stored = recovered.get((x["sha256"], x["path"]))
                     if stored:
-                        imported_paths[x["id"]] = stored
+                        imported_sources[x["id"]] = stored
         for item in v["accepted"]:
             if (folder / "abbrechen.request").exists():
                 v["phase"] = "cancelled"
@@ -730,20 +730,23 @@ def process(folder, v):
             v["results"].append(result)
             try:
                 person = item["person"]
-                path = item["path"]
                 if item["registered_id"]:
-                    row = next(
-                        x
-                        for x in source_store.listing(person)
-                        if x["id"] == item["registered_id"]
+                    registered = source_store.listing(
+                        person, file_ids=(item["registered_id"],)
                     )
+                    if not registered or registered[0]["sha256"] != item["sha256"]:
+                        raise ValueError(
+                            "The registered source changed after batch review."
+                        )
+                    row = registered[0]
+                    file_id = row["id"]
                     path = organize(person, row, log, v["storage_mode"])
                 else:
-                    if item["id"] not in imported_paths:
+                    if item["id"] not in imported_sources:
                         raise ValueError(
                             "Storage/import did not complete for this file; source retained where possible. Review the batch log."
                         )
-                    path = imported_paths[item["id"]]
+                    file_id, path = imported_sources[item["id"]]
                 checked = json.loads(
                     (folder / "checks" / (item["id"] + ".json")).read_text(
                         encoding="utf-8"
@@ -756,22 +759,11 @@ def process(folder, v):
                         build_provenance="user-declared at reviewed batch import",
                     )
                 checked.pop("declared_version", None)
-                row = next(
-                    r
-                    for r in source_store.listing(person)
-                    if r["sha256"] == item["sha256"]
-                    and (
-                        r["id"] == item.get("registered_id")
-                        or not item.get("registered_id")
-                        and r["original_path"]
-                        == item.get("path_before_import", item["path"])
-                    )
-                )
                 with contextlib.closing(source_store.connect(person)) as db:
                     db.execute(
                         "INSERT OR REPLACE INTO source_metadata VALUES(?,?,?)",
                         (
-                            row["id"],
+                            file_id,
                             json.dumps(
                                 {
                                     "declared_version": item.get(
@@ -862,7 +854,10 @@ def process(folder, v):
                     ]
                     if item["kind"] == "CRAM" and not vals.get("reference"):
                         missing.append("exact_cram_reference")
-                    deps = on_demand.status(task, path)
+                    requirements = (task, tuple(on_demand.mapped(task, path)))
+                    if requirements not in dependency_checks:
+                        dependency_checks[requirements] = on_demand.status(task, path)
+                    deps = dependency_checks[requirements]
                     if missing or not deps["ready"]:
                         result.update(
                             status="needs_input",

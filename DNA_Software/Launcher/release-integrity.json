@@ -131,7 +131,7 @@
     },
     {
       "path": "DNA_Software/Launcher/source_store.py",
-      "sha256": "4fed9f7f59b3d71af05e763da3c10f90d9dc6fb35cc3a7b6898630115c0a9970"
+      "sha256": "9c76c8a609378ba703f033c126cb5143148df7b05f04f63d945acdbea2ab572d"
     },
     {
       "path": "DNA_Software/Launcher/linux_helpers.py",
@@ -383,7 +383,7 @@
     },
     {
       "path": "DNA_Software/Launcher/source_batch.py",
-      "sha256": "301e69ec31271a1e174bb7ef3dff1f1826e22340d61b4a2f21833272b5f60f90"
+      "sha256": "e9f85292045dfa93bdf91013de88951d54778c0cc525853c419a98bb7bb38047"
     },
     {
       "path": "DNA_Software/Launcher/research_synthesis.py",
@@ -443,7 +443,7 @@
     },
     {
       "path": "DNA_Software/Launcher/batch_intake.py",
-      "sha256": "fce8e43118690623ae9c36c503ca82297d7dad5ac85d681de5b2168b576dcccf"
+      "sha256": "5946a7c0443516f66b61553d4fc7c2e38926624a94d4a827f0a2f62051021f8c"
     },
     {
       "path": "DNA_Software/Launcher/intake-ui.js",

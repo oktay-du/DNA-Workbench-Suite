@@ -328,6 +328,7 @@ def worker(folder, p):
     try:
         import on_demand
 
+        dependencies = None
         for run in p["runs"]:
             if cancel.exists():
                 p["state"] = "cancelled"
@@ -336,9 +337,12 @@ def worker(folder, p):
                 if not run["accepted"]:
                     run["status"] = "needs_input"
                     continue
-                dep = on_demand.status(p["task"])
-                if not dep["ready"]:
-                    run.update(status="needs_input", dependencies=dep["requirements"])
+                if dependencies is None:
+                    dependencies = on_demand.status(p["task"])
+                if not dependencies["ready"]:
+                    run.update(
+                        status="needs_input", dependencies=dependencies["requirements"]
+                    )
                     continue
                 log(
                     "Start "

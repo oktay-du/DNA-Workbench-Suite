@@ -137,130 +137,136 @@ def build_hint(path, *, strict_variants=False):
     return ""
 
 
-def _by_key(db, sql, key):
-    return {row[key]: row for row in db.execute(sql)}
-
-
-def listing(person, *, root=None):
+def listing(person, *, root=None, file_ids=None):
     workspace = ROOT if root is None else Path(root)
-    db = connect(person, root=workspace)
-    db.row_factory = sqlite3.Row
-    containers = _by_key(
-        db,
-        "SELECT file_id,parent_sha256,member FROM archive_payloads",
-        "file_id",
+    selected = tuple(file_ids) if file_ids is not None else None
+    if selected == ():
+        return []
+    condition = (
+        " AND f.id IN (" + ",".join("?" for _ in selected) + ")" if selected else ""
     )
-    annotations = {}
-    if db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_annotations'"
-    ).fetchone():
-        annotations = _by_key(
-            db,
-            "SELECT file_id,origin,lifecycle,payload FROM file_annotations",
-            "file_id",
+    with closing(connect(person, root=workspace)) as db:
+        db.row_factory = sqlite3.Row
+        has_annotations = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_annotations'"
+        ).fetchone()
+        annotation_fields = (
+            "a.origin, a.lifecycle, a.payload AS annotation_json"
+            if has_annotations
+            else "NULL AS origin, NULL AS lifecycle, NULL AS annotation_json"
         )
-    inspections = _by_key(db, "SELECT sha256,payload FROM inspections", "sha256")
-    metadata = _by_key(db, "SELECT file_id,payload FROM source_metadata", "file_id")
+        annotation_join = (
+            "LEFT JOIN file_annotations a ON a.file_id = f.id"
+            if has_annotations
+            else ""
+        )
+        records = db.execute(
+            f"""SELECT f.id, f.batch_id, b.provider, b.label, b.declared_build,
+                       b.measurement, b.created, f.original_name, f.original_path,
+                       f.index_state, f.call_count, o.sha256, o.stored_rel, o.bytes,
+                       o.kind, o.detected_build, c.parent_sha256, c.member,
+                       i.payload AS inspection_json, m.payload AS metadata_json,
+                       {annotation_fields}
+                FROM files f JOIN batches b ON f.batch_id = b.id
+                JOIN blobs o ON f.sha256 = o.sha256
+                LEFT JOIN archive_payloads c ON c.file_id = f.id
+                LEFT JOIN inspections i ON i.sha256 = o.sha256
+                LEFT JOIN source_metadata m ON m.file_id = f.id
+                {annotation_join}
+                WHERE NOT EXISTS (SELECT 1 FROM file_tombstones t WHERE t.file_id = f.id)
+                {condition}
+                ORDER BY b.created DESC, f.original_name""",
+            selected or (),
+        )
+        return [_listed_source(row, workspace) for row in records]
+
+
+def _listed_source(row, workspace):
     from inspector import chromosome_hint
 
-    rows = []
-    for row in db.execute(
-        """SELECT f.id,f.batch_id,b.provider,b.label,b.declared_build,b.measurement,b.created,f.original_name,f.original_path,f.index_state,f.call_count,o.sha256,o.stored_rel,o.bytes,o.kind,o.detected_build FROM files f JOIN batches b ON f.batch_id=b.id JOIN blobs o ON f.sha256=o.sha256 WHERE NOT EXISTS(SELECT 1 FROM file_tombstones t WHERE t.file_id=f.id) ORDER BY b.created DESC,f.original_name"""
-    ):
-        r = dict(row)
-        try:
-            stored = security_paths.contained(
-                workspace, r["stored_rel"].replace("\\", "/")
-            )
-        except (OSError, ValueError):
-            stored = None
-        r["path"] = str(stored) if stored is not None else ""
-        r["build"] = r["detected_build"] or r["declared_build"] or "Unknown"
-        r["available"] = stored is not None and stored.is_file()
-        r["origin"] = "imported"
-        r["lifecycle"] = "imported"
-        r["comparison"] = {}
-        container = containers.get(r["id"])
-        if container:
-            r.update(
-                container_sha256=container["parent_sha256"],
-                container_member=container["member"],
-                independent_measurement=False,
-            )
-        annotation = annotations.get(r["id"])
-        if annotation:
-            r.update(
-                origin=annotation["origin"],
-                lifecycle=annotation["lifecycle"],
-                comparison=json.loads(annotation["payload"]),
-            )
-        inspection = inspections.get(r["sha256"])
-        detail = json.loads(inspection["payload"]) if inspection else {}
-        if detail:
-            detail.setdefault("profile", {})["chromosomes"] = chromosome_hint(detail)
-            if detail.get("measurement", "Unknown") != "Unknown":
-                r["measurement"] = detail["measurement"]
-        r["build"] = (
-            detail.get("build")
-            or r["detected_build"]
-            or r["declared_build"]
-            or "Unknown"
+    r = dict(row)
+    parent = r.pop("parent_sha256")
+    member = r.pop("member")
+    annotation_json = r.pop("annotation_json")
+    inspection_json = r.pop("inspection_json")
+    metadata_json = r.pop("metadata_json")
+    try:
+        stored = security_paths.contained(workspace, r["stored_rel"].replace("\\", "/"))
+    except (OSError, ValueError):
+        stored = None
+    r["path"] = str(stored) if stored is not None else ""
+    r["build"] = r["detected_build"] or r["declared_build"] or "Unknown"
+    r["available"] = stored is not None and stored.is_file()
+    if annotation_json is not None:
+        r["comparison"] = json.loads(annotation_json)
+    else:
+        r.update(origin="imported", lifecycle="imported", comparison={})
+    if parent is not None:
+        r.update(
+            container_sha256=parent,
+            container_member=member,
+            independent_measurement=False,
         )
-        r["qc_review_required"] = bool(detail.get("manual_review_required"))
-        r["qc_color"] = detail.get("color", "orange")
-        r["qc_verified"] = detail.get("verified", False)
-        r["qc_points"] = detail.get("qc_supported_points")
-        r["called_points"] = detail.get("called_points", 0)
-        r["qc_issues"] = "\n".join(detail.get("issues", []))
-        r["detected_provider"] = detail.get("provider", "Unknown")
-        r["producer"] = detail.get("producer", "Unknown")
-        r["profile"] = detail.get("profile", {})
-        r["versions"] = detail.get("versions", [])
-        r["declared_version"] = ""
-        perfile = metadata.get(r["id"])
-        if perfile:
-            source_meta = json.loads(perfile["payload"])
-            r["declared_version"] = source_meta.get("declared_version", "")
-            r["measurement"] = source_meta.get("measurement") or r["measurement"]
-            r["metadata_provenance"] = source_meta.get("provenance", "user-declared")
-            r["source_root_sha256"] = (
-                source_meta.get("source_root_sha256")
-                or r.get("container_sha256")
-                or r["sha256"]
-            )
-            r["derived_operation"] = source_meta.get("operation")
-        r["data_scope"] = detail.get("data_scope", {})
-        r["scope_summary"] = r["data_scope"].get(
-            "summary", "Not yet checked with the data scope check"
+    detail = json.loads(inspection_json) if inspection_json is not None else {}
+    if detail:
+        detail.setdefault("profile", {})["chromosomes"] = chromosome_hint(detail)
+        if detail.get("measurement", "Unknown") != "Unknown":
+            r["measurement"] = detail["measurement"]
+    r["build"] = (
+        detail.get("build") or r["detected_build"] or r["declared_build"] or "Unknown"
+    )
+    r["qc_review_required"] = bool(detail.get("manual_review_required"))
+    r["qc_color"] = detail.get("color", "orange")
+    r["qc_verified"] = detail.get("verified", False)
+    r["qc_points"] = detail.get("qc_supported_points")
+    r["called_points"] = detail.get("called_points", 0)
+    r["qc_issues"] = "\n".join(detail.get("issues", []))
+    r["detected_provider"] = detail.get("provider", "Unknown")
+    r["producer"] = detail.get("producer", "Unknown")
+    r["profile"] = detail.get("profile", {})
+    r["versions"] = detail.get("versions", [])
+    r["declared_version"] = ""
+    if metadata_json is not None:
+        source_meta = json.loads(metadata_json)
+        r["declared_version"] = source_meta.get("declared_version", "")
+        r["measurement"] = source_meta.get("measurement") or r["measurement"]
+        r["metadata_provenance"] = source_meta.get("provenance", "user-declared")
+        r["source_root_sha256"] = (
+            source_meta.get("source_root_sha256")
+            or r.get("container_sha256")
+            or r["sha256"]
         )
-        analysis = r["comparison"].get("source", {})
-        pairs = r["comparison"].get("comparisons", [])
-        r["comparison_status"] = (
-            "Examining conflicts"
-            if any(p.get("status") == "review-conflicts" for p in pairs)
-            else "SNP compliance supported"
-            if any(p.get("status") == "consistent" for p in pairs)
-            else "Not enough comparison yet"
+        r["derived_operation"] = source_meta.get("operation")
+    r["data_scope"] = detail.get("data_scope", {})
+    r["scope_summary"] = r["data_scope"].get(
+        "summary", "Not yet checked with the data scope check"
+    )
+    analysis = r["comparison"].get("source", {})
+    pairs = r["comparison"].get("comparisons", [])
+    r["comparison_status"] = (
+        "Examining conflicts"
+        if any(p.get("status") == "review-conflicts" for p in pairs)
+        else "SNP compliance supported"
+        if any(p.get("status") == "consistent" for p in pairs)
+        else "Not enough comparison yet"
+    )
+    if analysis.get("status") == "analyzed":
+        r["called_points"] = analysis.get("called", r["called_points"])
+        r["qc_points"] = (
+            analysis.get("qc_supported")
+            if analysis.get("stats", {}).get("quality_fields")
+            else None
         )
-        if analysis.get("status") == "analyzed":
-            r["called_points"] = analysis.get("called", r["called_points"])
-            r["qc_points"] = (
-                analysis.get("qc_supported")
-                if analysis.get("stats", {}).get("quality_fields")
-                else None
-            )
-        if analysis.get("status") == "excluded":
-            r["qc_color"] = "red"
-            r["qc_verified"] = False
-        if stored is None:
-            r["qc_color"] = "black"
-            r["qc_verified"] = False
-            r["qc_issues"] = "\n".join(
-                x for x in (r["qc_issues"], "Registered storage path is invalid.") if x
-            )
-        rows.append(r)
-    db.close()
-    return rows
+    if analysis.get("status") == "excluded":
+        r["qc_color"] = "red"
+        r["qc_verified"] = False
+    if stored is None:
+        r["qc_color"] = "black"
+        r["qc_verified"] = False
+        r["qc_issues"] = "\n".join(
+            x for x in (r["qc_issues"], "Registered storage path is invalid.") if x
+        )
+    return r
 
 
 def safe_name(value):
