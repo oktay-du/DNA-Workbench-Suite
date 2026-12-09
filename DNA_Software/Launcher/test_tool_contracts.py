@@ -820,6 +820,11 @@ class Contracts(unittest.TestCase):
         route = (["docker"], {}, "linux/arm64", "image")
         result = "getrennte_proben.vcf.gz"
 
+        native_script = job.shell()
+        self.assertEqual(native_script.count("bcftools query -l"), 2)
+        self.assertIn("DNA_SAMPLE_MAP=", native_script)
+        self.assertIn("VCF does not contain samples.", native_script)
+
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
             for i in (1, 2):

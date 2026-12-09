@@ -376,24 +376,6 @@ def compare(a, b, ba, bb, out):
         )
 
 
-def names(vcf, prefix, out):
-    import pysam
-
-    with pysam.VariantFile(vcf) as v:
-        old = list(v.header.samples)
-    if not old:
-        raise ValueError("VCF does not contain samples.")
-    new = [
-        re.sub("[^A-Za-z0-9_]", "_", prefix) + "_S" + str(i + 1)
-        for i in range(len(old))
-    ]
-    Path(out, "neue_probennamen.txt").write_text("\n".join(new) + "\n")
-    with Path(out, "probenzuordnung.tsv").open("w") as f:
-        f.write("Original\tLauncher_Name\n")
-        for a, b in zip(old, new):
-            f.write(a + "\t" + b + "\n")
-
-
 def pca_count(psam, out):
     with open(psam, encoding="utf-8") as stream:
         n = sum(
@@ -484,8 +466,6 @@ def main():
         inspect_chip(*a)
     elif action == "compare":
         compare(*a)
-    elif action == "names":
-        names(*a)
     elif action == "pca_count":
         pca_count(*a)
     elif action == "pca_plot":

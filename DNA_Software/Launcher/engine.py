@@ -229,6 +229,25 @@ def variant_filter_options(values):
     return ["-i", " && ".join(terms)] if terms else []
 
 
+def merge_sample_map(source, directory, number):
+    samples = Q(directory + "/original_samples.txt")
+    names = Q(directory + "/neue_probennamen.txt")
+    mapping = directory + "/probenzuordnung.tsv"
+    program = (
+        'BEGIN { mapping = ENVIRON["DNA_SAMPLE_MAP"]; print "Original\tLauncher_Name" > mapping } '
+        '{ name = prefix "_S" NR; print name; print $0 "\t" name > mapping }'
+    )
+    return [
+        f"bcftools query -l {Q(source)} > {samples}",
+        f"test -s {samples} || "
+        "{ printf '%s\\n' 'VCF does not contain samples.' >&2; exit 1; }",
+        f"DNA_SAMPLE_MAP={Q(mapping)} "
+        + shlex.join(["awk", "-v", f"prefix=Source{number}", program])
+        + f" {samples} > {names}",
+        f"rm -f -- {samples}",
+    ]
+
+
 def reference_panel(values):
     panels = {
         "1000 Genomes GRCh38": "1000G_GRCh38/all_hg38",
@@ -1120,9 +1139,9 @@ class Job:
             for i, source in enumerate(files, 1):
                 py("check_build", linux(source), v["build"])
                 sub = self.out / ("Source__" + str(i))
-                sub.mkdir(exist_ok=True)
+                cmd("mkdir", "-p", linux(sub))
                 item = prepared(linux(source), "quelle_" + str(i))
-                py("names", item, "Source" + str(i), linux(sub))
+                lines.extend(merge_sample_map(item, linux(sub), i))
                 dest = self.o("benannt_" + str(i) + ".vcf.gz")
                 cmd(
                     "bcftools",
@@ -2264,31 +2283,11 @@ class Job:
                     ]
                 )
                 ready.append(renamed_vcf)
-                # Query the same sorted header used by the native pysam helper.
-                sample_map = (
-                    'BEGIN { print "Original\tLauncher_Name" > mapping } '
-                    '{ name = prefix "_S" NR; print name; print $0 "\t" name > mapping } '
-                    "END { if (NR == 0) exit 1 }"
-                )
                 commands += [
                     f"mkdir {sub}",
                     f"bcftools sort -m 1G -Oz -o {sorted_vcf} -T quelle_{index}_sort.XXXXXX {target}",
                     f"bcftools index --threads {threads - 1} -ft {sorted_vcf}",
-                    f"bcftools query -l {sorted_vcf} > {sub}/original_samples.txt",
-                    f"test -s {sub}/original_samples.txt",
-                    shlex.join(
-                        [
-                            "awk",
-                            "-v",
-                            f"prefix=Source{index}",
-                            "-v",
-                            f"mapping={map_file}",
-                            sample_map,
-                            f"{sub}/original_samples.txt",
-                        ]
-                    )
-                    + f" > {names_file}",
-                    f"rm {sub}/original_samples.txt",
+                    *merge_sample_map(sorted_vcf, sub, index),
                     f"bcftools reheader -s {names_file} -o {renamed_vcf} {sorted_vcf}",
                     f"bcftools index --threads {threads - 1} -ft {renamed_vcf}",
                 ]
