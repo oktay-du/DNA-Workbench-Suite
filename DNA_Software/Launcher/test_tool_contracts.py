@@ -255,11 +255,14 @@ class Contracts(unittest.TestCase):
         job.person = "P001_Ich"
         job.v = {
             "reference": str(self.root / "reference.fa"),
-            "r1": str(self.root / "Read One.fastq.gz"),
-            "r2": str(self.root / "Read Two.fastq"),
+            "r1": str(self.root / "Read One.fastq.BGZ"),
+            "r2": str(self.root / "Read Two.fastq.gz"),
             "sex": "XX",
             "caller": "haplotypecaller",
         }
+        raw = b"@fixture\nACGT\n+\nIIII\n"
+        Path(job.v["r1"]).write_bytes(gzip.compress(raw))
+        Path(job.v["r2"]).write_bytes(raw)
         with (
             patch.object(
                 on_demand,
@@ -277,7 +280,20 @@ class Contracts(unittest.TestCase):
         self.assertEqual(sample["sex"], "XX")
         self.assertEqual(sample["fastq_1"], job.o("r1.fastq.gz"))
         self.assertEqual(sample["fastq_2"], job.o("r2.fastq.gz"))
-        self.assertIn("gzip -c -- ", script)
+        self.assertIn(
+            "Read One.fastq.BGZ",
+            next(
+                line
+                for line in script.splitlines()
+                if line.startswith("ln -s ") and "r1.fastq.gz" in line
+            ),
+        )
+        self.assertIn(
+            "Read Two.fastq.gz",
+            next(
+                line for line in script.splitlines() if line.startswith("gzip -c -- ")
+            ),
+        )
         self.assertIn("-params-file", script)
         self.assertEqual(
             json.loads((self.root / "sarek-params.json").read_text()),

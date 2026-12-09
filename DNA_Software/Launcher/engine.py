@@ -436,7 +436,9 @@ class Job:
                     if f["kind"] == "file" and not Path(p).is_file():
                         raise ValueError("Select a file:" + str(p))
 
-        if self.task["action"] in {"fastq_qc", "fastq_report"} and self.v.get("r2"):
+        if self.task["action"] in {"fastq_qc", "fastq_report", "sarek"} and self.v.get(
+            "r2"
+        ):
             if Path(self.v["r1"]).samefile(self.v["r2"]):
                 raise ValueError("Read 1 and read 2 must be different files.")
         import tool_contracts, workflow_sources
@@ -892,7 +894,7 @@ class Job:
             for key in ("r1", "r2"):
                 source = self.p(key)
                 target = self.o(key + ".fastq.gz")
-                if source.lower().endswith(".gz"):
+                if gzip_suffix(v[key]):
                     cmd("ln", "-s", source, target)
                 else:
                     lines.append("gzip -c -- " + Q(source) + " > " + Q(target))
