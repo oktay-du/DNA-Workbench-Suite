@@ -40,6 +40,7 @@ def connect(person, *, root=None):
         CREATE TABLE IF NOT EXISTS file_tombstones(file_id TEXT PRIMARY KEY,deleted TEXT,operation TEXT);
         CREATE TABLE IF NOT EXISTS source_metadata(file_id TEXT PRIMARY KEY,payload TEXT,updated TEXT);
         CREATE TABLE IF NOT EXISTS archive_payloads(parent_sha256 TEXT,file_id TEXT PRIMARY KEY,member TEXT,created TEXT);
+        CREATE TABLE IF NOT EXISTS file_annotations(file_id TEXT PRIMARY KEY,origin TEXT,lifecycle TEXT,payload TEXT,updated TEXT);
         """)
         db.commit()
     except BaseException:
@@ -142,41 +143,25 @@ def listing(person, *, root=None, file_ids=None):
     selected = tuple(file_ids) if file_ids is not None else None
     if selected == ():
         return []
-    condition = (
-        " AND f.id IN (" + ",".join("?" for _ in selected) + ")" if selected else ""
-    )
     with closing(connect(person, root=workspace)) as db:
         db.row_factory = sqlite3.Row
-        has_annotations = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_annotations'"
-        ).fetchone()
-        annotation_fields = (
-            "a.origin, a.lifecycle, a.payload AS annotation_json"
-            if has_annotations
-            else "NULL AS origin, NULL AS lifecycle, NULL AS annotation_json"
-        )
-        annotation_join = (
-            "LEFT JOIN file_annotations a ON a.file_id = f.id"
-            if has_annotations
-            else ""
-        )
         records = db.execute(
-            f"""SELECT f.id, f.batch_id, b.provider, b.label, b.declared_build,
+            """SELECT f.id, f.batch_id, b.provider, b.label, b.declared_build,
                        b.measurement, b.created, f.original_name, f.original_path,
                        f.index_state, f.call_count, o.sha256, o.stored_rel, o.bytes,
                        o.kind, o.detected_build, c.parent_sha256, c.member,
                        i.payload AS inspection_json, m.payload AS metadata_json,
-                       {annotation_fields}
+                       a.origin, a.lifecycle, a.payload AS annotation_json
                 FROM files f JOIN batches b ON f.batch_id = b.id
                 JOIN blobs o ON f.sha256 = o.sha256
                 LEFT JOIN archive_payloads c ON c.file_id = f.id
                 LEFT JOIN inspections i ON i.sha256 = o.sha256
                 LEFT JOIN source_metadata m ON m.file_id = f.id
-                {annotation_join}
+                LEFT JOIN file_annotations a ON a.file_id = f.id
                 WHERE NOT EXISTS (SELECT 1 FROM file_tombstones t WHERE t.file_id = f.id)
-                {condition}
+                AND (:selection IS NULL OR f.id IN (SELECT value FROM json_each(:selection)))
                 ORDER BY b.created DESC, f.original_name""",
-            selected or (),
+            {"selection": json.dumps(selected) if selected is not None else None},
         )
         return [_listed_source(row, workspace) for row in records]
 

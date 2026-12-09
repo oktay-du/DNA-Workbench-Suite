@@ -131,7 +131,7 @@
     },
     {
       "path": "DNA_Software/Launcher/source_store.py",
-      "sha256": "9c76c8a609378ba703f033c126cb5143148df7b05f04f63d945acdbea2ab572d"
+      "sha256": "744e6394956c8b2779842ba6d9ff787cc81b4bbbff5f4f9a96268fc710155ed2"
     },
     {
       "path": "DNA_Software/Launcher/linux_helpers.py",
