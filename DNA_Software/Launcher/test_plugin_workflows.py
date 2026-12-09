@@ -10,6 +10,7 @@ class PluginWorkflowTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.rootpatch = patch.object(engine, "ROOT", self.root)
         self.rootpatch.start()
+        (self.root / "a.fa").write_bytes(b">1\nACGT\n")
 
     def tearDown(self):
         self.rootpatch.stop()
