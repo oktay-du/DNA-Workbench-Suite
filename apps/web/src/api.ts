@@ -35,13 +35,11 @@ function reportEvents(value: unknown): unknown[] {
 
 function validateReportEvent(input: unknown, person: string): StreamEvent {
   const event = input as StreamEvent | null;
-  const validSource = (item: ReportSource) => Boolean(item && item.person === person &&
-    typeof item.job === "string" && typeof item.task === "string");
   if (!event || typeof event.event !== "string" || !event.event ||
       (event.person !== undefined && event.person !== person) ||
       [event.text, event.answer, event.detail].some((value) => value !== undefined && typeof value !== "string") ||
-      (event.source !== undefined && !validSource(event.source)) ||
-      (event.sources !== undefined && (!Array.isArray(event.sources) || !event.sources.every(validSource)))) {
+      (event.source !== undefined && !profileSource(event.source, person)) ||
+      (event.sources !== undefined && !profileSources(event.sources, person))) {
     throw new Error("Invalid local report event.");
   }
   return event;
@@ -53,6 +51,14 @@ export type ReportSource = {
   task: string;
   completed?: string | null;
 };
+
+function profileSource(item: ReportSource, person: string): boolean {
+  return Boolean(item && item.person === person && typeof item.job === "string" && typeof item.task === "string");
+}
+
+function profileSources(items: ReportSource[], person: string): boolean {
+  return Array.isArray(items) && items.every((item) => profileSource(item, person));
+}
 
 export type ReportMetadata = {
   person: string;
@@ -169,12 +175,20 @@ export class SuiteClient {
     return this.execute("workspace.snapshot", {});
   }
 
-  reportMetadata(person: string): Promise<ReportMetadata> {
-    return this.execute("reports.metadata", { person });
+  async reportMetadata(person: string): Promise<ReportMetadata> {
+    const result = await this.execute<ReportMetadata>("reports.metadata", { person });
+    if (result?.person !== person || !Array.isArray(result.reports)) {
+      throw new Error("Invalid profile report response.");
+    }
+    return result;
   }
 
-  ask(person: string, question: string): Promise<AskResult> {
-    return this.execute("reports.ask", { person, question });
+  async ask(person: string, question: string): Promise<AskResult> {
+    const result = await this.execute<AskResult>("reports.ask", { person, question });
+    if (result?.person !== person || !profileSources(result.sources, person)) {
+      throw new Error("Invalid profile report response.");
+    }
+    return result;
   }
 
   reportStream(person: string, question: string, useMemory = false): Promise<{ events: StreamEvent[] }> {
@@ -239,12 +253,21 @@ export class SuiteClient {
     }
   }
 
-  search(person: string, query: string): Promise<{
+  async search(person: string, query: string): Promise<{
     hits: Array<{ person: string; job: string; task: string; snippet?: string }>;
     sources: ReportSource[];
     revision?: string;
   }> {
-    return this.execute("reports.search", { person, query });
+    const result = await this.execute<{
+      person: string;
+      hits: Array<ReportSource & { snippet?: string }>;
+      sources: ReportSource[];
+      revision?: string;
+    }>("reports.search", { person, query });
+    if (result?.person !== person || !profileSources(result.sources, person) || !profileSources(result.hits, person)) {
+      throw new Error("Invalid profile report response.");
+    }
+    return result;
   }
 
   sampleCreate(): Promise<unknown> {

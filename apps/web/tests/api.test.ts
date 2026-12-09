@@ -74,6 +74,29 @@ describe("SuiteClient", () => {
     await expect(responseClient('{"result":null}').sampleCreate()).resolves.toBeNull();
   });
 
+  test("keeps all report responses scoped to the requested profile", async () => {
+    const person = "DEMO_Alex";
+    const other = "DEMO_Robin";
+    const source = { person, job: "job-1", task: "demo" };
+    const unrelated = { ...source, person: other };
+    const replies = {
+      "reports.metadata": { person, reports: [source] },
+      "reports.ask": { person, question: "hello", answer: "demo", sources: [source] },
+      "reports.search": { person, sources: [source], hits: [source] },
+    };
+    const client = new SuiteClient({ transport: async (command) => replies[command as keyof typeof replies] });
+    await expect(client.reportMetadata(person)).resolves.toMatchObject({ person });
+    await expect(client.ask(person, "hello")).resolves.toMatchObject({ person });
+    await expect(client.search(person, "demo")).resolves.toMatchObject({ hits: [source] });
+
+    replies["reports.metadata"] = { person: other, reports: [unrelated] };
+    replies["reports.ask"].sources = [unrelated];
+    replies["reports.search"].hits = [unrelated];
+    await expect(client.reportMetadata(person)).rejects.toThrow("Invalid profile report response");
+    await expect(client.ask(person, "hello")).rejects.toThrow("Invalid profile report response");
+    await expect(client.search(person, "demo")).rejects.toThrow("Invalid profile report response");
+  });
+
   test("ignores blank CRLF frames and trailing whitespace", async () => {
     const events: string[] = [];
     await responseClient('  \r\n{"event":"done"}\r\n\t').streamReport("DEMO_Alex", "hello", (event) => {

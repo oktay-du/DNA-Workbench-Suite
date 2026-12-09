@@ -375,6 +375,7 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
   }
 
   function renderReports(document: ReportMetadata): void {
+    if (document.person !== selectedPerson()) return;
     metaBox.replaceChildren(
       el("div", {
         text: `person=${document.person} cache=${document.cache || "—"} backend=${document.backend || "—"}`,
@@ -781,7 +782,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   loadMeta.addEventListener("click", () =>
     withGuard(async () => {
-      const document = await client.reportMetadata(selectedPerson());
+      const person = selectedPerson();
+      const document = await client.reportMetadata(person);
+      if (person !== selectedPerson()) return;
       renderReports(document);
       answer.textContent = "";
       sources.replaceChildren();
@@ -790,7 +793,9 @@ export function mountApp(root: HTMLElement, client: SuiteClient): void {
 
   searchBtn.addEventListener("click", () =>
     withGuard(async () => {
-      const result = await client.search(selectedPerson(), searchBox.value);
+      const person = selectedPerson();
+      const result = await client.search(person, searchBox.value);
+      if (person !== selectedPerson()) return;
       const hits = result.hits ?? [];
       renderSources(result.sources || []);
       answer.textContent = hits
