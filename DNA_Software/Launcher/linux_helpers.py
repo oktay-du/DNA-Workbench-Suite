@@ -376,7 +376,7 @@ def compare(a, b, ba, bb, out):
         )
 
 
-def pca_count(psam, out):
+def pca_count(psam, out, pruned=None):
     with open(psam, encoding="utf-8") as stream:
         n = sum(
             1 for line in stream if line.strip() and not line.lstrip().startswith("#")
@@ -386,7 +386,15 @@ def pca_count(psam, out):
             f"The cohort contains {n} samples. This PCA workflow estimates LD and "
             "allele frequencies from the selected cohort and requires at least 50."
         )
-    Path(out, "pca_k.txt").write_text(str(min(10, n - 1)))
+    if pruned is None:
+        return
+    with open(pruned, encoding="utf-8") as stream:
+        retained = sum(1 for line in stream if line.strip())
+    if retained < 2:
+        raise ValueError(
+            "The PCA plot requires at least two variants after LD pruning."
+        )
+    Path(out, "pca_k.txt").write_text(str(min(10, n - 1, retained)))
     Path(out, "pca_mode.txt").write_text("approx" if n > 1000 else "")
 
 

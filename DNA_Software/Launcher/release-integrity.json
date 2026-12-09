@@ -123,7 +123,7 @@
     },
     {
       "path": "DNA_Software/Launcher/engine.py",
-      "sha256": "eede5f210407821051f165a1ad966c738da1a58fcda575c736c068cf326760cb"
+      "sha256": "58a97f8aa8fac4c8a4ed2611aa95499da9706f8ca3b1feaa9b800121a8cfd686"
     },
     {
       "path": "DNA_Software/Launcher/inspector.py",
@@ -135,7 +135,7 @@
     },
     {
       "path": "DNA_Software/Launcher/linux_helpers.py",
-      "sha256": "4b4f4b676b26b1dcb3c42143126988dc4a076d48bf1a3764ef8acdf87c685a71"
+      "sha256": "e80af3f6b9c4386f738155f65ebe46ef8671b3bd4a8a8ab55ad074f31ef21be0"
     },
     {
       "path": "DNA_Software/Launcher/family.py",
@@ -291,7 +291,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_plugin_workflows.py",
-      "sha256": "0a085b4fa74f256ae9a19aa5aadf59579f2fa60024f8b8d24667578c280d1e00"
+      "sha256": "4d972fc729fa7152c363ed68a059fa854c99830f163b4f422217b8f999241474"
     },
     {
       "path": "DNA_Software/Launcher/PLUGINS_AND_LICENSES.md",

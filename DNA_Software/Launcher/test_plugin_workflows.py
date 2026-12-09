@@ -95,6 +95,20 @@ class PluginWorkflowTests(unittest.TestCase):
         finally:
             job.log_handle.close()
 
+    def test_pca_count_caps_dimensions_at_retained_markers(self):
+        from linux_helpers import pca_count
+
+        cohort = self.root / "cohort.psam"
+        pruned = self.root / "ld.prune.in"
+        cohort.write_text("#IID\n" + "".join(f"Sample{i}\n" for i in range(60)))
+        pruned.write_text("1:10:A:G\n")
+        with self.assertRaisesRegex(ValueError, "at least two variants"):
+            pca_count(cohort, self.root, pruned)
+        self.assertFalse((self.root / "pca_k.txt").exists())
+        pruned.write_text("1:10:A:G\n1:20:A:G\n1:30:A:G\n")
+        pca_count(cohort, self.root, pruned)
+        self.assertEqual((self.root / "pca_k.txt").read_text(), "3")
+
     def test_native_vep_passes_a_quoted_input_stream_and_explicit_vcf_format(self):
         variants = self.root / "O'Reilly sample.vcf.gz"
         variants.write_bytes(gzip.compress(b"##fileformat=VCFv4.2\n"))

@@ -1312,6 +1312,7 @@ class Job:
                 "--out",
                 self.o("ld"),
             )
+            py("pca_count", prefix + ".psam", self.o(), self.o("ld.prune.in"))
             lines.append(
                 "plink2 --threads "
                 + threads
@@ -2203,6 +2204,7 @@ class Job:
                 "&& /opt/pca/bin/python /pca_helpers.py pca_count kohorte.psam . "
                 f"&& plink2 --threads {threads} --pfile kohorte --set-all-var-ids {Q(PCA_VARIANT_ID)} "
                 "--indep-pairwise 200 50 0.2 --out ld "
+                "&& /opt/pca/bin/python /pca_helpers.py pca_count kohorte.psam . ld.prune.in "
                 f"&& plink2 --threads {threads} --pfile kohorte --set-all-var-ids {Q(PCA_VARIANT_ID)} "
                 "--extract ld.prune.in "
                 '--pca "$(cat pca_k.txt)" $(cat pca_mode.txt) --out pca '
