@@ -274,6 +274,24 @@ class VisualToolTests(unittest.TestCase):
             },
         )
 
+    def test_jbrowse_uses_the_bed_and_gff3_tabix_configuration(self):
+        for filename, adapter, location, index in (
+            ("track.bed.bgz", "BedTabixAdapter", "bedGzLocation", "tbi"),
+            ("track.gff3.gz", "Gff3TabixAdapter", "gffGzLocation", "csi"),
+        ):
+            urls = {"input": "/track"}
+            with (
+                self.subTest(filename=filename),
+                self.assertRaisesRegex(ValueError, "TBI or CSI"),
+            ):
+                vis.track_config(filename, urls, jbrowse=True)
+            urls.update(index="/index", index_kind=index)
+            track = vis.track_config(filename, urls, jbrowse=True)
+            self.assertEqual(track["type"], "FeatureTrack")
+            self.assertEqual(track["adapter"]["type"], adapter)
+            self.assertEqual(track["adapter"][location], {"uri": "/track"})
+            self.assertEqual(track["adapter"]["index"]["indexType"], index.upper())
+
     def test_alignment_view_rejects_a_file_with_a_misleading_extension(self):
         runs = self.root / "runs"
         with (

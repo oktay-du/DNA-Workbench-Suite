@@ -668,10 +668,14 @@ def reference_window(index, chrom, start, end):
     return {"chrom": name, "start": start, "end": min(end, length)}
 
 
+TABIX_TRACKS = {
+    ".vcf": ("VcfTabixAdapter", "vcfGzLocation"),
+    ".bed": ("BedTabixAdapter", "bedGzLocation"),
+    ".gff": ("Gff3TabixAdapter", "gffGzLocation"),
+    ".gff3": ("Gff3TabixAdapter", "gffGzLocation"),
+}
 COMPRESSED_TEXT_TRACKS = tuple(
-    extension + packing
-    for extension in (".vcf", ".bed", ".gff", ".gff3")
-    for packing in (".gz", ".bgz")
+    extension + packing for extension in TABIX_TRACKS for packing in (".gz", ".bgz")
 )
 
 
@@ -715,12 +719,16 @@ def track_config(path, urls, jbrowse=False):
     if jbrowse:
         if name.endswith(".vcf"):
             adapter = {"type": "VcfAdapter", "vcfLocation": {"uri": urls["input"]}}
-        elif name.endswith((".vcf.gz", ".vcf.bgz")):
+        elif name.endswith(COMPRESSED_TEXT_TRACKS):
             if "index" not in urls:
-                raise ValueError("Compressed VCF requires TBI/CSI.")
+                raise ValueError(
+                    "A compressed track requires a matching TBI or CSI index."
+                )
+            suffix = "." + name.rsplit(".", 2)[-2]
+            adapter_type, location = TABIX_TRACKS[suffix]
             adapter = {
-                "type": "VcfTabixAdapter",
-                "vcfGzLocation": {"uri": urls["input"]},
+                "type": adapter_type,
+                location: {"uri": urls["input"]},
                 "index": {
                     "location": {"uri": urls["index"]},
                     "indexType": "CSI" if urls.get("index_kind") == "csi" else "TBI",
@@ -751,7 +759,7 @@ def track_config(path, urls, jbrowse=False):
             adapter = {"type": "BedAdapter", "bedLocation": {"uri": urls["input"]}}
         else:
             raise ValueError(
-                "JBrowse adapter supports VCF, indexed BAM/CRAM, BED and GFF3."
+                "JBrowse supports VCF, indexed BAM/CRAM, BED and GFF3. Compressed feature tracks require BGZF and a matching index."
             )
         return dict(
             base,
@@ -833,13 +841,22 @@ def prepare(r):
     prefix = "/visual-run/" + job + "/"
     if tool in ("igvjs", "jbrowse"):
         alignment_format = p.suffix[1:].upper()
-        if alignment_format in ("BAM", "CRAM"):
+        compressed_track = tool == "jbrowse" and p.name.lower().endswith(
+            COMPRESSED_TEXT_TRACKS
+        )
+        if alignment_format in ("BAM", "CRAM") or compressed_track:
             from tool_contracts import probe
 
             header = probe(p)
-            if not (header.get("format_version") or "").startswith(
-                alignment_format + " "
+            if compressed_track and (
+                header["compression"] != "bgzf" or header.get("header_error")
             ):
+                raise ValueError(
+                    "JBrowse requires a readable BGZF track for TBI or CSI."
+                )
+            if not compressed_track and not (
+                header.get("format_version") or ""
+            ).startswith(alignment_format + " "):
                 raise ValueError(
                     f"The selected file does not have a readable {alignment_format} header."
                 )
