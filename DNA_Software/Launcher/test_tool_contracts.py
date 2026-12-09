@@ -41,6 +41,67 @@ class Contracts(unittest.TestCase):
             + "\n##reference=GRCh38\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n1\t1\t.\tA\tG\t.\tPASS\t.\n"
         ).encode()
 
+    def test_analysis_process_stops_if_status_cannot_be_persisted(self):
+        import engine
+        import subprocess
+        import sys
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        started = []
+        spawn = subprocess.Popen
+
+        def capture(*args, **kwargs):
+            process = spawn(*args, **kwargs)
+            started.append(process)
+            return process
+
+        with (
+            patch.object(job, "log"),
+            patch.object(job, "save", side_effect=OSError("status write failed")),
+            patch.object(engine.subprocess, "Popen", side_effect=capture),
+        ):
+            try:
+                with self.assertRaisesRegex(OSError, "status write failed"):
+                    job.run_process(
+                        [sys.executable, "-c", "import time; time.sleep(30)"]
+                    )
+                self.assertEqual(len(started), 1)
+                self.assertIsNotNone(started[0].poll())
+                self.assertTrue(started[0].stdout.closed)
+            finally:
+                for process in started:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+
+    def test_tool_log_reads_long_lines_in_bounded_chunks(self):
+        import engine
+        import sys
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        with patch.object(job, "log") as log, patch.object(job, "save"):
+            job.run_process(
+                [sys.executable, "-c", "import sys; sys.stdout.write('x' * 262155)"]
+            )
+        messages = [call.args[0] for call in log.call_args_list[1:]]
+        self.assertEqual(sum(map(len, messages)), 262155)
+        self.assertLessEqual(max(map(len, messages)), 64 * 1024)
+
+    def test_cancelled_analysis_never_spawns_its_tool(self):
+        import engine
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        (job.folder / "abbrechen.request").touch()
+        with (
+            patch.object(engine.subprocess, "Popen") as spawn,
+            self.assertRaises(InterruptedError),
+        ):
+            job.run_process(["tool"])
+        spawn.assert_not_called()
+
     def test_every_file_field_has_explicit_contract(self):
         for t in suite_api.CAT()["tasks"]:
             for f in t["fields"]:

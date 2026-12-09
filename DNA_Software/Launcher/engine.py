@@ -16,6 +16,7 @@ from system_tools import (
 """Portable local job runner for DNA Workbench. Never uploads DNA files."""
 from portable_paths import distro_name
 from pathlib import Path, PurePosixPath
+from contextlib import suppress
 import sys, os, subprocess, shlex, time, datetime, traceback, hashlib, csv, zipfile, html, re, socket, threading, gzip, shutil
 import portable_json as json
 import source_store
@@ -1374,7 +1375,14 @@ class Job:
         start_new_session=False,
         cancel_command=None,
         cancel_timeout=10,
+        wsl_session=False,
     ):
+        marker = self.folder / "abbrechen.request"
+        if marker.exists():
+            raise InterruptedError("Order cancelled on request.")
+        pidfile = self.folder / "linux.pid"
+        if wsl_session:
+            pidfile.unlink(missing_ok=True)
         self.log("> " + subprocess.list2cmdline([str(x) for x in args]))
         proc = subprocess.Popen(
             args,
@@ -1390,20 +1398,24 @@ class Job:
 
         def read():
             try:
-                for line in proc.stdout:
-                    self.log(line.rstrip())
+                while line := proc.stdout.readline(64 * 1024):
+                    self.log(line.rstrip("\r\n"))
             finally:
                 proc.stdout.close()
 
-        thread = threading.Thread(target=read, daemon=True)
-        thread.start()
-        while proc.poll() is None:
-            self.save()
-            if (self.folder / "abbrechen.request").exists():
-                pidfile = self.folder / "linux.pid"
-                if pidfile.exists() and not cancel_command:
+        def stop():
+            if start_new_session and os.name != "nt":
+                with suppress(OSError):
+                    os.killpg(proc.pid, 15)
+            elif wsl_session:
+                with suppress(OSError, subprocess.SubprocessError):
                     pgid = pidfile.read_text().strip()
-                    if pgid.isdigit() and os.name == "nt":
+                    if (
+                        0 < len(pgid) <= 10
+                        and pgid.isascii()
+                        and pgid.isdigit()
+                        and int(pgid) > 1
+                    ):
                         subprocess.run(
                             [
                                 windows_executable("wsl.exe"),
@@ -1419,39 +1431,55 @@ class Job:
                             ],
                             capture_output=True,
                             timeout=10,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                         )
-                    elif pgid.isdigit():
-                        try:
-                            os.killpg(int(pgid), 15)
-                        except ProcessLookupError:
-                            pass
-                proc.terminate()
-                if cancel_command:
-                    try:
+            with suppress(OSError):
+                if proc.poll() is None:
+                    proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    with suppress(subprocess.TimeoutExpired):
                         proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                    try:
-                        cleanup = subprocess.run(
-                            cancel_command,
-                            env=env,
-                            capture_output=True,
-                            timeout=cancel_timeout,
-                        )
-                        if (
-                            cleanup.returncode
-                            and b"No such container" not in cleanup.stderr
-                        ):
-                            self.log(
-                                "Kiri could not confirm that the cancelled container was removed."
-                            )
-                    except (OSError, subprocess.TimeoutExpired):
+            if cancel_command:
+                removed = False
+                try:
+                    cleanup = subprocess.run(
+                        cancel_command,
+                        env=env,
+                        capture_output=True,
+                        timeout=cancel_timeout,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    removed = (
+                        not cleanup.returncode or b"No such container" in cleanup.stderr
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+                if not removed:
+                    with suppress(OSError):
                         self.log(
-                            "Kiri could not confirm that the cancelled container was removed."
+                            "Kiri could not confirm that the job container was removed."
                         )
+
+        thread = threading.Thread(target=read, daemon=True)
+        started = False
+        try:
+            thread.start()
+            started = True
+            while proc.poll() is None:
+                if marker.exists():
+                    raise InterruptedError("Order cancelled on request.")
+                self.save()
+                time.sleep(1)
+        except BaseException:
+            stop()
+            if started:
                 thread.join(3)
-                raise InterruptedError("Order cancelled on request.")
-            time.sleep(1)
+            else:
+                proc.stdout.close()
+            raise
         thread.join(5)
         if proc.returncode:
             raise RuntimeError(
@@ -3201,7 +3229,8 @@ class Job:
                         "setsid",
                         "bash",
                         linux(self.folder / "ausfuehren.sh"),
-                    ]
+                    ],
+                    wsl_session=True,
                 )
             else:
                 env = os.environ.copy()
