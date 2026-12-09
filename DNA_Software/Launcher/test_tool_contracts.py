@@ -1165,6 +1165,12 @@ class Contracts(unittest.TestCase):
             beagle_chromosome(values)
         genetic_map.write_text("chr1 rs1 0.1 1\n")
         self.assertEqual(beagle_chromosome(values), "chr1")
+        # A VCF can omit contig declarations and have a differently spelled
+        # chromosome before the selected one.
+        vcf.write_bytes(
+            self.vcf().replace(b"\n1\t", b"\n2\t") + b"chr1\t1\t.\tA\tG\t.\tPASS\t.\n"
+        )
+        self.assertEqual(beagle_chromosome(values), "chr1")
         unprefixed = self.root / "panel.vcf"
         unprefixed.write_bytes(self.vcf())
         values["refpanel"] = str(unprefixed)
@@ -1208,6 +1214,17 @@ class Contracts(unittest.TestCase):
                     ValueError, "phased, non-missing genotypes"
                 ):
                     validate_hapibd_input(path, lambda: False)
+        path.write_bytes(gzip.compress(header + prefix + b"0|8:17\n"))
+        with self.assertRaisesRegex(ValueError, "allele absent from REF/ALT"):
+            validate_hapibd_input(path, lambda: False)
+        multisite = prefix.replace(b"\tG\t", b"\tG,T\t") + b"1|2:17\n"
+        path.write_bytes(gzip.compress(header + multisite))
+        validate_hapibd_input(path, lambda: False)
+        path.write_bytes(
+            gzip.compress(header + multisite + multisite.replace(b"\t100\t", b"\t90\t"))
+        )
+        with self.assertRaisesRegex(ValueError, "sorted by position"):
+            validate_hapibd_input(path, lambda: False)
 
     def test_kiri_hap_ibd_preserves_gzip_input_and_all_three_outputs(self):
         import engine

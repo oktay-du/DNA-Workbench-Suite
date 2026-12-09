@@ -54,6 +54,9 @@ PCA_VARIANT_ID = "@:#:$r:$a"
 HAPIBD_GT_FIELDS = re.compile(
     rb"(?:[0-9]+(?:\|[0-9]+)?(?::[^\t\r\n]*)?)(?:\t[0-9]+(?:\|[0-9]+)?(?::[^\t\r\n]*)?)*"
 )
+HAPIBD_BIALLELIC_GT_FIELDS = re.compile(
+    rb"[01](?:\|[01])?(?::[^\t\r\n]*)?(?:\t[01](?:\|[01])?(?::[^\t\r\n]*)?)*"
+)
 FASTQ_REPORT_ONLY = (
     "--disable_adapter_trimming",
     "--disable_quality_filtering",
@@ -115,6 +118,8 @@ def validate_hapibd_input(path, cancelled):
     opener = gzip.open if gzip_suffix(path) else open
     limit = 16 * 1024 * 1024
     samples = records = line_number = 0
+    previous_chromosome, previous_position = b"", 0
+    chromosomes = set()
     with opener(path, "rb") as stream:
         while line := stream.readline(limit + 1):
             if len(line) > limit:
@@ -130,14 +135,40 @@ def validate_hapibd_input(path, cancelled):
             columns = line.rstrip(b"\r\n").split(b"\t", 9)
             if samples < 1 or len(columns) != 10:
                 raise ValueError("hap-IBD requires a VCF with sample genotypes.")
+            chromosome = columns[0]
+            position = int(columns[1])
+            if chromosome != previous_chromosome:
+                if chromosome in chromosomes:
+                    raise ValueError(
+                        "hap-IBD requires VCF records grouped by chromosome."
+                    )
+                chromosomes.add(chromosome)
+                previous_chromosome, previous_position = chromosome, 0
+            if position < previous_position or position < 1:
+                raise ValueError(
+                    "hap-IBD requires variants sorted by position within each chromosome."
+                )
+            previous_position = position
             gt_fields = columns[9]
+            max_allele = 0 if columns[4] == b"." else 1 + columns[4].count(b",")
+            biallelic = max_allele == 1 and HAPIBD_BIALLELIC_GT_FIELDS.fullmatch(
+                gt_fields
+            )
             if (
                 columns[8].split(b":", 1)[0] != b"GT"
                 or gt_fields.count(b"\t") + 1 != samples
-                or HAPIBD_GT_FIELDS.fullmatch(gt_fields) is None
+                or (not biallelic and HAPIBD_GT_FIELDS.fullmatch(gt_fields) is None)
             ):
                 raise ValueError(
                     f"hap-IBD requires phased, non-missing genotypes. Check variant record {records + 1}."
+                )
+            if not biallelic and any(
+                int(allele) > max_allele
+                for field in gt_fields.split(b"\t")
+                for allele in field.partition(b":")[0].split(b"|")
+            ):
+                raise ValueError(
+                    f"hap-IBD found a genotype allele absent from REF/ALT at variant record {records + 1}."
                 )
             records += 1
     if records == 0:
@@ -146,6 +177,7 @@ def validate_hapibd_input(path, cancelled):
 
 def variant_contig(source, chromosome):
     """Use the exact supported autosomal name found in a VCF preview."""
+    requested = {chromosome, "chr" + chromosome}
     names = set()
     total = 0
     opener = gzip.open if gzip_suffix(source) else open
@@ -159,12 +191,14 @@ def variant_contig(source, chromosome):
                 if match:
                     names.add(match[1].decode("ascii"))
             elif not line.startswith(b"#"):
+                if names.intersection(requested):
+                    break
                 token = line.partition(b"\t")[0]
                 if re.fullmatch(rb"(?:chr)?[0-9]+", token):
                     names.add(token.decode("ascii"))
-                if len(names) or total > 1024 * 1024:
+                if names.intersection(requested):
                     break
-    candidates = names.intersection((chromosome, "chr" + chromosome))
+    candidates = names.intersection(requested)
     if len(candidates) > 1:
         raise ValueError(
             f"VCF declares both {chromosome} and chr{chromosome}. Select an unambiguous file."
