@@ -94,6 +94,25 @@ class WorkflowSourcesTests(unittest.TestCase):
         )
         self.assertEqual(plan["inputs"]["folder"], str(folder))
 
+    def test_multiqc_prefers_the_later_job_when_an_older_folder_was_touched(self):
+        import os
+
+        jobs = []
+        for job, finished in (
+            ("old", "2026-11-12T10:10:00+01:00"),
+            ("new", "2026-11-12T09:30:00Z"),
+        ):
+            results = self.root / "Projects" / "Launcher" / "P1" / job / "Results"
+            results.mkdir(parents=True)
+            (results / "samtools_stats.txt").write_text("synthetic QC")
+            jobs.append({"status": "Complete", "job": job, "finished": finished})
+        older = self.root / "Projects/Launcher/P1/old/Results"
+        os.utime(older, (older.stat().st_mtime + 50,) * 2)
+        self.assertEqual(
+            self.plan("multiqc", jobs)["inputs"]["folder"],
+            str(self.root / "Projects/Launcher/P1/new/Results"),
+        )
+
     def test_saved_report_inventory_is_stable(self):
         folder = self.root / "Projects/Launcher/P1/job_fixture/Results"
         folder.mkdir(parents=True)

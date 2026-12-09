@@ -2,6 +2,7 @@ from contextlib import closing
 
 """Conservative, tool-specific source suggestions and reproducible result freshness."""
 from pathlib import Path
+from datetime import datetime
 import os
 import fast_gzip as gzip
 import portable_json as json
@@ -297,12 +298,16 @@ def latest_quality_folder(root, pid, history):
                 report.is_file() and report.stat().st_size
                 for report in (security_paths.contained(base, name) for name in markers)
             ):
-                found.append((base.stat().st_mtime_ns, base))
+                try:
+                    finished = datetime.fromisoformat(job["finished"]).timestamp()
+                except (KeyError, TypeError, ValueError, OverflowError, OSError):
+                    finished = base.stat().st_mtime
+                found.append((finished, job["job"], base))
         except (OSError, ValueError):
             continue
     if not found:
         return None
-    return str(max(found, key=lambda item: item[0])[1])
+    return str(max(found)[2])
 
 
 MULTIQC_REPORTS = (
