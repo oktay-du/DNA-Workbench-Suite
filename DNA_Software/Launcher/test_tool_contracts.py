@@ -876,6 +876,7 @@ class Contracts(unittest.TestCase):
             job.validate()
 
     def test_native_multiqc_preserves_same_named_runs_and_requires_a_report(self):
+        import os
         from engine import Job
 
         job = Job.__new__(Job)
@@ -886,6 +887,10 @@ class Contracts(unittest.TestCase):
         plan = job.shell()
         self.assertIn("--dirs --filename multiqc_report.html", plan)
         self.assertRegex(plan, r"test -s .*multiqc_report\.html")
+        if os.name == "nt":
+            self.assertIn("command -v multiqc", plan)
+            self.assertIn("dna_multiqc=(python3 -m multiqc)", plan)
+            self.assertIn('"${dna_multiqc[@]}"', plan)
 
     def test_container_fastq_report_recognizes_bgzf_mates_and_preserves_bases(self):
         from engine import Job
