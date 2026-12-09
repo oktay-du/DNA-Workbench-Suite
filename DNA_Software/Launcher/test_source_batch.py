@@ -220,6 +220,48 @@ class SourceBatchTests(unittest.TestCase):
             row.stat().st_ino,
         )
 
+    def test_completed_cram_qc_is_not_reused_after_its_reference_changes(self):
+        alignment = self.source("reads.cram", payload=b"CRAM\x03\x00")
+        cram = Path(alignment["path"])
+        fasta = self.root / "ref.fa"
+        fasta.write_bytes(b">chr1\nACGT\n")
+        job = self.root / "Projects/Launcher/P1/qc"
+        out = job / "Results"
+        out.mkdir(parents=True)
+        (job / "status.json").write_text(
+            json.dumps({"task": "bam_qc", "status": "Complete"})
+        )
+        files = []
+        for field, path in (("bam", cram), ("reference", fasta)):
+            stat = path.stat()
+            files.append(
+                {
+                    "field": field,
+                    "path": str(path),
+                    "sha256": alignment["sha256"],
+                    "bytes": stat.st_size,
+                    "mtime_ns": stat.st_mtime_ns,
+                }
+            )
+        (job / "inputs.json").write_text(
+            json.dumps(
+                {
+                    "inputs": {"bam": str(cram), "reference": str(fasta)},
+                    "input_manifest": {"sources": files},
+                }
+            )
+        )
+        stats = out / "samtools_stats.txt"
+        stats.write_text("SN\traw total sequences:\t4\nSN\treads mapped:\t3\n")
+        (out / "reads.cram.crai").write_bytes(b"synthetic archive index")
+        result_cache.seal(job)
+        assets = best_assets.snapshot("P1")["assets"]
+        self.assertEqual(
+            assets[0]["metrics"], {"total_reads": 4, "mapped_fraction": 0.75}
+        )
+        fasta.write_bytes(b">chr1\nACGTACGT\n")
+        self.assertFalse(best_assets.snapshot("P1")["assets"])
+
     def test_unchecked_reads_not_auto_best_choice_for_downstream_analysis(self):
         self.source("kit_R1.fastq", payload=b"@read\nACGT\n+\nIIII\n")
         import workflow_sources

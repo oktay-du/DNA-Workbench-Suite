@@ -5,6 +5,11 @@ import json, hashlib, html, tempfile
 import durable_store, report_metadata, result_cache, security_paths
 
 
+def text_preview(path, limit):
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        return stream.read(limit)
+
+
 def publish(folder, person, task, title=None, *, status=None):
     import source_store, profile_identity, profile_documents
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
@@ -77,12 +82,12 @@ def publish(folder, person, task, title=None, *, status=None):
                 ),
             ]
         )
-    versions = folder / "versionen.json"
+    versions = security_paths.contained(folder, "versionen.json")
     if versions.is_file():
         story.extend(
             [
                 para("Recorded installation versions", "Heading2"),
-                para(versions.read_text(encoding="utf-8")[:12000]),
+                para(text_preview(versions, 12000)),
             ]
         )
     else:
@@ -131,7 +136,7 @@ def publish(folder, person, task, title=None, *, status=None):
             and stat.st_size <= 1024**2
             and budget > 0
         ):
-            text = p.read_text(encoding="utf-8", errors="replace")[: min(6000, budget)]
+            text = text_preview(p, min(6000, budget))
             budget -= len(text)
             story.append(para(text))
             story.append(Spacer(1, 9))

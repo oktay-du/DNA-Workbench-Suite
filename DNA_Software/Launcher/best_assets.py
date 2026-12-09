@@ -40,29 +40,50 @@ def snapshot(person, *, root=None):
             metrics = {}
             sidecars = []
             if task == "bam_qc":
-                text = (out / "samtools_stats.txt").read_text()
-                values = {
-                    m[0]: float(m[1])
-                    for m in re.findall(r"^SN\s+([^\t]+):\s+([0-9.]+)", text, re.M)
-                }
-                if values.get("raw total sequences", 0):
-                    score = (
-                        values.get("reads mapped", 0) / values["raw total sequences"]
+                suffix = str(ins.get("bam", "")).lower()
+                cram = suffix.endswith(".cram")
+                index = out / ("reads.cram.crai" if cram else "reads.bam.bai")
+                if not index.is_file():
+                    continue
+                sidecars.append(str(index))
+                reference = ins.get("reference")
+                if cram and not reference:
+                    continue
+                if reference:
+                    path = Path(reference).resolve()
+                    recorded = next(
+                        (
+                            row
+                            for row in manifest
+                            if row.get("field") == "reference"
+                            and row.get("path") == str(path)
+                        ),
+                        None,
                     )
-                    metrics = {
-                        "mapped_fraction": score,
-                        "total_reads": values["raw total sequences"],
-                    }
-                for name in ("reads.bam.bai", "reads.cram.crai"):
-                    if (out / name).is_file():
-                        sidecars.append(str(out / name))
-                if not sidecars:
+                    if not recorded or not path.is_file():
+                        continue
+                    current = path.stat()
+                    if (recorded.get("bytes"), recorded.get("mtime_ns")) != (
+                        current.st_size,
+                        current.st_mtime_ns,
+                    ):
+                        continue
+                values = {}
+                with (out / "samtools_stats.txt").open(encoding="utf-8") as stream:
+                    for line in stream:
+                        match = re.match(
+                            r"^SN\s+(raw total sequences|reads mapped):\s+(\d+)", line
+                        )
+                        if match:
+                            values[match[1]] = int(match[2])
+                            if len(values) == 2:
+                                break
+                count = values.get("raw total sequences", 0)
+                mapped = values.get("reads mapped")
+                if not count or mapped is None or mapped > count:
                     continue
-                if (
-                    str(ins.get("bam", "")).lower().endswith(".cram")
-                    and not Path(ins.get("reference", "")).is_file()
-                ):
-                    continue
+                score = mapped / count
+                metrics = {"mapped_fraction": score, "total_reads": count}
                 keys = ["bam"]
             else:
                 report = next(
