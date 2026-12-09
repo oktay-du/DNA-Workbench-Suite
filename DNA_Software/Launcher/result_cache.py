@@ -30,19 +30,25 @@ def _stamp(metadata):
     return metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns, metadata.st_ino
 
 
-def _file_state(path):
+def _file_state(path, hashes=None):
     before = path.stat(follow_symlinks=False)
     if not stat.S_ISREG(before.st_mode):
         raise ValueError("Cached inputs and outputs must be regular files")
     data = {"bytes": before.st_size, "mtime_ns": before.st_mtime_ns}
     if before.st_size <= HASH_LIMIT:
+        identity = (before.st_dev, *_stamp(before)) if before.st_ino else None
+        if hashes is not None and identity in hashes:
+            data["sha256"] = hashes[identity]
+            return data
         with path.open("rb") as stream:
-            content = stream.read(HASH_LIMIT + 1)
+            content = stream.read(before.st_size + 1)
         if len(content) != before.st_size or _stamp(before) != _stamp(
             path.stat(follow_symlinks=False)
         ):
             raise ValueError("Cached file changed during inspection")
         data["sha256"] = hashlib.sha256(content).hexdigest()
+        if hashes is not None and identity is not None:
+            hashes[identity] = data["sha256"]
     else:
         data["revision"] = [before.st_dev, before.st_ino, before.st_ctime_ns]
     return data
@@ -92,12 +98,13 @@ def _metadata(folder, name):
 def fingerprint(root, person, task, values):
     files = []
     complete = True
+    hashes = {}
 
     def file(p, field):
         nonlocal complete
         try:
             p = security_paths.local_path(p)
-            files.append({"field": field, "path": str(p), **_file_state(p)})
+            files.append({"field": field, "path": str(p), **_file_state(p, hashes)})
             return p
         except (OSError, ValueError):
             complete = False

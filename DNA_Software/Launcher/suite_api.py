@@ -591,7 +591,9 @@ def start(r, queued_job=None):
         and not queued_job
         and result_cache.eligible(task)
     )
-    result_identity = result_cache.fingerprint(ROOT, pid, task, values)
+    result_identity = (
+        None if preview else result_cache.fingerprint(ROOT, pid, task, values)
+    )
     if can_reuse:
         cached = result_cache.lookup(ROOT, pid, task, values, current=result_identity)
         if cached["previous"]:

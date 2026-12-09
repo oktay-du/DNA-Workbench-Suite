@@ -149,7 +149,10 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(jobs[0]["error"], "Synthetic launch failure")
 
     def test_engine_launch_failure_records_a_terminal_job(self):
+        import result_cache
+
         with (
+            patch.object(result_cache, "fingerprint") as fingerprint,
             patch.object(
                 suite_api.subprocess,
                 "Popen",
@@ -158,10 +161,13 @@ class SuiteTests(unittest.TestCase):
             self.assertRaisesRegex(OSError, "Synthetic engine launch failure"),
         ):
             suite_api.start({"person": "P001_Test", "task": "report", "preview": True})
+        fingerprint.assert_not_called()
         job = suite_api.jobs("P001_Test")[0]
         self.assertEqual(job["status"], "Failed")
         self.assertEqual(job["error"], "Synthetic engine launch failure")
         self.assertTrue(job["finished"])
+        request = suite_api.job_path("P001_Test", job["job"]) / "inputs.json"
+        self.assertIsNone(json.loads(request.read_bytes())["result_identity"])
 
     def test_job_list_and_detail_use_the_tracked_workers_exit_status(self):
         folder, args = self.job_fixture(status="Running")
@@ -438,19 +444,20 @@ class SuiteTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = "http://127.0.0.1:" + str(server.server_port)
         try:
-            self.assertRegex(
-                urllib.request.urlopen(url + "/app").read().decode(),
-                r'DNA_SUITE_TOKEN\s*=\s*"synthetic-suite"',
-            )
+            with urllib.request.urlopen(url + "/app", timeout=10) as response:
+                self.assertRegex(
+                    response.read().decode(), r'DNA_SUITE_TOKEN\s*=\s*"synthetic-suite"'
+                )
             req = urllib.request.Request(
                 url + "/suite/settings",
                 data=b'{"language":"en","theme":"dark"}',
                 headers={"X-DNA-Token": "synthetic-suite"},
             )
-            self.assertEqual(json.load(urllib.request.urlopen(req))["theme"], "dark")
+            with urllib.request.urlopen(req, timeout=10) as response:
+                self.assertEqual(json.load(response)["theme"], "dark")
             req = urllib.request.Request(url + "/suite/snapshot", data=b"{}")
             with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(req)
+                urllib.request.urlopen(req, timeout=10)
         finally:
             server.shutdown()
             server.server_close()

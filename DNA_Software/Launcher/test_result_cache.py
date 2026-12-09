@@ -214,6 +214,27 @@ class ResultCacheTests(unittest.TestCase):
         os.utime(path, ns=(changed.st_atime_ns, changed.st_mtime_ns))
         self.assertFalse(self.lookup()["verified"])
 
+    def test_hashes_a_hardlinked_file_once_per_fingerprint(self):
+        source = self.root / "quality"
+        source.mkdir()
+        original = source / "first.txt"
+        payload = b"synthetic quality report"
+        original.write_bytes(payload)
+        (source / "second.txt").hardlink_to(original)
+        task = self.task | {"fields": [{"key": "folder", "kind": "folder"}]}
+        values = {"folder": str(source)}
+        with patch.object(rc.hashlib, "sha256", wraps=hashlib.sha256) as digest:
+            current = rc.fingerprint(self.root, "P1", task, values)
+        calls = [call for call in digest.call_args_list if call.args == (payload,)]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(current["state"]["files"]), 2)
+        self.assertTrue(current["complete"])
+        old = original.stat()
+        original.write_bytes(b"X" * len(payload))
+        os.utime(original, ns=(old.st_atime_ns, old.st_mtime_ns))
+        changed = rc.fingerprint(self.root, "P1", task, values)
+        self.assertNotEqual(current["key"], changed["key"])
+
     def test_same_size_output_edit_with_restored_timestamp_is_not_reused(self):
         path = self.folder / "Results/report.txt"
         changed = path.stat()
