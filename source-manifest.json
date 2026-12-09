@@ -117,7 +117,7 @@
   },
   {
     "path": "DNA_Software/Launcher/engine.py",
-    "sha256": "9070cccea448fa2b21b6868283a6c71813e1ef1ac967e2f1d5035a6a3ff04731"
+    "sha256": "4a9afd0457fac1cb9b6678ff6ddc88312cc2305600fa344d3ae0322d7e4cb695"
   },
   {
     "path": "DNA_Software/Launcher/inspector.py",
@@ -413,7 +413,7 @@
   },
   {
     "path": "DNA_Software/Launcher/test_tool_contracts.py",
-    "sha256": "b1050a6f4e3a40330f11281e6c50f6a1b6e6834d4c39551424b98f2bffd750c3"
+    "sha256": "97cef92bd5eab3917c13de80258841500dc6ad9b62ade17acf6e4be0697ce736"
   },
   {
     "path": "DNA_Software/Launcher/TOOL_FORMATS.md",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "bf3c65df19a9354aa70653e6f05d1f09d43ae006a56e892a9d0f15314ee489b9"
+    "sha256": "49dd97710722d97b9c67e8b71a108ba8b2767e552e79c6b35721f61bf67fd8d2"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",

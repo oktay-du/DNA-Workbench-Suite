@@ -928,6 +928,26 @@ class Contracts(unittest.TestCase):
             job.run_with_kiri((["docker"], {}, "linux/arm64", "image"))
         self.assertEqual(len(list(job.out.iterdir())), 2)
 
+    def test_merge_requires_distinct_files_before_running_bcftools(self):
+        import engine
+
+        source = self.root / "source.vcf"
+        alias = self.root / "alias.vcf"
+        other = self.root / "other.vcf"
+        source.write_bytes(self.vcf())
+        alias.hardlink_to(source)
+        other.write_bytes(self.vcf())
+        job = engine.Job.__new__(engine.Job)
+        job.task = engine.TASKS["merge"]
+        job.v = {"files": [str(source), str(alias)], "build": "GRCh38"}
+        with self.assertRaisesRegex(ValueError, "only once"):
+            job.validate()
+        job.v["files"] = str(source)
+        with self.assertRaisesRegex(ValueError, "at least two"):
+            job.validate()
+        job.v["files"] = [str(source), str(other)]
+        job.validate()
+
     def test_kiri_merge_preserves_source_order_and_sample_maps(self):
         import engine
         from unittest.mock import patch
@@ -946,11 +966,13 @@ class Contracts(unittest.TestCase):
 
         native_script = job.shell()
         self.assertEqual(native_script.count("bcftools query -l"), 2)
+        self.assertEqual(native_script.count("bcftools view --no-version"), 2)
         self.assertIn("DNA_SAMPLE_MAP=", native_script)
         self.assertIn("VCF does not contain samples.", native_script)
 
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
+            self.assertEqual(args[-1].count("bcftools view --no-version"), 2)
             for i in (1, 2):
                 self.assertTrue(
                     any(f"target=/input_{i},readonly" in arg for arg in args)

@@ -650,6 +650,18 @@ class Job:
                 gate = tool_contracts.evaluate(self.task, field, path, meta)
                 if not gate["accepted"]:
                     raise ValueError(field["label"] + ": " + "; ".join(gate["issues"]))
+        if self.task["action"] == "merge":
+            sources = self.v["files"]
+            if not isinstance(sources, list) or len(sources) < 2:
+                raise ValueError("Select at least two normalized VCF files.")
+            identities = set()
+            for source in sources:
+                path = Path(source)
+                info = path.stat()
+                identity = (info.st_dev, info.st_ino) if info.st_ino else path.resolve()
+                if identity in identities:
+                    raise ValueError("Select each source VCF only once for a merge.")
+                identities.add(identity)
         if self.task["action"] in {"fastq_qc", "fastq_report", "sarek"} and self.v.get(
             "r2"
         ):
@@ -836,8 +848,12 @@ class Job:
             cmd("ln", "-sfn", "--", source, alias)
             return alias
 
-        def prepared(source, name):
+        def prepared(source, name, mostly_sorted=False):
             target = self.o(name + ".vcf.gz")
+            if mostly_sorted:
+                cmd("bcftools", "view", "--no-version", "-Oz", "-o", target, source)
+                lines.append(tabix_index_sorted_variants(target, extra_threads))
+                return target
             cmd(
                 "bcftools",
                 "sort",
@@ -1224,7 +1240,7 @@ class Job:
                 py("check_build", linux(source), v["build"])
                 sub = self.out / ("Source__" + str(i))
                 cmd("mkdir", "-p", linux(sub))
-                item = prepared(linux(source), "quelle_" + str(i))
+                item = prepared(linux(source), "quelle_" + str(i), mostly_sorted=True)
                 lines.extend(merge_sample_map(item, linux(sub), i))
                 dest = self.o("benannt_" + str(i) + ".vcf.gz")
                 cmd(
@@ -2424,8 +2440,8 @@ class Job:
                 ready.append(renamed_vcf)
                 commands += [
                     f"mkdir {sub}",
-                    f"bcftools sort -m 1G -Oz -o {sorted_vcf} -T quelle_{index}_sort.XXXXXX {target}",
-                    f"bcftools index --threads {threads - 1} -ft {sorted_vcf}",
+                    f"bcftools view --no-version --threads {threads - 1} -Oz -o {sorted_vcf} {target}",
+                    tabix_index_sorted_variants(sorted_vcf, threads - 1),
                     *merge_sample_map(sorted_vcf, sub, index),
                     f"bcftools reheader -s {names_file} -o {renamed_vcf} {sorted_vcf}",
                     f"bcftools index --threads {threads - 1} -ft {renamed_vcf}",
