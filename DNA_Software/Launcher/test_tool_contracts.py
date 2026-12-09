@@ -1019,6 +1019,10 @@ class Contracts(unittest.TestCase):
             ):
                 self.assertTrue(any(f"target={target},readonly" in arg for arg in args))
             self.assertIn("--pfile /cohort vzs", args[-1])
+            self.assertEqual(args[-1].count("--set-all-var-ids '@:#:$r:$a'"), 2)
+            self.assertLess(
+                args[-1].index("pca_count"), args[-1].index("--indep-pairwise")
+            )
             self.assertIn("pca_plot pca.eigenvec /labels", args[-1])
             stage = next(p for p in self.root.iterdir() if p.is_dir() and p != job.out)
             for name in files:

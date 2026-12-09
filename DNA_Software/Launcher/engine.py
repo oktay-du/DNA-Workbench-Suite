@@ -49,6 +49,7 @@ MULTIQC_OUTPUT = (
     "{output_fn_name: multiqc_report.html, data_dir_name: multiqc_data}",
 )
 FASTP_REPORT_NAME = {"fastq_qc": "fastp.json", "fastq_report": "fastq_quality.json"}
+PCA_VARIANT_ID = "@:#:$r:$a"
 FASTQ_REPORT_ONLY = (
     "--disable_adapter_trimming",
     "--disable_quality_filtering",
@@ -1231,10 +1232,13 @@ class Job:
             )
         elif a == "pca":
             prefix = plink_input()
+            py("pca_count", prefix + ".psam", self.o())
             cmd(
                 "plink2",
                 "--pfile",
                 prefix,
+                "--set-all-var-ids",
+                PCA_VARIANT_ID,
                 "--indep-pairwise",
                 "200",
                 "50",
@@ -1242,12 +1246,13 @@ class Job:
                 "--out",
                 self.o("ld"),
             )
-            py("pca_count", prefix + ".psam", self.o())
             lines.append(
                 "plink2 --threads "
                 + threads
                 + " --pfile "
                 + Q(prefix)
+                + " --set-all-var-ids "
+                + Q(PCA_VARIANT_ID)
                 + " --extract "
                 + Q(self.o("ld.prune.in"))
                 + ' --pca "$(cat pca_k.txt)" $(cat pca_mode.txt) --out '
@@ -2114,9 +2119,11 @@ class Job:
             command = (
                 f"plink2 --threads {threads} {flags} --chr 1-22 --max-alleles 2 "
                 "--snps-only just-acgt --geno 0.05 --make-pgen --out kohorte "
-                f"&& plink2 --threads {threads} --pfile kohorte --indep-pairwise 200 50 0.2 --out ld "
                 "&& /opt/pca/bin/python /pca_helpers.py pca_count kohorte.psam . "
-                f"&& plink2 --threads {threads} --pfile kohorte --extract ld.prune.in "
+                f"&& plink2 --threads {threads} --pfile kohorte --set-all-var-ids {Q(PCA_VARIANT_ID)} "
+                "--indep-pairwise 200 50 0.2 --out ld "
+                f"&& plink2 --threads {threads} --pfile kohorte --set-all-var-ids {Q(PCA_VARIANT_ID)} "
+                "--extract ld.prune.in "
                 '--pca "$(cat pca_k.txt)" $(cat pca_mode.txt) --out pca '
                 f"&& /opt/pca/bin/python /pca_helpers.py pca_plot pca.eigenvec {labels} ."
             )

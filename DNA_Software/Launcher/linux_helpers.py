@@ -395,10 +395,14 @@ def names(vcf, prefix, out):
 
 
 def pca_count(psam, out):
-    n = sum(1 for line in open(psam) if line.strip() and not line.startswith("#"))
-    if n < 3:
+    with open(psam, encoding="utf-8") as stream:
+        n = sum(
+            1 for line in stream if line.strip() and not line.lstrip().startswith("#")
+        )
+    if n < 50:
         raise ValueError(
-            "PCA requires at least three samples; additionally suitable reference persons for comparisons of origin."
+            f"The cohort contains {n} samples. This PCA workflow estimates LD and "
+            "allele frequencies from the selected cohort and requires at least 50."
         )
     Path(out, "pca_k.txt").write_text(str(min(10, n - 1)))
     Path(out, "pca_mode.txt").write_text("approx" if n > 1000 else "")
