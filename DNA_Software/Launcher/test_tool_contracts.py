@@ -1768,7 +1768,10 @@ class Contracts(unittest.TestCase):
         path.write_bytes(
             header + long_metadata + b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
         )
-        verify_vep_report(path)
+        self.assertFalse(verify_vep_report(path))
+        with path.open("ab") as result:
+            result.write(b"1\t1\t.\tA\tG\t.\tPASS\tCSQ=G|intergenic_variant\n")
+        self.assertTrue(verify_vep_report(path))
         path.write_bytes(header + b"#CHROM\tPOS")
         with self.assertRaisesRegex(RuntimeError, "incomplete VCF column header"):
             verify_vep_report(path)

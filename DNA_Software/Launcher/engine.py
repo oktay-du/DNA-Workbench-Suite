@@ -511,7 +511,7 @@ def verify_vep_report(path):
                         raise RuntimeError(
                             "Ensembl VEP output is missing the CSQ annotation header."
                         )
-                    return
+                    return bool(stream.peek(1))
                 if not line.startswith(b"#"):
                     break
     except OSError as error:
@@ -1963,7 +1963,10 @@ class Job:
                     f"Truvari accepted {base} baseline variants and {comparison} comparison variants under its filters."
                 )
         elif action == "vep":
-            verify_vep_report(folder / "vep_annotation.vcf")
+            if not verify_vep_report(folder / "vep_annotation.vcf"):
+                self.log(
+                    "Ensembl VEP completed with a valid VCF header and no variant rows."
+                )
         elif action in FASTP_REPORT_NAME:
             verify_fastp_report(folder / FASTP_REPORT_NAME[action])
 
