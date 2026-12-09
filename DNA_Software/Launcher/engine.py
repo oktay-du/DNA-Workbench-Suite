@@ -58,11 +58,7 @@ FASTQ_REPORT_ONLY = (
 
 
 def reference_filename(path):
-    return (
-        "referenz.fa.gz"
-        if str(path).lower().endswith((".gz", ".bgz"))
-        else "referenz.fa"
-    )
+    return "referenz.fa" + gzip_suffix(path)
 
 
 def gzip_suffix(source):
@@ -106,7 +102,7 @@ def container_cpu_threads(prefix, env):
 
 
 def vcf_mount(stem, source):
-    return stem + (".vcf.gz" if source.lower().endswith((".gz", ".bgz")) else ".vcf")
+    return stem + ".vcf" + gzip_suffix(source)
 
 
 def variant_contig(source, chromosome):
@@ -1761,9 +1757,7 @@ class Job:
                 "comparison": "/comparison",
                 "reference": "/reference",
             }
-            reference = "reference.fa"
-            if self.v["reference"].lower().endswith((".gz", ".bgz")):
-                reference += ".gz"
+            reference = "reference.fa" + gzip_suffix(self.v["reference"])
             names = ["sv_vergleichsergebnis/summary.json"]
             directories.append("sv_vergleichsergebnis")
             commands = []
@@ -1865,11 +1859,7 @@ class Job:
                 raise ValueError(
                     "Install the OpenCRAVAT modules in References/OpenCRAVAT/modules."
                 )
-            vcf = (
-                "/input.vcf.gz"
-                if self.v["vcf"].lower().endswith((".gz", ".bgz"))
-                else "/input.vcf"
-            )
+            vcf = vcf_mount("/input", self.v["vcf"])
             inputs = {"vcf": vcf}
             file_mounts.append((modules, "/modules"))
             names = ["annotation/varianten.sqlite"]
@@ -1893,11 +1883,7 @@ class Job:
                 raise ValueError(
                     "Install the Ensembl VEP 116 GRCh38 cache in References/VEP."
                 )
-            vcf = (
-                "/input.vcf.gz"
-                if self.v["vcf"].lower().endswith((".gz", ".bgz"))
-                else "/input.vcf"
-            )
+            vcf = vcf_mount("/input", self.v["vcf"])
             inputs = {"vcf": vcf}
             file_mounts.append(
                 (
@@ -1917,7 +1903,7 @@ class Job:
             if self.v["build"] != "GRCh38":
                 raise ValueError("PharmCAT requires the appropriate GRCh38-VCF.")
             check_build(self.v["vcf"], "GRCh38")
-            vcf = "/input.vcf" + gzip_suffix(self.v["vcf"])
+            vcf = vcf_mount("/input", self.v["vcf"])
             inputs = {"vcf": vcf}
             names = []
             directories.append("pharmcat")
@@ -1931,16 +1917,8 @@ class Job:
             from linux_helpers import check_build
 
             check_build(self.v["vcf"], self.v["build"])
-            vcf = (
-                "/input.vcf.gz"
-                if self.v["vcf"].lower().endswith((".gz", ".bgz"))
-                else "/input.vcf"
-            )
-            reference = (
-                "referenz.fa.gz"
-                if self.v["reference"].lower().endswith((".gz", ".bgz"))
-                else "referenz.fa"
-            )
+            vcf = vcf_mount("/input", self.v["vcf"])
+            reference = reference_filename(self.v["reference"])
             inputs = {"vcf": "/variants", "reference": "/reference"}
             names = [reference + ".fai", "referenz.dict"]
             if reference.endswith(".gz"):
@@ -1970,9 +1948,7 @@ class Job:
             for key, build in zip(("a", "b"), builds):
                 source = self.v[key]
                 check_build(source, build)
-                inputs[key] = f"/{key}.vcf" + (
-                    ".gz" if source.lower().endswith((".gz", ".bgz")) else ""
-                )
+                inputs[key] = vcf_mount(f"/{key}", source)
             file_mounts.append(
                 (Path(__file__).with_name("linux_helpers.py"), "/helpers.py")
             )
@@ -1992,17 +1968,13 @@ class Job:
             from linux_helpers import check_build
 
             check_build(self.v["vcf"], self.v["build"])
-            vcf = "/input.vcf"
-            if self.v["vcf"].lower().endswith((".gz", ".bgz")):
-                vcf += ".gz"
+            vcf = vcf_mount("/input", self.v["vcf"])
             alignment = (
                 "reads.cram"
                 if self.v["alignment"].lower().endswith(".cram")
                 else "reads.bam"
             )
-            reference = "reference.fa"
-            if self.v["reference"].lower().endswith((".gz", ".bgz")):
-                reference += ".gz"
+            reference = "reference.fa" + gzip_suffix(self.v["reference"])
             inputs = {"vcf": vcf, "alignment": "/alignment", "reference": "/reference"}
             names = ["read_phased.vcf", "phase_stats.tsv"]
             command = (

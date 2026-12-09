@@ -875,7 +875,8 @@ class Contracts(unittest.TestCase):
         route = (["docker"], {}, "linux/arm64", "image")
         with self.assertRaisesRegex(ValueError, "matching reference"):
             job.run_with_kiri(route)
-        job.v["reference"] = str(self.root / "reference.FA.BGZ")
+        job.v["reference"] = str(self.root / "reference.FA")
+        Path(job.v["reference"]).write_bytes(gzip.compress(b">chr1\nACGT\n"))
         output_files = (
             "reads.cram.crai",
             "referenz.fa.gz.fai",
@@ -1105,6 +1106,7 @@ class Contracts(unittest.TestCase):
             "vcf": str(self.root / "cohort.vcf.bgz"),
             "map": str(self.root / "chr1.map"),
         }
+        Path(job.v["vcf"]).write_bytes(gzip.compress(self.vcf()))
         outputs = {"segmente.ibd.gz", "segmente.hbd.gz", "segmente.log"}
 
         def run(args, **kwargs):
@@ -1251,6 +1253,7 @@ class Contracts(unittest.TestCase):
             "reference": str(self.root / "reference.fa.bgz"),
             "build": "GRCh38",
         }
+        Path(job.v["reference"]).write_bytes(gzip.compress(b">chr1\nACGT\n"))
         outputs = {"read_phased.vcf", "phase_stats.tsv"}
 
         def run(args, **kwargs):
@@ -1384,7 +1387,7 @@ class Contracts(unittest.TestCase):
         cache = self.root / "References/VEP/homo_sapiens/116_GRCh38"
         cache.mkdir(parents=True)
         source = self.root / "sample.vcf"
-        source.write_bytes(self.vcf())
+        source.write_bytes(gzip.compress(self.vcf()))
         annotated = self.vcf().replace(
             b"#CHROM",
             b'##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence">\n#CHROM',
@@ -1409,6 +1412,8 @@ class Contracts(unittest.TestCase):
                     for arg in args
                 )
             )
+            self.assertTrue(any("target=/input.vcf.gz,readonly" in arg for arg in args))
+            self.assertIn("--input_file /input.vcf.gz", args[-1])
             self.assertEqual(args.count("--mount"), 3)
             stage = next(
                 p
