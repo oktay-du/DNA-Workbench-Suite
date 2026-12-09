@@ -278,6 +278,20 @@ class VisualToolTests(unittest.TestCase):
         index.write_bytes(bytes(8))
         self.assertEqual(vis.reference_files(p)["gzi"], str(index))
 
+    def test_viewers_accept_indexed_reference_with_only_a_bgzf_suffix(self):
+        from test_fast_gzip import bgzf
+
+        reference = self.root / "download.bgz"
+        reference.write_bytes(bgzf(b">chr1\nACGT\n") + bgzf(b""))
+        fai = reference.with_name(reference.name + ".fai")
+        fai.write_text("chr1\t4\t6\t4\t5\n")
+        gzi = reference.with_name(reference.name + ".gzi")
+        gzi.write_bytes(bytes(8))
+        self.assertEqual(
+            vis.reference_files(reference),
+            {"reference": str(reference), "fai": str(fai), "gzi": str(gzi)},
+        )
+
     def test_viewers_reject_an_unrelated_reference_or_unusable_fai(self):
         reference = self.root / "sample.fa"
         index = Path(str(reference) + ".fai")
@@ -689,28 +703,29 @@ class VisualToolTests(unittest.TestCase):
             )
             try:
                 with urllib.request.urlopen(
-                    urllib.request.Request(url, headers={"Range": "bytes=2-5"})
+                    urllib.request.Request(url, headers={"Range": "bytes=2-5"}),
+                    timeout=10,
                 ) as r:
                     self.assertEqual(r.status, 206)
                     self.assertEqual(r.read(), b"2345")
                     self.assertEqual(r.headers["Content-Range"], "bytes 2-5/10")
                 with urllib.request.urlopen(
-                    urllib.request.Request(url, method="HEAD")
+                    urllib.request.Request(url, method="HEAD"), timeout=10
                 ) as r:
                     self.assertEqual(r.headers["Content-Length"], "10")
                     self.assertEqual(r.read(), b"")
                 for suffix in ["../manifest.json", "/arbitrary"]:
                     with self.assertRaises(urllib.error.HTTPError):
-                        urllib.request.urlopen(url + suffix)
+                        urllib.request.urlopen(url + suffix, timeout=10)
                 index_url = url.removesuffix("/input") + "/index"
-                with urllib.request.urlopen(index_url) as r:
+                with urllib.request.urlopen(index_url, timeout=10) as r:
                     self.assertEqual(r.read(), b"index")
                 index.write_bytes(b"replacement")
                 with self.assertRaises(urllib.error.HTTPError):
-                    urllib.request.urlopen(index_url)
+                    urllib.request.urlopen(index_url, timeout=10)
                 source.write_bytes(b"changed")
                 with self.assertRaises(urllib.error.HTTPError):
-                    urllib.request.urlopen(url)
+                    urllib.request.urlopen(url, timeout=10)
             finally:
                 server.shutdown()
                 server.server_close()

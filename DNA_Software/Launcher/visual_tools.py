@@ -623,19 +623,24 @@ def reference_files(reference):
     from tool_contracts import probe
 
     p = Path(reference).resolve()
+    if not p.is_file():
+        raise ValueError("Select a local reference FASTA, plain or BGZF-compressed.")
+    header = probe(p)
     name = p.name.lower()
     if name.endswith((".gz", ".bgz")):
         name = name.rsplit(".", 1)[0]
-    if not p.is_file() or not name.endswith((".fa", ".fasta", ".fna")):
-        raise ValueError("Select a local reference FASTA, plain or BGZF-compressed.")
-    header = probe(p)
     compression = header["compression"]
     if header.get("header_error") or compression not in ("none", "bgzf"):
         raise ValueError("Reference must be an indexed plain or BGZF-compressed FASTA.")
-    opener = gzip.open if compression == "bgzf" else Path.open
-    with opener(p, "rb") as stream:
-        if not stream.read(4096).lstrip().startswith(b">"):
-            raise ValueError("The selected reference has no readable FASTA header.")
+    if header.get("sequence_format") != "FASTA":
+        if not name.endswith((".fa", ".fasta", ".fna")):
+            raise ValueError(
+                "Select a local reference FASTA, plain or BGZF-compressed."
+            )
+        opener = gzip.open if compression == "bgzf" else Path.open
+        with opener(p, "rb") as stream:
+            if not stream.read(4096).lstrip().startswith(b">"):
+                raise ValueError("The selected reference has no readable FASTA header.")
     fai = Path(str(p) + ".fai")
     if not fai.is_file():
         raise ValueError("Passender FASTA-Index fehlt: " + str(fai))
