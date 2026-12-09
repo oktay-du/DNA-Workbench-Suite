@@ -31,6 +31,25 @@ def document(folder, title, body):
     return p
 
 
+def repack_gzip_as_bgzf(source, destination):
+    import struct, zlib
+
+    def block(data):
+        compressed = zlib.compress(data, level=1, wbits=-15)
+        return (
+            b"\x1f\x8b\x08\x04\x00\x00\x00\x00\x00\xff\x06\x00BC\x02\x00"
+            + struct.pack("<H", len(compressed) + 25)
+            + compressed
+            + struct.pack("<II", zlib.crc32(data), len(data))
+        )
+
+    with gzip.open(source, "rb") as original, open(destination, "xb") as output:
+        # 60 KiB leaves room for the BGZF framing even for incompressible data.
+        while chunk := original.read(60 * 1024):
+            output.write(block(chunk))
+        output.write(block(b""))
+
+
 def detected_build(path):
     import zipfile
 
@@ -482,6 +501,8 @@ def main():
         score_sheet(*a)
     elif action == "check_build":
         check_build(*a)
+    elif action == "repack_gzip_as_bgzf":
+        repack_gzip_as_bgzf(*a)
     else:
         raise ValueError("Unbekannter lokaler Helfer: " + action)
 

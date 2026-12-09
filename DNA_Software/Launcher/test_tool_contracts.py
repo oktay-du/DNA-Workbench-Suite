@@ -347,6 +347,31 @@ class Contracts(unittest.TestCase):
         job.v = {"file": str(variant)}
         self.assertIn("bcftools stats", job.shell())
 
+    def test_whatshap_repacks_only_ordinary_gzip_inputs(self):
+        import engine
+        from test_fast_gzip import bgzf
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root
+        job.out = self.root / "Results"
+        job.task = self.task("whatshap")
+        fasta = self.root / "reference.fa"
+        fasta.write_bytes(b">chr1\nACGT\n")
+        variants = self.root / "reads.vcf.bgz"
+        job.v = {
+            "vcf": str(variants),
+            "alignment": str(self.root / "reads.cram"),
+            "reference": str(fasta),
+            "build": "GRCh38",
+        }
+        variants.write_bytes(gzip.compress(self.vcf()))
+        script = job.shell()
+        self.assertIn("repack_gzip_as_bgzf", script)
+        self.assertIn(" EXIT", script)
+        self.assertIn("whatshap-input.vcf.gz", script)
+        variants.write_bytes(bgzf(self.vcf()) + bgzf(b""))
+        self.assertNotIn("repack_gzip_as_bgzf", job.shell())
+
     def test_sarek_writes_schema_compatible_samplesheet(self):
         import csv
         import engine
@@ -1333,8 +1358,11 @@ class Contracts(unittest.TestCase):
 
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
-            for target in ("/input.vcf.gz", "/alignment", "/reference"):
+            for target in ("/input.vcf.gz", "/alignment", "/reference", "/helpers.py"):
                 self.assertTrue(any(f"target={target},readonly" in arg for arg in args))
+            self.assertIn(
+                "repack_gzip_as_bgzf /input.vcf.gz whatshap-input.vcf.gz", args[-1]
+            )
             self.assertIn("samtools faidx reference.fa.gz", args[-1])
             self.assertIn(
                 "reads.cram && whatshap phase --reference reference.fa.gz", args[-1]

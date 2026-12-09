@@ -15,7 +15,7 @@ from system_tools import (
 
 """Portable local job runner for DNA Workbench. Never uploads DNA files."""
 from portable_paths import distro_name
-from tool_contracts import sequence_format
+from tool_contracts import probe, sequence_format
 from pathlib import Path, PurePosixPath
 from contextlib import suppress
 import sys, os, subprocess, shlex, time, datetime, traceback, hashlib, csv, zipfile, html, re, socket, threading, gzip, shutil
@@ -1205,6 +1205,12 @@ class Job:
             )
         elif a == "whatshap":
             py("check_build", self.p("vcf"), v["build"])
+            variants = self.p("vcf")
+            if probe(v["vcf"])["compression"] == "gzip":
+                staged_variants = linux(self.folder / "whatshap-input.vcf.gz")
+                lines.append("trap " + Q("rm -f -- " + Q(staged_variants)) + " EXIT")
+                py("repack_gzip_as_bgzf", variants, staged_variants)
+                variants = staged_variants
             original = self.p("alignment")
             alignment = self.o(
                 "reads.cram"
@@ -1222,7 +1228,7 @@ class Job:
                 fasta,
                 "--output",
                 self.o("read_phased.vcf"),
-                self.p("vcf"),
+                variants,
                 alignment,
             )
             cmd(
@@ -2067,8 +2073,16 @@ class Job:
             reference = "reference.fa" + gzip_suffix(self.v["reference"])
             inputs = {"vcf": vcf, "alignment": "/alignment", "reference": "/reference"}
             names = ["read_phased.vcf", "phase_stats.tsv"]
+            prepare_vcf = ""
+            if probe(self.v["vcf"])["compression"] == "gzip":
+                file_mounts.append(
+                    (Path(__file__).with_name("linux_helpers.py"), "/helpers.py")
+                )
+                prepare_vcf = f"python /helpers.py repack_gzip_as_bgzf {vcf} whatshap-input.vcf.gz && "
+                vcf = "whatshap-input.vcf.gz"
             command = (
-                f"ln -s /reference {reference} && ln -s /alignment {alignment} "
+                prepare_vcf
+                + f"ln -s /reference {reference} && ln -s /alignment {alignment} "
                 f"&& samtools faidx {reference} && samtools quickcheck -v {alignment} "
                 f"&& samtools index -@ {threads - 1} {alignment} "
                 f"&& whatshap phase --reference {reference} --output read_phased.vcf {vcf} {alignment} "

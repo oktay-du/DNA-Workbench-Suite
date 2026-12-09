@@ -26,6 +26,29 @@ def bgzf(data):
 
 
 class FastGzipTests(unittest.TestCase):
+    def test_repack_gzip_as_bgzf_keeps_bytes_across_full_size_blocks(self):
+        from linux_helpers import repack_gzip_as_bgzf
+        from random import Random
+        from tempfile import TemporaryDirectory
+
+        content = Random(23).randbytes(180_000)
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "input.dat.gz"
+            target = Path(folder) / "output.dat.bgz"
+            source.write_bytes(gzip.compress(content))
+            repack_gzip_as_bgzf(source, target)
+            raw = target.read_bytes()
+            offset = 0
+            blocks = []
+            while offset < len(raw):
+                self.assertEqual(raw[offset + 12 : offset + 16], b"BC\x02\x00")
+                next_offset = offset + 1 + struct.unpack_from("<H", raw, offset + 16)[0]
+                blocks.append(gzip.decompress(raw[offset:next_offset]))
+                offset = next_offset
+            self.assertEqual(blocks[-1], b"")
+            self.assertEqual(b"".join(blocks), content)
+            self.assertEqual(gzip.decompress(source.read_bytes()), content)
+
     def test_standalone_container_helper_needs_no_sibling_or_deep_path(self):
         original_import = builtins.__import__
 
