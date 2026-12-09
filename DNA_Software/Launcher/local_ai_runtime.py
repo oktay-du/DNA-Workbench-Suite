@@ -115,6 +115,7 @@ def _install_runtime(base, backend, target):
                     "The local inference runtime does not fit in the download folder."
                 )
             archive = stage / name
+            checksum = hashlib.sha256()
             with (
                 network_io.open_https(RELEASE + name, timeout=120) as response,
                 archive.open("wb") as dest,
@@ -124,13 +125,10 @@ def _install_runtime(base, backend, target):
                     remaining -= len(chunk)
                     if remaining < 0:
                         raise ValueError("Unexpected runtime archive size")
+                    checksum.update(chunk)
                     dest.write(chunk)
-            with archive.open("rb") as stream:
-                if (
-                    remaining
-                    or hashlib.file_digest(stream, "sha256").hexdigest() != digest
-                ):
-                    raise ValueError("Runtime archive checksum mismatch")
+            if remaining or checksum.hexdigest() != digest:
+                raise ValueError("Runtime archive checksum mismatch")
             if name.endswith(".zip"):
                 from visual_tools import safe_member
 
@@ -151,20 +149,12 @@ def _install_runtime(base, backend, target):
                                 shutil.copyfileobj(source, dest)
             else:
                 available = shutil.disk_usage(output).free
-
-                def checked_member(member, destination):
-                    nonlocal available
-                    checked = tarfile.data_filter(member, destination)
-                    if checked is not None and checked.isfile():
-                        available -= checked.size
-                        if available < 0:
-                            raise OSError(
-                                "The extracted local inference runtime does not fit on disk."
-                            )
-                    return checked
-
                 with tarfile.open(archive, "r:gz") as package:
-                    package.extractall(output, filter=checked_member)
+                    package.extractall(
+                        output,
+                        members=tar_members_that_fit(package, available),
+                        filter="data",
+                    )
             archive.unlink()
         name = "llama-server.exe" if platform.system() == "Windows" else "llama-server"
         if not any(path.is_file() for path in output.rglob(name)):
@@ -181,6 +171,17 @@ def _install_runtime(base, backend, target):
             if executable(base, backend) is None:
                 raise
     return executable(base, backend)
+
+
+def tar_members_that_fit(members, available):
+    for member in members:
+        if member.isfile():
+            available -= member.size
+            if available < 0:
+                raise OSError(
+                    "The extracted local inference runtime does not fit on disk."
+                )
+        yield member
 
 
 def environment(binary):

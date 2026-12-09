@@ -335,7 +335,7 @@
     },
     {
       "path": "DNA_Software/Launcher/local_ai_runtime.py",
-      "sha256": "2462538a67edcc5b854f8d8672594de952c03410c8b9fae2dc85a222df0c194b"
+      "sha256": "6e9c18715519799bfc1d722d00f466bc3d28d865a131d2f37a62bc36b2d10aa0"
     },
     {
       "path": "DNA_Software/Launcher/ai-runtimes.json",
@@ -363,7 +363,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_local_ai.py",
-      "sha256": "9149c99b54b5fe4cf817f982a4b4fe05ac7aaea9eb6be122d51ba0fdf437c19b"
+      "sha256": "8849438b11dec5c81f2798eab2f8ca21673ace0e07b0422edfeb3cc9e746f3f5"
     },
     {
       "path": "DNA_Software/Launcher/test_hardware.py",

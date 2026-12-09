@@ -5,12 +5,21 @@ import hashlib
 import io
 import json
 import os
+import tarfile
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 
 
 class LocalAITests(unittest.TestCase):
+    def test_runtime_tar_size_is_checked_before_extracting_each_file(self):
+        entry = tarfile.TarInfo("llama-server")
+        entry.size = 4096
+        members = local_ai.local_ai_runtime.tar_members_that_fit
+        self.assertEqual(list(members([entry], 4096)), [entry])
+        with self.assertRaisesRegex(OSError, "does not fit on disk"):
+            list(members([entry, entry], 4096))
+
     def test_same_size_replacement_invalidates_verified_model(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
