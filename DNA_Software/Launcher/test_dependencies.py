@@ -49,6 +49,18 @@ class DependencyTests(unittest.TestCase):
         self.assertFalse((self.base / self.item["relative_path"]).exists())
         self.assertTrue(r["publisher_hash_verified"])
 
+    def test_stage_still_checks_a_legacy_publisher_md5(self):
+        body = b"test artifact"
+        self.item["expected_md5"] = hashlib.md5(body, usedforsecurity=False).hexdigest()
+        with patch.object(dm, "get", return_value=io.BytesIO(body)):
+            self.assertIn("path", dm.stage(["demo"])["items"][0])
+
+        self.item["expected_md5"] = "0" * 32
+        with patch.object(dm, "get", return_value=io.BytesIO(body)):
+            result = dm.stage(["demo"])["items"][0]
+        self.assertIn("MD5", result["error"])
+        self.assertNotIn("path", result)
+
     def test_reference_update_stays_in_reference_store_and_reuses_checksum(self):
         self.item.update(group="references", relative_path="References/Demo/demo.bin")
         with patch.object(
@@ -402,7 +414,10 @@ class DependencyTests(unittest.TestCase):
             self.assertEqual(endpoint, url)
             return io.BytesIO(data)
 
-        with patch.object(dm, "app_get", side_effect=fetch):
+        with (
+            patch.object(dm, "app_get", side_effect=fetch),
+            patch.object(hashlib, "md5", side_effect=AssertionError("Unnecessary MD5")),
+        ):
             default = dm.check_updates(["app"])["items"]["app"]
             self.assertEqual(default["status"], "No newer stable release found")
             offered = dm.check_updates(["app"], include_preview=True)["items"]["app"]

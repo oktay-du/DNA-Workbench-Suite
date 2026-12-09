@@ -543,7 +543,8 @@ def stage(ids, *, checked=None):
                         f"The download folder needs {missing:,} more free bytes."
                     )
             sha = hashlib.sha256()
-            md5 = hashlib.md5(usedforsecurity=False)
+            expected_md5 = None if asset else item.get("expected_md5")
+            md5 = hashlib.md5(usedforsecurity=False) if expected_md5 else None
             count = 0
             download = app_get if is_app else get
             with download(url) as response, part.open("xb") as out:
@@ -554,18 +555,15 @@ def stage(ids, *, checked=None):
                         raise ValueError("Download exceeded its published size")
                     out.write(block)
                     sha.update(block)
-                    md5.update(block)
+                    if md5 is not None:
+                        md5.update(block)
                 out.flush()
                 os.fsync(out.fileno())
             if limit is not None and count != limit:
                 raise ValueError("Download size is different.")
             if expected and sha.hexdigest().lower() != expected.lower():
                 raise ValueError("SHA256 is not true.")
-            if (
-                not asset
-                and item.get("expected_md5")
-                and md5.hexdigest().lower() != item["expected_md5"].lower()
-            ):
+            if md5 is not None and md5.hexdigest() != expected_md5.lower():
                 raise ValueError("MD5 is not true.")
             if not count:
                 raise ValueError("Empty download.")
