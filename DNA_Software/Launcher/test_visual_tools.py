@@ -493,6 +493,41 @@ class VisualToolTests(unittest.TestCase):
                 server.server_close()
                 thread.join()
 
+    def test_visual_range_checks_the_opened_file_against_its_manifest(self):
+        job = "a" * 32
+        folder = self.root / job
+        folder.mkdir()
+        source = self.root / "fixture.bin"
+        replacement = self.root / "new.bin"
+        source.write_bytes(b"old")
+        replacement.write_bytes(b"new")
+        revision = vis.file_revision(source)
+        (folder / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "files": {"input": str(source)},
+                    "file_revisions": {"input": revision},
+                    "source_size": revision[0],
+                    "source_mtime_ns": revision[1],
+                }
+            )
+        )
+        handler = Mock(
+            path=f"/visual-run/{job}/file/input", headers={"Range": "bytes=0-2"}
+        )
+
+        def open_selected(path, *args, **kwargs):
+            replacement.replace(source)
+            return open(path, *args, **kwargs)
+
+        with (
+            patch.object(vis, "RUNS", self.root),
+            patch.object(vis, "open", side_effect=open_selected, create=True),
+        ):
+            self.assertTrue(vis.serve(handler))
+        handler.send_error.assert_called_once_with(404)
+        handler.wfile.write.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

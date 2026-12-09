@@ -702,7 +702,10 @@ def track_index(path, selected):
 
 
 def file_revision(path):
-    info = Path(path).stat()
+    return stat_revision(Path(path).stat())
+
+
+def stat_revision(info):
     return [info.st_size, info.st_mtime_ns, info.st_dev, info.st_ino]
 
 
@@ -1014,7 +1017,9 @@ def serve(handler, head=False):
     route = unquote(urlparse(handler.path).path)
     if not route.startswith(("/tool-assets/", "/visual-run/")):
         return False
+    stream = None
     try:
+        role = None
         parts = route.strip("/").split("/")
         if any(x in ("", "..", ".") or "\\" in x or ":" in x for x in parts):
             raise ValueError("Invalid path.")
@@ -1035,13 +1040,6 @@ def serve(handler, head=False):
             if len(parts) == 4 and parts[2] == "file":
                 role = parts[3]
                 p = Path(m["files"][role])
-                stamp = m.get("file_revisions", {}).get(role)
-                current = file_revision(p)
-                if (stamp is not None and stamp != current) or (
-                    role == "input"
-                    and current[:2] != [m["source_size"], m["source_mtime_ns"]]
-                ):
-                    raise ValueError("Source changed since launch; re-prepare view.")
             elif len(parts) == 3 and parts[2] in (
                 "index.html",
                 "config.json",
@@ -1053,11 +1051,27 @@ def serve(handler, head=False):
                 p = base / parts[2]
             else:
                 raise ValueError("Nicht freigegeben.")
-        if not p.is_file():
+        stream = open(
+            p,
+            "rb",
+            opener=lambda path, flags: os.open(
+                path, flags | getattr(os, "O_NONBLOCK", 0)
+            ),
+        )
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
             raise ValueError("File missing.")
+        if role is not None:
+            stamp = m.get("file_revisions", {}).get(role)
+            current = stat_revision(info)
+            if (stamp is not None and stamp != current) or (
+                role == "input"
+                and current[:2] != [m["source_size"], m["source_mtime_ns"]]
+            ):
+                raise ValueError("Source changed since launch; re-prepare view.")
         # The viewer is served over loopback. Stream assets in the same bounded
         # chunks as tracks instead of buffering and compressing each bundle.
-        size = p.stat().st_size
+        size = info.st_size
         first = 0
         last = size - 1
         range_value = handler.headers.get("Range")
@@ -1119,21 +1133,23 @@ def serve(handler, head=False):
             handler.send_header("Content-Range", f"bytes {first}-{last}/{size}")
         handler.end_headers()
         if not head:
-            with p.open("rb") as f:
-                f.seek(first)
-                remaining = last - first + 1
-                while remaining > 0:
-                    data = f.read(min(65536, remaining))
-                    if not data:
-                        break
-                    handler.wfile.write(data)
-                    remaining -= len(data)
+            stream.seek(first)
+            remaining = last - first + 1
+            while remaining > 0:
+                data = stream.read(min(65536, remaining))
+                if not data:
+                    break
+                handler.wfile.write(data)
+                remaining -= len(data)
         return True
     except (BrokenPipeError, ConnectionResetError):
         return True
     except (ValueError, KeyError, OSError):
         handler.send_error(404)
         return True
+    finally:
+        if stream is not None:
+            stream.close()
 
 
 if __name__ == "__main__":
