@@ -409,11 +409,11 @@
   },
   {
     "path": "DNA_Software/Launcher/tool_contracts.py",
-    "sha256": "7c97115fc36a9bd578828f9234cafd2fa0cb0b7454ddb0b1ba33c972313adbf9"
+    "sha256": "fc599a3f00ccd8b114bd79eaa97e820dfd33ffedf48154ee083a7c29943ed4dd"
   },
   {
     "path": "DNA_Software/Launcher/test_tool_contracts.py",
-    "sha256": "7f4c03e74e796df9599e5736885dad6a796e50f9b0f10691a823e6cb562beb09"
+    "sha256": "43e81d6299ea435ce56d9138c16ff78bb6b32f7d6468f34782dcb18ee5b30580"
   },
   {
     "path": "DNA_Software/Launcher/TOOL_FORMATS.md",
@@ -709,7 +709,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "6dc819389f7567803b3452a8d2afda8520b911718f98d39fa20fd332bbe35933"
+    "sha256": "8f7ecb46c693a06403dcca3ff4c0dd683752b2ff73504ecdc1e8926f6f651ad3"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -1033,7 +1033,7 @@
   },
   {
     "path": "DNA_Software/Launcher/visual_tools.py",
-    "sha256": "3623b54e57c882c5533ee66165dc85fdf88f083c570191f563da20ff07d6fab4"
+    "sha256": "d74ced3f2da898c09829110b18f11a169cf83389280115aa020a2ebe6e0ba4a0"
   },
   {
     "path": "DNA_Software/Launcher/visual_plot.py",
@@ -1049,11 +1049,11 @@
   },
   {
     "path": "DNA_Software/Launcher/visual-packages.json",
-    "sha256": "3a66e16954e3b969b24869f0bbf366f852ee1d1abf5fa5db152671cb40d3ec49"
+    "sha256": "54ba6111db3c33748be70f99b61a2500e8d1582dd882d566aceaf4b65fe6c8fb"
   },
   {
     "path": "DNA_Software/Launcher/test_visual_tools.py",
-    "sha256": "7dd82a0547334c6e3f25afa59dbc19949d2f469e2457e415f95936cbdea86347"
+    "sha256": "1e621f61caf54479b86c875648d72472deb9c2da5869193a665270ac32f98922"
   },
   {
     "path": "DNA_Software/Launcher/GENOME_VISUALIZATION.md",

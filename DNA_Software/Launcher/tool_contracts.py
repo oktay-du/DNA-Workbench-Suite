@@ -11,6 +11,8 @@ import fast_gzip as gzip
 ARCHIVES = {"zip", "tar", "7z", "rar"}
 TEXT_PACKS = ["none", "gzip", "bgzf"]
 VCF_VERSIONS = ["VCFv4.1", "VCFv4.2", "VCFv4.3"]
+HTSLIB_VCF_VERSIONS = [*VCF_VERSIONS, "VCFv4.4", "VCFv4.5"]
+BCFTOOLS_BINARY_INPUT = {"vcf_qc", "normalize", "filter", "variant_convert"}
 
 
 def probe(path):
@@ -345,7 +347,7 @@ def contract(task, field):
         c.update(
             formats=["VCF", "BCF", "BAM", "CRAM", "TEXT"],
             compression=TEXT_PACKS + ["zip"],
-            versions=VCF_VERSIONS
+            versions=HTSLIB_VCF_VERSIONS
             + ["BCF 2.2", "BAM 1", "CRAM 2.1", "CRAM 3.0", "CRAM 3.1"],
         )
     else:
@@ -356,20 +358,14 @@ def contract(task, field):
             role in ("vcf", "multi", "phased", "phased_multi", "normalized", "sv")
             or tid == "truvari"
         ):
+            bcf_input = tid in BCFTOOLS_BINARY_INPUT
+            versions = (
+                HTSLIB_VCF_VERSIONS if bcf_input or tid == "merge" else VCF_VERSIONS
+            )
             c.update(
-                formats=["VCF"]
-                + (
-                    ["BCF"]
-                    if tid in ("vcf_qc", "normalize", "filter", "variant_convert")
-                    else []
-                ),
+                formats=["VCF", "BCF"] if bcf_input else ["VCF"],
                 compression=TEXT_PACKS,
-                versions=VCF_VERSIONS
-                + (
-                    ["BCF 2.2"]
-                    if tid in ("vcf_qc", "normalize", "filter", "variant_convert")
-                    else []
-                ),
+                versions=[*versions, "BCF 2.2"] if bcf_input else versions,
             )
             if tid == "pca":
                 c["formats"].append("PGEN")

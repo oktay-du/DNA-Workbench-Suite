@@ -108,6 +108,16 @@ def get(url, limit=30_000_000):
         return data
 
 
+def checked_assets(folder, assets):
+    for relative, expected in assets.items():
+        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            return False
+        path = security_paths.contained(folder, relative)
+        if not path.is_file() or digest(path) != expected:
+            return False
+    return True
+
+
 def installed(tool):
     item = LOCK.get(tool)
     if item is None:
@@ -121,15 +131,7 @@ def installed(tool):
         assets = manifest.get("files")
         if not isinstance(assets, dict) or item["entry"] not in assets:
             return False
-        for relative, expected in assets.items():
-            if not isinstance(expected, str) or not re.fullmatch(
-                r"[0-9a-f]{64}", expected
-            ):
-                return False
-            path = security_paths.contained(folder, relative)
-            if not path.is_file() or digest(path) != expected:
-                return False
-        return True
+        return checked_assets(folder, assets | item.get("required_sha256", {}))
     except (OSError, ValueError, RecursionError):
         return False
 
@@ -489,6 +491,10 @@ def _install(tool, item, dest):
             if not entry.is_file():
                 raise ValueError(
                     "Viewer archive is missing its entry point: " + item["entry"]
+                )
+            if not checked_assets(stage, item.get("required_sha256", {})):
+                raise ValueError(
+                    "Viewer archive contains an invalid entry point or decoder asset."
                 )
             files = {item["entry"]: digest(entry)}
             targets = [

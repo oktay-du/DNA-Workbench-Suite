@@ -127,6 +127,22 @@ class Contracts(unittest.TestCase):
         self.assertFalse(r["accepted"])
         self.assertIn("validate_format_version", r["remedies"])
 
+    def test_htslib_tasks_accept_vcf_44_and_45(self):
+        path = self.root / "sample.vcf"
+        for version in ("4.4", "4.5"):
+            path.write_bytes(self.vcf(version))
+            for task, field in (
+                ("inspect", "file"),
+                ("vcf_qc", "vcf"),
+                ("filter", "vcf"),
+                ("normalize", "vcf"),
+                ("variant_convert", "vcf"),
+                ("merge", "files"),
+            ):
+                with self.subTest(version=version, task=task):
+                    self.assertTrue(self.gate(task, field, path)["accepted"])
+            self.assertFalse(self.gate("pharmcat", "vcf", path)["accepted"])
+
     def test_truncated_gzip_and_fake_extension_fail(self):
         p = self.root / "broken.vcf.gz"
         p.write_bytes(gzip.compress(self.vcf())[:-8])

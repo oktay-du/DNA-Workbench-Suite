@@ -20,7 +20,17 @@
     "version": "4.3.0",
     "url": "https://github.com/GMOD/jbrowse-components/releases/download/v4.3.0/jbrowse-web-v4.3.0.zip",
     "sha256": "a9d42417102ee088a1cbf85c6d857c1065d66984ea6c56f3115ef9dd56d76702",
-    "entry": "index.html"
+    "entry": "index.html",
+    "required_sha256": {
+      "index.html": "1c8580a4ec8c9f1335dc0e17d985d3f54cbdf283368eb6b7db40dbc97d7e7671",
+      "static/js/main.de203b0d.js": "906fe9adeb2104e3c6f3794b041c4b1eb61104fa2d10da134d0f25a0a4e8df17",
+      "static/js/3778.2e2b3d09.chunk.js": "49ebb58d46d4d1fc72f6052e2782f863d62d9df1ed32f301a20b151dca42eabe",
+      "static/js/4526.dcfba79a.chunk.js": "df08b6075739fe9373ec05242b51c5e2e70b41b0a0d5baf5938886901d5144bb",
+      "static/js/5709.11251f17.chunk.js": "cb95865c6e2bc688ea97e5a6012986aa6657c675e1916b6343f7b2029313681e",
+      "static/js/6514.48beaae4.chunk.js": "2fbfb495152c6a6b2a9a95286e2d50ca9056767c7f5682eb3bea36c55e100825",
+      "static/js/8203.f4bc495c.chunk.js": "ea898e10f8f63ea99a4b82ec017ff519b87a982a092c1878275f7fb81821f454",
+      "static/js/9063.a9abace1.chunk.js": "e09f6cef42e6143966b8a19ebc99d2f7f203b5f392b7f15f895b2af3078ef4b5"
+    }
   },
   "pygenomeviz": {
     "kind": "pip",

@@ -24,6 +24,31 @@ class VisualToolTests(unittest.TestCase):
         self.assertIsNone(rows[0]["quality"])
         self.assertFalse(stats["limited"])
 
+    def test_jbrowse_cannot_be_ready_with_a_missing_or_damaged_decoder(self):
+        folder = self.root / "jbrowse"
+        folder.mkdir()
+        entry = folder / "index.html"
+        entry.write_bytes(b"entry")
+        decoder = folder / "decoder.js"
+        decoder.write_bytes(b"decoder")
+        lock = {
+            "jbrowse": {
+                "version": "fixture",
+                "entry": entry.name,
+                "required_sha256": {decoder.name: vis.digest(decoder)},
+            }
+        }
+        # Older installations only recorded index.html in their receipt.
+        (folder / "installation.json").write_text(
+            json.dumps({"version": "fixture", "files": {entry.name: vis.digest(entry)}})
+        )
+        with patch.multiple(vis, BASE=self.root, LOCK=lock):
+            self.assertTrue(vis.installed("jbrowse"))
+            decoder.unlink()
+            self.assertFalse(vis.installed("jbrowse"))
+            decoder.write_bytes(b"damaged")
+            self.assertFalse(vis.installed("jbrowse"))
+
     def test_plot_limits_visible(self):
         rows, stats = vis.records(self.p, "1", 1, 30, 1)
         self.assertTrue(stats["limited"])
