@@ -1426,8 +1426,10 @@ class Job:
                 "116",
                 "--assembly",
                 "GRCh38",
+                "--format",
+                "vcf",
                 "--input_file",
-                self.p("vcf"),
+                "STDIN",
                 "--output_file",
                 self.o("vep_annotation.vcf"),
                 "--vcf",
@@ -1436,6 +1438,13 @@ class Job:
                 "--no_stats",
                 thread_options=("--fork", heavy_workers),
             )
+            # Feed native VEP through standard input so its legacy compressed-file
+            # handler never interprets the selected filename.
+            variants = Q(self.p("vcf"))
+            if gzip_suffix(v["vcf"]):
+                lines[-1] = "gzip -dc -- " + variants + " | " + lines[-1]
+            else:
+                lines[-1] += " < " + variants
         elif a == "pharmcat":
             if v["build"] != "GRCh38":
                 raise ValueError("PharmCAT requires the appropriate GRCh38-VCF.")

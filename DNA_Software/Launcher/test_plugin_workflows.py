@@ -95,6 +95,20 @@ class PluginWorkflowTests(unittest.TestCase):
         finally:
             job.log_handle.close()
 
+    def test_native_vep_passes_a_quoted_input_stream_and_explicit_vcf_format(self):
+        variants = self.root / "O'Reilly sample.vcf.gz"
+        variants.write_bytes(gzip.compress(b"##fileformat=VCFv4.2\n"))
+        job = self.job("vep", {"vcf": str(variants), "build": "GRCh38"})
+        try:
+            script = job.shell()
+            self.assertIn("--format vcf --input_file STDIN", script)
+            self.assertIn(
+                "gzip -dc -- " + engine.Q(engine.linux(variants)) + " | vep ", script
+            )
+            self.assertIn("set -euo pipefail", script)
+        finally:
+            job.log_handle.close()
+
     def test_sv_comparison_checks_both_builds_before_comparison(self):
         job = self.job(
             "truvari",
