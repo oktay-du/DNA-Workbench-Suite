@@ -4,6 +4,7 @@ import security_paths
 Bounded header probes never certify a complete file or biological identity.
 """
 from pathlib import Path
+from contextlib import ExitStack
 import bz2, lzma, re, zipfile
 import fast_gzip as gzip
 
@@ -100,6 +101,65 @@ def sequence_format(path):
     if name.endswith((".vcf", ".vcf.gz", ".vcf.bgz")):
         return "VCF"
     return {".bam": "BAM", ".cram": "CRAM", ".bcf": "BCF"}.get(candidate.suffix.lower())
+
+
+def check_fastq_mates(read1, read2):
+    """Check ordinary paired-end naming on a bounded prefix before starting a job."""
+
+    def read_name(stream):
+        limit = 1024 * 1024
+        header = stream.readline(limit)
+        if not header:
+            return None
+        sequence, separator, quality = (stream.readline(limit) for _ in range(3))
+        fields = header[1:].split(None, 1)
+        if (
+            not header.startswith(b"@")
+            or not fields
+            or not separator.startswith(b"+")
+            or not sequence.strip()
+            or len(sequence.rstrip(b"\r\n")) != len(quality.rstrip(b"\r\n"))
+            or any(
+                len(line) == limit for line in (header, sequence, separator, quality)
+            )
+        ):
+            raise ValueError("The paired FASTQ prefix contains an incomplete record.")
+        name = fields[0]
+        if name.endswith((b"/1", b"/2")):
+            return name[:-2], name[-1:]
+        if len(fields) == 2 and fields[1].startswith((b"1:", b"2:")):
+            return name, fields[1][:1]
+        return name, b""
+
+    with ExitStack() as stack:
+        streams = []
+        for path in (read1, read2):
+            source = stack.enter_context(security_paths.input_file(path).open("rb"))
+            signature = source.read(2)
+            source.seek(0)
+            streams.append(
+                stack.enter_context(gzip.GzipFile(fileobj=source))
+                if signature == b"\x1f\x8b"
+                else source
+            )
+        for index in range(1, 129):
+            left, right = map(read_name, streams)
+            if left is None or right is None:
+                if left != right:
+                    raise ValueError(
+                        "The FASTQ mates contain different numbers of reads."
+                    )
+                break
+            first, mate1 = left
+            second, mate2 = right
+            if mate1 == b"2" or mate2 == b"1":
+                raise ValueError(
+                    f"FASTQ R1 and R2 mate labels disagree at read {index}."
+                )
+            if mate1 and mate2 and first != second:
+                raise ValueError(
+                    f"FASTQ R1 and R2 contain different read IDs at pair {index}."
+                )
 
 
 def contract(task, field):

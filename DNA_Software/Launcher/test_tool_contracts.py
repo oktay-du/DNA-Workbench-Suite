@@ -372,6 +372,25 @@ class Contracts(unittest.TestCase):
         variants.write_bytes(bgzf(self.vcf()) + bgzf(b""))
         self.assertNotIn("repack_gzip_as_bgzf", job.shell())
 
+    def test_fastq_pair_preflight_detects_swapped_and_unrelated_reads(self):
+        first = self.root / "read1.fastq"
+        second = self.root / "read2.fastq.gz"
+        first.write_bytes(b"@example 1:N:0:1\nACGT\n+\nIIII\n")
+        read2 = b"\nACGT\n+\nIIII\n"
+        for header, diagnostic in (
+            (b"@example/2", None),
+            (b"@unrelated/2", "different read IDs"),
+            (b"@example/1", "mate labels disagree"),
+            (b"@export_with_custom_unnumbered_identifier", None),
+        ):
+            with self.subTest(header=header):
+                second.write_bytes(gzip.compress(header + read2))
+                if diagnostic:
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        c.check_fastq_mates(first, second)
+                else:
+                    c.check_fastq_mates(first, second)
+
     def test_sarek_writes_schema_compatible_samplesheet(self):
         import csv
         import engine

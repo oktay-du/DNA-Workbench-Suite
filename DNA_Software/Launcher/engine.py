@@ -586,11 +586,6 @@ class Job:
                     if f["kind"] == "file" and not Path(p).is_file():
                         raise ValueError("Select a file:" + str(p))
 
-        if self.task["action"] in {"fastq_qc", "fastq_report", "sarek"} and self.v.get(
-            "r2"
-        ):
-            if Path(self.v["r1"]).samefile(self.v["r2"]):
-                raise ValueError("Read 1 and read 2 must be different files.")
         import tool_contracts, workflow_sources
 
         for field in self.task["fields"]:
@@ -603,6 +598,12 @@ class Job:
                 gate = tool_contracts.evaluate(self.task, field, path, meta)
                 if not gate["accepted"]:
                     raise ValueError(field["label"] + ": " + "; ".join(gate["issues"]))
+        if self.task["action"] in {"fastq_qc", "fastq_report", "sarek"} and self.v.get(
+            "r2"
+        ):
+            if Path(self.v["r1"]).samefile(self.v["r2"]):
+                raise ValueError("Read 1 and read 2 must be different files.")
+            tool_contracts.check_fastq_mates(self.v["r1"], self.v["r2"])
         if self.task["action"] == "beagle" and self.v.get("refpanel"):
             from linux_helpers import detected_build
 
