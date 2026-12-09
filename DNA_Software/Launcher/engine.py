@@ -265,25 +265,40 @@ def verify_truvari_report(path):
 
 
 def verify_vep_report(path):
+    columns = [b"#CHROM", b"POS", b"ID", b"REF", b"ALT", b"QUAL", b"FILTER", b"INFO"]
+    remaining = 16 * 1024 * 1024
+    has_consequences = False
     try:
         with path.open("rb") as stream:
-            header = stream.read(1024 * 1024).splitlines()
+            version = stream.readline(4096)
+            if not version.startswith(b"##fileformat=VCFv"):
+                raise RuntimeError("Ensembl VEP did not produce a VCF annotation.")
+            remaining -= len(version)
+            while remaining > 0:
+                line = stream.readline(remaining + 1)
+                if not line:
+                    break
+                remaining -= len(line)
+                if remaining < 0:
+                    break
+                if line.startswith(b"##INFO=<ID=CSQ,"):
+                    has_consequences = True
+                if line.startswith(b"#CHROM"):
+                    if line.rstrip(b"\r\n").split(b"\t", 8)[:8] != columns:
+                        raise RuntimeError(
+                            "Ensembl VEP produced an incomplete VCF column header."
+                        )
+                    if not has_consequences:
+                        raise RuntimeError(
+                            "Ensembl VEP output is missing the CSQ annotation header."
+                        )
+                    return
+                if not line.startswith(b"#"):
+                    break
     except OSError as error:
         raise RuntimeError(
             "Ensembl VEP did not produce a readable annotation."
         ) from error
-    if not header or not header[0].startswith(b"##fileformat=VCF"):
-        raise RuntimeError("Ensembl VEP did not produce a VCF annotation.")
-    has_consequences = False
-    for line in header[1:]:
-        if line.startswith(b"##INFO=<ID=CSQ,"):
-            has_consequences = True
-        if line.startswith(b"#CHROM\t"):
-            if not has_consequences:
-                raise RuntimeError(
-                    "Ensembl VEP output is missing the CSQ annotation header."
-                )
-            return
     raise RuntimeError("Ensembl VEP output is missing the VCF column header.")
 
 

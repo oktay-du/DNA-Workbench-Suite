@@ -1400,6 +1400,20 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "VCF column header"):
             verify_vep_report(variants)
 
+    def test_vep_validates_large_headers_and_rejects_partial_columns(self):
+        from engine import verify_vep_report
+
+        path = self.root / "annotation.vcf"
+        header = b"##fileformat=VCFv4.2\n##INFO=<ID=CSQ,Number=.,Type=String>\n"
+        long_metadata = (b"##description=" + b"A" * 1024 + b"\n") * 1100
+        path.write_bytes(
+            header + long_metadata + b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        )
+        verify_vep_report(path)
+        path.write_bytes(header + b"#CHROM\tPOS")
+        with self.assertRaisesRegex(RuntimeError, "incomplete VCF column header"):
+            verify_vep_report(path)
+
     def test_kiri_opencravat_checks_module_data_and_keeps_reports(self):
         import sqlite3
         from contextlib import closing
