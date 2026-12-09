@@ -210,6 +210,30 @@ def optional_variant_index(path, workers):
     )
 
 
+def tabix_index_sorted_variants(path, workers):
+    """Keep the fast index path and sort only when HTSlib rejects record order."""
+    source = Q(path)
+    index = f"bcftools index --threads {workers} -ft"
+    return "\n".join(
+        [
+            "(",
+            "  stage=$(mktemp -d ./bcftools-index.XXXXXX) || exit 1",
+            "  trap 'rm -rf -- \"$stage\"' EXIT",
+            f'  if LC_ALL=C {index} {source} 2> "$stage/index.log"; then exit 0; fi',
+            '  cat "$stage/index.log" >&2',
+            "  grep -Eq 'Unsorted positions|Chromosome blocks not continuous' "
+            '"$stage/index.log" || exit 1',
+            "  printf '%s\\n' 'Sorting variants to create a usable Tabix index.' >&2",
+            '  bcftools sort -m 256M -Oz -o "$stage/sorted.vcf.gz" '
+            f'-T "$stage/sort.XXXXXX" {source} || exit 1',
+            f'  {index} "$stage/sorted.vcf.gz" || exit 1',
+            f'  mv -f -- "$stage/sorted.vcf.gz" {source} && '
+            f'mv -f -- "$stage/sorted.vcf.gz.tbi" {Q(path + ".tbi")}',
+            ")",
+        ]
+    )
+
+
 def variant_filter_options(values):
     terms = []
     if values.get("pass_only") == "PASS only":
@@ -1092,7 +1116,11 @@ class Job:
                 self.o("normalisiert.vcf.gz"),
                 self.p("vcf"),
             )
-            cmd("bcftools", "index", "-ft", self.o("normalisiert.vcf.gz"))
+            lines.append(
+                tabix_index_sorted_variants(
+                    self.o("normalisiert.vcf.gz"), extra_threads
+                )
+            )
         elif a == "fastq_report":
             cmd(
                 "fastp",
@@ -1124,7 +1152,9 @@ class Job:
                 self.o("gefiltert.vcf.gz"),
                 self.p("vcf"),
             )
-            cmd("bcftools", "index", "-ft", self.o("gefiltert.vcf.gz"))
+            lines.append(
+                tabix_index_sorted_variants(self.o("gefiltert.vcf.gz"), extra_threads)
+            )
             lines.append(
                 "bcftools stats "
                 + Q(self.o("gefiltert.vcf.gz"))
@@ -2246,7 +2276,7 @@ class Job:
                 ]
             )
             command = (
-                f"{view} && bcftools index --threads {threads - 1} -ft gefiltert.vcf.gz "
+                f"{view} && {tabix_index_sorted_variants(names[0], threads - 1)} "
                 "&& bcftools stats gefiltert.vcf.gz > filter-statistics.txt"
             )
         elif action == "normalize":
@@ -2266,7 +2296,7 @@ class Job:
                 f"ln -s /reference {fasta} && samtools faidx {fasta} "
                 f"&& bcftools norm --threads {threads - 1} -f {fasta} "
                 "-m -any --check-ref e -Oz -o normalisiert.vcf.gz /input "
-                f"&& bcftools index --threads {threads - 1} -ft normalisiert.vcf.gz"
+                f"&& {tabix_index_sorted_variants(names[0], threads - 1)}"
             )
         elif action == "merge":
             from linux_helpers import check_build

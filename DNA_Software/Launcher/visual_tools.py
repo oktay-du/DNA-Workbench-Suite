@@ -877,22 +877,28 @@ def prepare(r):
     prefix = "/visual-run/" + job + "/"
     if tool in ("igvjs", "jbrowse"):
         alignment_format = p.suffix[1:].upper()
-        compressed_track = tool == "jbrowse" and p.name.lower().endswith(
-            COMPRESSED_TEXT_TRACKS
+        name = p.name.lower()
+        indexed_vcf = name.endswith((".vcf.gz", ".vcf.bgz"))
+        indexed_text = indexed_vcf or (
+            tool == "jbrowse" and name.endswith(COMPRESSED_TEXT_TRACKS)
         )
-        if alignment_format in ("BAM", "CRAM") or compressed_track:
+        if alignment_format in ("BAM", "CRAM") or indexed_text:
             from tool_contracts import probe
 
             header = probe(p)
-            if compressed_track and (
+            if indexed_text and (
                 header["compression"] != "bgzf" or header.get("header_error")
             ):
                 raise ValueError(
-                    "JBrowse requires a readable BGZF track for TBI or CSI."
+                    "Indexed tracks require readable BGZF data for TBI or CSI."
                 )
-            if not compressed_track and not (
-                header.get("format_version") or ""
-            ).startswith(alignment_format + " "):
+            if indexed_vcf and not (header.get("format_version") or "").startswith(
+                "VCFv"
+            ):
+                raise ValueError("The indexed track has no readable VCF header.")
+            if not indexed_text and not (header.get("format_version") or "").startswith(
+                alignment_format + " "
+            ):
                 raise ValueError(
                     f"The selected file does not have a readable {alignment_format} header."
                 )

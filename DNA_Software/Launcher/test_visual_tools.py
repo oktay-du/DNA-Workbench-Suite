@@ -292,6 +292,22 @@ class VisualToolTests(unittest.TestCase):
             self.assertEqual(track["adapter"][location], {"uri": "/track"})
             self.assertEqual(track["adapter"]["index"]["indexType"], index.upper())
 
+    def test_indexed_vcf_rejects_plain_gzip_and_unrelated_bgzf_in_both_viewers(self):
+        from test_fast_gzip import bgzf
+
+        path = self.root / "variants.vcf.gz"
+        with patch.object(vis, "installed", return_value=True):
+            for name in ("igvjs", "jbrowse"):
+                request = {"tool": name, "person": "Demo", "file": str(path)}
+                for content, diagnostic in (
+                    (gzip.compress(self.p.read_bytes()), "require readable BGZF"),
+                    (bgzf(b"other format\n") + bgzf(b""), "no readable VCF header"),
+                ):
+                    path.write_bytes(content)
+                    with self.subTest(tool=name, diagnostic=diagnostic):
+                        with self.assertRaisesRegex(ValueError, diagnostic):
+                            vis.prepare(request)
+
     def test_alignment_view_rejects_a_file_with_a_misleading_extension(self):
         runs = self.root / "runs"
         with (
