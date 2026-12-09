@@ -148,13 +148,7 @@
         }
       } else if (run.tool === "jbrowse") {
         const frame = document.createElement("iframe");
-        const query = new URLSearchParams({
-          config: location.origin + root + "config.json",
-          assembly: "local",
-          loc: `${run.region.chrom}:${run.region.start}-${run.region.end}`,
-          tracks: "selected",
-        });
-        frame.src = assetRoot + "/jbrowse/index.html?" + query;
+        frame.src = run.view_url;
         frame.title = "JBrowse";
         frame.style = "width:100%;height:650px;border:0";
         document.querySelector("#view").append(frame);

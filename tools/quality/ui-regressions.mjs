@@ -103,3 +103,46 @@ context.api = async () => ({ jobs: [] });
 await context.renderLocalJobs(true);
 assert.equal(nodes.has("job-detail"), false);
 console.log("Selected MultiQC owner, mounted report polling and job keyboard focus passed.");
+
+const viewer = readFileSync(
+  new URL("../../DNA_Software/Launcher/visual-viewer.html", import.meta.url),
+  "utf8"
+);
+const viewerScript = viewer.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+const viewUrl = "/tool-assets/jbrowse/index.html?config=%2Fvisual-run%2Ffixture%2Fconfig.json";
+for (const search of ["", "?native=1"]) {
+  const elements = new Map();
+  const document = {
+    createElement(tagName) {
+      assert.equal(tagName, "iframe");
+      return { style: {} };
+    },
+    documentElement: { dataset: {} },
+    querySelector(selector) {
+      if (!elements.has(selector))
+        elements.set(selector, {
+          append(child) {
+            this.child = child;
+          },
+        });
+      return elements.get(selector);
+    },
+  };
+  await vm.runInNewContext(`(async () => { ${viewerScript} })()`, {
+    document,
+    URLSearchParams,
+    location: { origin: "http://127.0.0.1:8000", search },
+    __RUN__: {
+      tool: "jbrowse",
+      version: "fixture",
+      person: "Synthetic",
+      id: "fixture",
+      region: { chrom: "chr1", start: 1, end: 100 },
+      note: "Fixture",
+      view_url: viewUrl,
+    },
+  });
+  assert.equal(document.documentElement.dataset.ready, "true");
+  assert.equal(elements.get("#view").child.src, viewUrl);
+}
+console.log("JBrowse uses same-origin assets and config in both desktop and web modes.");

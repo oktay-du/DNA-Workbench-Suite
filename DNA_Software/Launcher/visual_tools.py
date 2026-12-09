@@ -4,7 +4,7 @@ import durable_store, network_io, security_paths
 from pathlib import Path
 from urllib.parse import urlparse, unquote, urlencode
 from html.parser import HTMLParser
-import base64, datetime, hashlib, math, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile
+import base64, datetime, hashlib, math, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile, zlib
 import fast_gzip as gzip
 import portable_json as json
 
@@ -14,6 +14,13 @@ BASE = ROOT / "DNA_Software/Windows/VisualTools"
 RUNS = ROOT / "Projects/Visualisierungen"
 CACHE = ROOT / "DNA_Software/UserData/Launcher/Visualization Catalogue"
 LOCK = json.loads((APP / "visual-packages.json").read_text(encoding="utf-8"))
+ASSET_CONTENT_TYPES = {
+    ".css": "text/css",
+    ".js": "text/javascript",
+    ".json": "application/json",
+    ".mjs": "text/javascript",
+    ".wasm": "application/wasm",
+}
 SOURCES = [
     "https://github.com/genome-spy/genome-spy",
     "https://github.com/topics/genome-visualization",
@@ -705,6 +712,35 @@ def track_index(path, selected):
     return None
 
 
+def validate_crai(path, cram_size):
+    """Check the first indexed slice without reading the whole index."""
+    try:
+        with path.open("rb") as source:
+            compressed = source.read(2) == b"\x1f\x8b"
+            source.seek(0)
+            if compressed:
+                with gzip.GzipFile(fileobj=source) as stream:
+                    line = stream.readline(512)
+            else:
+                line = source.readline(512)
+    except (OSError, EOFError, zlib.error) as error:
+        raise ValueError(
+            "The CRAI index is unreadable. Rebuild it for this CRAM."
+        ) from error
+    # A header-only CRAM can have an empty index even when both files are valid.
+    if not line:
+        return
+    if len(line) == 512 or not re.fullmatch(
+        rb"-?[0-9]+(?:\t[0-9]+){5}", line.rstrip(b"\r\n")
+    ):
+        raise ValueError("The selected CRAI is invalid. Rebuild it for this CRAM.")
+    _, _, _, container, offset, length = map(int, line.split(b"\t"))
+    if container < 26 or not length or container + offset + length > cram_size:
+        raise ValueError(
+            "The CRAI points outside this CRAM. Select its matching index."
+        )
+
+
 def file_revision(path):
     return stat_revision(Path(path).stat())
 
@@ -872,6 +908,8 @@ def prepare(r):
         chrom, start, end = region["chrom"], region["start"], region["end"]
         index = track_index(p, r.get("index", ""))
         if index:
+            if tool == "jbrowse" and alignment_format == "CRAM":
+                validate_crai(index, source[0])
             manifest["files"]["index"] = str(index.resolve())
         urls = {k: prefix + "file/" + k for k in manifest["files"]}
         urls["index_kind"] = index.suffix[1:].lower() if index else ""
@@ -1109,9 +1147,16 @@ def serve(handler, head=False):
                 return True
             code = 206
         handler.send_response(code)
+        content_type = (
+            ASSET_CONTENT_TYPES.get(p.suffix.lower())
+            if parts[0] == "tool-assets"
+            else None
+        )
         handler.send_header(
             "Content-Type",
-            mimetypes.guess_type(p.name)[0] or "application/octet-stream",
+            content_type
+            or mimetypes.guess_type(p.name)[0]
+            or "application/octet-stream",
         )
         handler.send_header("Content-Length", str(max(0, last - first + 1)))
         handler.send_header("Accept-Ranges", "bytes")

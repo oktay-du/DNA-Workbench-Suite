@@ -1,4 +1,4 @@
-import json, tempfile, threading, unittest, urllib.request, urllib.error
+import gzip, json, tempfile, threading, unittest, urllib.request, urllib.error
 from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -389,6 +389,25 @@ class VisualToolTests(unittest.TestCase):
         self.assertIn("exact reference FASTA", manifest["note"])
         self.assertIn("does not verify the reference checksum", manifest["note"])
 
+    def test_jbrowse_distinguishes_empty_cram_index_from_corrupt_or_unmatched_index(
+        self,
+    ):
+        index = self.root / "reads.crai"
+        for data in (b"", b"0\t1\t10\t30\t5\t20\n", b"-1\t0\t0\t30\t5\t20"):
+            for content in (data, gzip.compress(data)):
+                with self.subTest(data=data, compressed=content != data):
+                    index.write_bytes(content)
+                    vis.validate_crai(index, 100)
+        for data, message in (
+            (b"BAI\x01", "invalid"),
+            (b"0\t1\t10\t90\t5\t20\n", "outside"),
+            (b"\x1f\x8b\x08", "unreadable"),
+        ):
+            with self.subTest(data=data):
+                index.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, message):
+                    vis.validate_crai(index, 100)
+
     def test_reference_window_checks_bounds_and_preserves_exact_names(self):
         index = self.root / "fixture.fa.fai"
         index.write_bytes(
@@ -452,6 +471,25 @@ class VisualToolTests(unittest.TestCase):
                 if tool == "jbrowse":
                     expected.extend(["blob:", "data:"])
                 self.assertEqual(connect.split(), expected)
+
+    def test_jbrowse_script_and_wasm_content_types_do_not_depend_on_the_os(self):
+        folder = self.root / "jbrowse"
+        folder.mkdir()
+        for name, content_type in (
+            ("worker.js", "text/javascript"),
+            ("decoder.wasm", "application/wasm"),
+        ):
+            with self.subTest(name=name):
+                (folder / name).write_bytes(b"")
+                handler = Mock(path=f"/tool-assets/jbrowse/{name}", headers={})
+                with (
+                    patch.object(vis, "BASE", self.root),
+                    patch.object(
+                        vis.mimetypes, "guess_type", return_value=(None, None)
+                    ),
+                ):
+                    self.assertTrue(vis.serve(handler))
+                handler.send_header.assert_any_call("Content-Type", content_type)
 
     def test_private_files_range_head_and_traversal(self):
         job = "a" * 32
