@@ -170,11 +170,34 @@
         frame.src = run.view_url;
         frame.title = "JBrowse";
         frame.style = "width:100%;height:650px;border:0";
+        const status = document.querySelector("#status");
+        status.textContent = "Opening the local JBrowse page …";
+        const wait = setTimeout(() => {
+          status.textContent = "JBrowse is taking longer than expected to open.";
+        }, 15000);
+        frame.addEventListener(
+          "load",
+          () => {
+            clearTimeout(wait);
+            if (!frame.contentDocument?.getElementById("root")) {
+              status.textContent = "The local JBrowse page could not be opened.";
+              document.documentElement.dataset.error = "JBrowse unavailable";
+              return;
+            }
+            status.textContent =
+              "JBrowse page open. Track loading and errors appear in the viewer.";
+            document.documentElement.dataset.ready = "true";
+          },
+          { once: true }
+        );
         document.querySelector("#view").append(frame);
+        // The iframe loads asynchronously. The common success state would be premature.
       }
-      document.querySelector("#status").textContent =
-        "View loaded · Files and libraries are deployed locally.";
-      document.documentElement.dataset.ready = "true";
+      if (run.tool !== "jbrowse") {
+        document.querySelector("#status").textContent =
+          "View loaded · Files and libraries are deployed locally.";
+        document.documentElement.dataset.ready = "true";
+      }
     } catch (error) {
       document.querySelector("#status").textContent = "View could not be loaded.";
       document.querySelector("#view").className = "error";

@@ -110,12 +110,26 @@ const viewer = readFileSync(
 );
 const viewerScript = viewer.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const viewUrl = "/tool-assets/jbrowse/index.html?config=%2Fvisual-run%2Ffixture%2Fconfig.json";
-for (const search of ["", "?native=1"]) {
+for (const [search, hasRoot] of [
+  ["", true],
+  ["?native=1", true],
+  ["?native=1", false],
+]) {
   const elements = new Map();
+  let onLoad;
+  let onDelay;
   const document = {
     createElement(tagName) {
       assert.equal(tagName, "iframe");
-      return { style: {} };
+      return {
+        style: {},
+        contentDocument: { getElementById: (id) => id === "root" && hasRoot },
+        addEventListener(event, callback, options) {
+          assert.equal(event, "load");
+          assert.equal(options.once, true);
+          onLoad = callback;
+        },
+      };
     },
     documentElement: { dataset: {} },
     querySelector(selector) {
@@ -131,6 +145,13 @@ for (const search of ["", "?native=1"]) {
   await vm.runInNewContext(`(async () => { ${viewerScript} })()`, {
     document,
     URLSearchParams,
+    setTimeout(callback) {
+      onDelay = callback;
+      return 1;
+    },
+    clearTimeout(id) {
+      assert.equal(id, 1);
+    },
     location: { origin: "http://127.0.0.1:8000", search },
     __RUN__: {
       tool: "jbrowse",
@@ -142,10 +163,21 @@ for (const search of ["", "?native=1"]) {
       view_url: viewUrl,
     },
   });
-  assert.equal(document.documentElement.dataset.ready, "true");
+  assert.equal(document.documentElement.dataset.ready, undefined);
+  assert.match(elements.get("#status").textContent, /Opening/);
   assert.equal(elements.get("#view").child.src, viewUrl);
+  onDelay();
+  assert.match(elements.get("#status").textContent, /taking longer/);
+  onLoad();
+  if (hasRoot) {
+    assert.equal(document.documentElement.dataset.ready, "true");
+    assert.match(elements.get("#status").textContent, /Track loading/);
+  } else {
+    assert.equal(document.documentElement.dataset.ready, undefined);
+    assert.equal(document.documentElement.dataset.error, "JBrowse unavailable");
+  }
 }
-console.log("JBrowse uses same-origin assets and config in both desktop and web modes.");
+console.log("JBrowse uses same-origin assets and reports delayed or failed frame loading.");
 
 const viewerAst = require("espree").parse(viewerScript, {
   ecmaVersion: "latest",

@@ -455,12 +455,26 @@ class VisualToolTests(unittest.TestCase):
         self.assertEqual(track["type"], "FeatureTrack")
         self.assertEqual(track["displays"][0]["type"], "LinearBasicDisplay")
 
+    def test_jbrowse_rejects_an_unsupported_cram_before_starting_the_viewer(self):
+        cram = self.root / "reads.cram"
+        request = {"tool": "jbrowse", "person": "Synthetic", "file": str(cram)}
+        with patch.object(vis, "installed", return_value=True):
+            for content, diagnostic in (
+                (b"CRAM\x03\x01", "truncated header"),
+                (gzip.compress(b"CRAM\x03\x01" + bytes(20)), "extra compression"),
+                (b"CRAM\x04\x00" + bytes(20), "does not support CRAM 4.0"),
+            ):
+                cram.write_bytes(content)
+                with self.subTest(diagnostic=diagnostic):
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        vis.prepare(request)
+
     def test_jbrowse_cram_preparation_explains_the_reference_requirement(self):
         fasta = self.root / "fixture.fa"
         fasta.write_bytes(b">chr1\nAAAA\n")
         Path(str(fasta) + ".fai").write_text("chr1\t4\t6\t4\t5\n")
         cram = self.root / "reads.cram"
-        cram.write_bytes(b"CRAM\x03\x00")
+        cram.write_bytes(b"CRAM\x03\x00" + bytes(20))
         Path(str(cram) + ".crai").touch()
         with (
             patch.object(vis, "RUNS", self.root / "runs"),

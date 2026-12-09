@@ -952,6 +952,17 @@ def prepare(r):
                 raise ValueError(
                     f"The selected file does not have a readable {alignment_format} header."
                 )
+            if alignment_format == "CRAM":
+                if header["compression"] != "none" or source[0] < 26:
+                    raise ValueError(
+                        "A viewer needs the original CRAM, without an extra compression layer or a truncated header."
+                    )
+                if tool == "jbrowse" and not header["format_version"].startswith(
+                    ("CRAM 2.", "CRAM 3.")
+                ):
+                    raise ValueError(
+                        f"JBrowse does not support {header['format_version']}. Use CRAM 2 or 3 for this viewer."
+                    )
         if tool == "jbrowse" and alignment_format == "CRAM":
             manifest["note"] += (
                 " Use the exact reference FASTA used to encode this CRAM. "
