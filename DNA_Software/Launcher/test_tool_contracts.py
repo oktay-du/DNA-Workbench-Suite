@@ -20,6 +20,7 @@ class Contracts(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        self.enterContext(patch("engine.container_cpu_threads", return_value=2))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -398,6 +399,8 @@ class Contracts(unittest.TestCase):
         Path(job.v["r2"]).write_bytes(raw)
 
         def run(args, **kwargs):
+            self.assertEqual(args[args.index("--cpus") + 1], "2")
+            self.assertIn("--thread 2", args[-1])
             self.assertIn("--in1 /read1.gz", args[-1])
             self.assertIn("--in2 /read2", args[-1])
             self.assertTrue(any("target=/read1.gz,readonly" in arg for arg in args))

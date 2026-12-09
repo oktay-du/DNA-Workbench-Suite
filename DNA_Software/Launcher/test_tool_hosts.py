@@ -15,6 +15,29 @@ import system_tools
 
 
 class ToolHostTests(unittest.TestCase):
+    def test_container_cpu_budget_uses_the_local_vm_limit_when_available(self):
+        from engine import container_cpu_threads
+        from subprocess import TimeoutExpired
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        prefix = ["docker", "--host", "npipe:////./pipe/kiri"]
+        env = {"Path": "fixture"}
+        with (
+            patch("engine.hardware.cpu_threads", return_value=8),
+            patch("engine.subprocess.run") as run,
+        ):
+            for reported, expected in (("2", 2), ("32", 8), ("0", 8), ("unknown", 8)):
+                run.return_value = SimpleNamespace(stdout=reported)
+                with self.subTest(reported=reported):
+                    self.assertEqual(container_cpu_threads(prefix, env), expected)
+            self.assertEqual(
+                run.call_args.args[0], [*prefix, "info", "--format", "{{.NCPU}}"]
+            )
+            self.assertEqual(run.call_args.kwargs["env"], env)
+            run.side_effect = TimeoutExpired(prefix, 3)
+            self.assertEqual(container_cpu_threads(prefix, env), 8)
+
     def test_every_pin_has_one_decision(self):
         rows = tool_hosts.rows()
         items = tool_hosts.json.loads(tool_hosts.LOCK.read_text(encoding="utf-8"))[

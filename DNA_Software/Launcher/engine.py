@@ -86,6 +86,24 @@ def verify_fastp_report(path):
         )
 
 
+def container_cpu_threads(prefix, env):
+    budget = hardware.cpu_threads()
+    try:
+        info = subprocess.run(
+            [*prefix, "info", "--format", "{{.NCPU}}"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        guest = int(info.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return budget
+    return min(budget, guest) if guest > 0 else budget
+
+
 def vcf_mount(stem, source):
     return stem + (".vcf.gz" if source.lower().endswith((".gz", ".bgz")) else ".vcf")
 
@@ -1571,18 +1589,7 @@ class Job:
 
         prefix, env, container_platform, image = route
         action = self.task["action"]
-        threads = hardware.cpu_threads()
-        if gpu:
-            info = subprocess.run(
-                [*prefix, "info", "--format", "{{.NCPU}}"],
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            threads = min(threads, max(1, int(info.stdout.strip())))
+        threads = container_cpu_threads(prefix, env)
         directories = []
         file_mounts = []
         if action == "variant_convert":
