@@ -1055,16 +1055,16 @@ class Contracts(unittest.TestCase):
         prefixed = self.vcf().replace(b"\n1\t", b"\nchr1\t")
         Path(job.v["vcf"]).write_bytes(gzip.compress(prefixed))
         Path(job.v["refpanel"]).write_bytes(prefixed)
-        Path(job.v["map"]).write_bytes(b"chr1 rs1 0.1 1\n")
+        Path(job.v["map"]).write_bytes(gzip.compress(b"chr1 rs1 0.1 1\n"))
 
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
             self.assertIn("gt=/input.vcf.gz", args[-1])
-            self.assertIn("map=/map", args[-1])
+            self.assertIn("map=/map.gz", args[-1])
             self.assertIn("chrom=chr1", args[-1])
             self.assertIn("ref=/panel.vcf", args[-1])
             self.assertIn("impute=false", args[-1])
-            for target in ("/input.vcf.gz", "/map", "/panel.vcf"):
+            for target in ("/input.vcf.gz", "/map.gz", "/panel.vcf"):
                 self.assertTrue(any(f"target={target},readonly" in arg for arg in args))
             stage = next(p for p in self.root.iterdir() if p.is_dir() and p != job.out)
             for name in ("phasiert.vcf.gz", "phasiert.log"):
@@ -1097,6 +1097,27 @@ class Contracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same chromosome names"):
             beagle_chromosome(values)
 
+    def test_hap_ibd_preflight_catches_missing_and_unphased_genotypes(self):
+        from engine import validate_hapibd_input
+
+        path = self.root / "fixture.vcf.bgz"
+        header = (
+            b"##fileformat=VCFv4.2\n"
+            b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSampleA\tSampleB\n"
+        )
+        prefix = b"chr1\t100\t.\tA\tG\t60\tPASS\t.\tGT:DP\t1|0:37\t"
+        path.write_bytes(gzip.compress(header + prefix + b"0|1:17\n"))
+        validate_hapibd_input(path, lambda: False)
+        with self.assertRaises(InterruptedError):
+            validate_hapibd_input(path, lambda: True)
+        for sample in (b"0/1:17", b"0|.:17", b".:17", b""):
+            with self.subTest(sample=sample):
+                path.write_bytes(gzip.compress(header + prefix + sample + b"\n"))
+                with self.assertRaisesRegex(
+                    ValueError, "phased, non-missing genotypes"
+                ):
+                    validate_hapibd_input(path, lambda: False)
+
     def test_kiri_hap_ibd_preserves_gzip_input_and_all_three_outputs(self):
         import engine
         from unittest.mock import patch
@@ -1111,13 +1132,16 @@ class Contracts(unittest.TestCase):
             "map": str(self.root / "chr1.map"),
         }
         Path(job.v["vcf"]).write_bytes(gzip.compress(self.vcf()))
+        Path(job.v["map"]).write_bytes(gzip.compress(b"chr1 rs1 0.1 1\n"))
         outputs = {"segmente.ibd.gz", "segmente.hbd.gz", "segmente.log"}
 
         def run(args, **kwargs):
             self.assertIn("--network=none", args)
-            self.assertIn("gt=/input.vcf.gz map=/map out=segmente nthreads=", args[-1])
+            self.assertIn(
+                "gt=/input.vcf.gz map=/map.gz out=segmente nthreads=", args[-1]
+            )
             self.assertEqual(args.count("--mount"), 3)
-            for target in ("/input.vcf.gz", "/map"):
+            for target in ("/input.vcf.gz", "/map.gz"):
                 self.assertTrue(any(f"target={target},readonly" in arg for arg in args))
             stage = next(p for p in self.root.iterdir() if p.is_dir() and p != job.out)
             for name in outputs - {"segmente.hbd.gz"}:

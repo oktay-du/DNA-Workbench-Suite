@@ -50,6 +50,9 @@ MULTIQC_OUTPUT = (
 )
 FASTP_REPORT_NAME = {"fastq_qc": "fastp.json", "fastq_report": "fastq_quality.json"}
 PCA_VARIANT_ID = "@:#:$r:$a"
+HAPIBD_GT_FIELDS = re.compile(
+    rb"(?:[0-9]+(?:\|[0-9]+)?(?::[^\t\r\n]*)?)(?:\t[0-9]+(?:\|[0-9]+)?(?::[^\t\r\n]*)?)*"
+)
 FASTQ_REPORT_ONLY = (
     "--disable_adapter_trimming",
     "--disable_quality_filtering",
@@ -104,6 +107,40 @@ def container_cpu_threads(prefix, env):
 
 def vcf_mount(stem, source):
     return stem + ".vcf" + gzip_suffix(source)
+
+
+def validate_hapibd_input(path, cancelled):
+    """Check the VCF before starting a tool whose input reader can hang on bad GT."""
+    opener = gzip.open if gzip_suffix(path) else open
+    limit = 16 * 1024 * 1024
+    samples = records = line_number = 0
+    with opener(path, "rb") as stream:
+        while line := stream.readline(limit + 1):
+            if len(line) > limit:
+                raise ValueError("A hap-IBD VCF record exceeds the supported size.")
+            if line_number % 4096 == 0 and cancelled():
+                raise InterruptedError("Order cancelled on request.")
+            line_number += 1
+            if line.startswith(b"#CHROM\t"):
+                samples = line.count(b"\t") - 8
+                continue
+            if line.startswith(b"#") or not line.strip():
+                continue
+            columns = line.rstrip(b"\r\n").split(b"\t", 9)
+            if samples < 1 or len(columns) != 10:
+                raise ValueError("hap-IBD requires a VCF with sample genotypes.")
+            gt_fields = columns[9]
+            if (
+                columns[8].split(b":", 1)[0] != b"GT"
+                or gt_fields.count(b"\t") + 1 != samples
+                or HAPIBD_GT_FIELDS.fullmatch(gt_fields) is None
+            ):
+                raise ValueError(
+                    f"hap-IBD requires phased, non-missing genotypes. Check variant record {records + 1}."
+                )
+            records += 1
+    if records == 0:
+        raise ValueError("The selected hap-IBD VCF contains no variant records.")
 
 
 def variant_contig(source, chromosome):
@@ -1267,19 +1304,23 @@ class Job:
         elif a == "beagle":
             cmd(
                 "beagle",
-                "gt=" + self.p("vcf"),
-                "map=" + self.p("map"),
+                "gt=" + named_input("vcf", ".vcf"),
+                "map=" + named_input("map", ".map"),
                 "chrom=" + beagle_chromosome(v),
                 "out=" + self.o("phasiert"),
                 "impute=false",
-                *(["ref=" + self.p("refpanel")] if v.get("refpanel") else []),
+                *(
+                    ["ref=" + named_input("refpanel", ".vcf")]
+                    if v.get("refpanel")
+                    else []
+                ),
                 thread_options=("nthreads=" + threads,),
             )
         elif a == "ibd":
             cmd(
                 "hap-ibd",
-                "gt=" + self.p("vcf"),
-                "map=" + self.p("map"),
+                "gt=" + named_input("vcf", ".vcf"),
+                "map=" + named_input("map", ".map"),
                 "out=" + self.o("segmente"),
                 thread_options=("nthreads=" + threads,),
             )
@@ -1725,14 +1766,15 @@ class Job:
         elif action == "beagle":
             chrom = beagle_chromosome(self.v)
             vcf = vcf_mount("/input", self.v["vcf"])
-            inputs = {"vcf": vcf, "map": "/map"}
+            map_path = "/map" + gzip_suffix(self.v["map"])
+            inputs = {"vcf": vcf, "map": map_path}
             command_args = [
                 "java",
                 "-Djava.io.tmpdir=/output",
                 "-jar",
                 "/opt/beagle/beagle.jar",
                 "gt=" + vcf,
-                "map=/map",
+                "map=" + map_path,
                 "chrom=" + chrom,
                 "out=phasiert",
                 "impute=false",
@@ -1746,11 +1788,12 @@ class Job:
             command = shlex.join(command_args)
         elif action == "ibd":
             vcf = vcf_mount("/input", self.v["vcf"])
-            inputs = {"vcf": vcf, "map": "/map"}
+            map_path = "/map" + gzip_suffix(self.v["map"])
+            inputs = {"vcf": vcf, "map": map_path}
             names = ["segmente.ibd.gz", "segmente.hbd.gz", "segmente.log"]
             command = (
                 "java -Djava.io.tmpdir=/output -jar /opt/hap-ibd/hap-ibd.jar "
-                f"gt={vcf} map=/map out=segmente nthreads={threads}"
+                f"gt={vcf} map={map_path} out=segmente nthreads={threads}"
             )
         elif action == "truvari":
             from linux_helpers import check_build
@@ -3239,6 +3282,11 @@ class Job:
             kiri = None
             kiri_pipeline = None
             action = self.task["action"]
+            if action == "ibd":
+                self.log("Checking hap-IBD input for phased, non-missing genotypes.")
+                validate_hapibd_input(
+                    self.v["vcf"], (self.folder / "abbrechen.request").exists
+                )
             gpu_route = windows_deepvariant_gpu() if action == "deepvariant" else None
             if os.name == "nt" and action in {"sarek", "pgs"}:
                 import on_demand
