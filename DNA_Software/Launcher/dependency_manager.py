@@ -9,6 +9,7 @@ from portable_paths import distro_name
 from pathlib import Path
 import datetime, hashlib, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, uuid
 from contextlib import nullcontext, suppress
+from concurrent.futures import ThreadPoolExecutor
 import fast_gzip as gzip
 import portable_json as json
 
@@ -232,31 +233,40 @@ def snapshot():
 
 def check_updates(ids, include_preview=False):
     selected = [i for i in all_items() if i["id"] in ids]
+    started = NOW()
     previous = load(STATE / "updates.json", {}).get("items", {})
-    repos = {}
-    results = {}
 
-    def one(item):
-        source = item.get("source", "")
+    def repository(item):
+        if item["id"] == "app":
+            return None
+        match = re.fullmatch(
+            r"https://github.com/([^/]+/[^/]+)/*", item.get("source", "")
+        )
+        return match[1].lower() if match else None
+
+    def one(item, repo, releases):
         old = previous.get(item["id"], {})
         r = {
             "id": item["id"],
-            "checked": NOW(),
+            "checked": started,
             "latest": item.get("version", "Unknown"),
         }
         try:
             if item["id"] == "app":
                 check_app(item, r, include_preview)
                 return item["id"], r
-            match = re.match(r"https://github.com/([^/]+/[^/]+)/*$", source)
-            if match:
-                repo = match[1]
-                if repo not in repos:
-                    with get(
-                        "https://api.github.com/repos/" + repo + "/releases/latest"
-                    ) as response:
-                        repos[repo] = json.load(response)
-                release = repos[repo]
+            if repo:
+                if repo not in releases:
+                    try:
+                        with get(
+                            "https://api.github.com/repos/" + repo + "/releases/latest"
+                        ) as response:
+                            releases[repo] = json.load(response)
+                    except (OSError, ValueError) as error:
+                        releases[repo] = error
+                release = releases[repo]
+                if isinstance(release, Exception):
+                    raise release
                 r.update(
                     latest=release["tag_name"],
                     release_url=release["html_url"],
@@ -301,10 +311,27 @@ def check_updates(ids, include_preview=False):
             r["status"] = "Online verification failed:" + str(e)
         return item["id"], r
 
-    # Sequential per repository avoids exhausting unauthenticated GitHub quotas.
+    # Check separate sources concurrently, but fetch a shared repository only once.
+    groups = {}
     for item in selected:
-        key, value = one(item)
-        results[key] = value
+        repo = repository(item)
+        key = ("repository", repo) if repo else ("item", item["id"])
+        groups.setdefault(key, []).append((item, repo))
+
+    def check_group(group):
+        releases = {}
+        return [one(item, repo, releases) for item, repo in group]
+
+    if len(groups) > 1:
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            found = dict(
+                row
+                for group in executor.map(check_group, groups.values())
+                for row in group
+            )
+    else:
+        found = dict(check_group(next(iter(groups.values()), ())))
+    results = {item["id"]: found[item["id"]] for item in selected}
     # Another check may have completed while these requests were in flight.
     update_state = STATE / "updates.json"
     with durable_store.lock_for(update_state):

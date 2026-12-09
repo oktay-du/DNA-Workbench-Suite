@@ -453,6 +453,46 @@ class DependencyTests(unittest.TestCase):
             result = dm.check_updates(["app"])["items"]["app"]
         self.assertIn("metadata exceeds", result["status"])
 
+    def test_checks_distinct_repositories_concurrently_in_catalog_order(self):
+        dm.LOCK["items"] = [
+            dict(self.item, id="first", source="https://github.com/Owner/Shared"),
+            dict(self.item, id="second", source="https://github.com/owner/other"),
+            dict(self.item, id="third", source="https://github.com/owner/shared/"),
+        ]
+        requests_started = threading.Barrier(2)
+
+        def fetch(url):
+            requests_started.wait(timeout=5)
+            return io.BytesIO(
+                json.dumps({"tag_name": "v99.0.0", "html_url": url}).encode()
+            )
+
+        with patch.object(dm, "get", side_effect=fetch) as get:
+            items = dm.check_updates(["third", "second", "first"])["items"]
+
+        self.assertEqual(list(items), ["first", "second", "third"])
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(
+            {row["status"] for row in items.values()}, {"Newer version available"}
+        )
+        self.assertEqual(items["first"]["release_url"], items["third"]["release_url"])
+
+    def test_failed_release_lookup_is_shared_by_packages_in_one_repository(self):
+        source = "https://github.com/owner/shared"
+        dm.LOCK["items"] = [
+            dict(self.item, id=key, source=source) for key in ["first", "second"]
+        ]
+
+        with patch.object(
+            dm, "get", side_effect=TimeoutError("synthetic timeout")
+        ) as get:
+            items = dm.check_updates(["first", "second"])["items"]
+
+        get.assert_called_once()
+        self.assertTrue(
+            all("synthetic timeout" in row["status"] for row in items.values())
+        )
+
     def test_overlapping_checks_merge_different_package_results(self):
         standby = threading.Event()
         go = threading.Event()
