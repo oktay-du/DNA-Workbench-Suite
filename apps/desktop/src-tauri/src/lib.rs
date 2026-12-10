@@ -158,14 +158,14 @@ fn find_control(
         let Ok(key) = path.canonicalize() else {
             continue;
         };
-        if !key.is_file() || !seen.insert(key) {
+        if !key.is_file() || !seen.insert(key.clone()) {
             continue;
         }
-        match load_control(&path).and_then(|info| {
+        match load_control(&key).and_then(|info| {
             verify(&info)?;
             Ok(info)
         }) {
-            Ok(info) => return Ok((path, info)),
+            Ok(info) => return Ok((key, info)),
             Err(error) => last = format!("{} ({})", error, path.display()),
         }
     }
@@ -173,27 +173,40 @@ fn find_control(
 }
 
 impl ControlSession {
-    fn resolve(&self) -> Result<InternalControl, String> {
-        let selected = self
-            .0
+    fn selected_path(&self) -> Result<Option<PathBuf>, String> {
+        self.0
             .lock()
-            .map_err(|_| "Workspace connection unavailable")?;
-        let path = selected
-            .as_ref()
+            .map(|selected| selected.clone())
+            .map_err(|_| "Workspace connection unavailable".into())
+    }
+
+    fn resolve(&self) -> Result<InternalControl, String> {
+        let path = self
+            .selected_path()?
             .ok_or("Connect to a local workspace first")?;
-        load_control(path)
+        load_control(&path)
     }
 
     fn connect(&self) -> Result<InternalControl, String> {
+        self.connect_using(verified_control)
+    }
+
+    fn connect_using(
+        &self,
+        verify: impl Fn(&InternalControl) -> Result<(), String>,
+    ) -> Result<InternalControl, String> {
+        let candidates = self
+            .selected_path()?
+            .map(|path| vec![path])
+            .unwrap_or_else(candidate_control_paths);
+        let (path, control) = find_control(candidates, verify)?;
         let mut selected = self
             .0
             .lock()
             .map_err(|_| "Workspace connection unavailable")?;
-        let candidates = selected
-            .as_ref()
-            .map(|path| vec![path.clone()])
-            .unwrap_or_else(candidate_control_paths);
-        let (path, control) = find_control(candidates, verified_control)?;
+        if selected.as_ref().is_some_and(|existing| existing != &path) {
+            return Err("Another local workspace was connected; reconnect to it".into());
+        }
         *selected = Some(path);
         Ok(control)
     }
@@ -453,7 +466,7 @@ mod tests {
             r#"{{"url":"http://127.0.0.1:9","token":"demo","instance":"live"}}"#
         )
         .unwrap();
-        let (_, control) = find_control(
+        let (path, control) = find_control(
             vec![old.path().to_owned(), live.path().to_owned()],
             |control| {
                 (control.instance == "live")
@@ -463,6 +476,29 @@ mod tests {
         )
         .unwrap();
         assert_eq!(control.instance, "live");
+        assert_eq!(path, live.path().canonicalize().unwrap());
+    }
+
+    #[test]
+    fn checking_the_workspace_does_not_hold_the_command_session_lock() {
+        let mut file = NamedTempFile::new().unwrap();
+        writeln!(
+            file,
+            r#"{{"url":"http://127.0.0.1:9","token":"demo","instance":"local"}}"#
+        )
+        .unwrap();
+        let path = file.path().canonicalize().unwrap();
+        let session = ControlSession::default();
+        *session.0.lock().unwrap() = Some(path.clone());
+        let control = session
+            .connect_using(|_| {
+                assert!(session.0.try_lock().is_ok());
+                assert_eq!(session.resolve().unwrap().instance, "local");
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(control.instance, "local");
+        assert_eq!(session.selected_path().unwrap(), Some(path));
     }
 
     #[test]
