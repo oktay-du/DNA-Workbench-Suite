@@ -91,7 +91,7 @@ def preview(r):
             "This tool needs explicit comparison/input roles; choose its individual files rather than a provider batch."
         )
     ids = set(r.get("source_ids", []))
-    rows = [x for x in source_store.listing(person) if x["id"] in ids]
+    rows = source_store.listing(person, file_ids=ids)
     if ids != {x["id"] for x in rows}:
         raise ValueError("Selected source ID is not part of this profile.")
     if not rows:
@@ -115,6 +115,22 @@ def preview(r):
     if len(roles) == 1:
         key, role = next(iter(roles.items()))
         f = next(f for f in spec["fields"] if f["key"] == key)
+        aliases_by_sha = {}
+        for row in rows:
+            aliases_by_sha.setdefault(row["sha256"], []).append(
+                {
+                    k: row.get(k)
+                    for k in (
+                        "id",
+                        "provider",
+                        "declared_version",
+                        "original_name",
+                        "sha256",
+                        "build",
+                        "created",
+                    )
+                }
+            )
         for row in rows:
             if not row["available"] or row["sha256"] in seen:
                 continue
@@ -136,22 +152,7 @@ def preview(r):
             gate = tool_inputs.prepare(
                 {"person": person, "task": task, "inputs": values, "phase": phase}
             )
-            aliases = [
-                {
-                    k: x.get(k)
-                    for k in (
-                        "id",
-                        "provider",
-                        "declared_version",
-                        "original_name",
-                        "sha256",
-                        "build",
-                        "created",
-                    )
-                }
-                for x in rows
-                if x["sha256"] == row["sha256"]
-            ]
+            aliases = aliases_by_sha[row["sha256"]]
             runs.append(
                 {
                     "source_ids": [a["id"] for a in aliases],
