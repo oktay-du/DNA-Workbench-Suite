@@ -447,7 +447,7 @@
     },
     {
       "path": "DNA_Software/Launcher/intake-ui.js",
-      "sha256": "e77160c37bfa101a1bbe82824d210ef64c4ce2bad2e9b21337366394e4c25442"
+      "sha256": "293932cc982189377bdb63c3d077bcc41b36f92897e5ca94742cdb78a7fa525d"
     },
     {
       "path": "DNA_Software/Launcher/test_batch_intake.py",
