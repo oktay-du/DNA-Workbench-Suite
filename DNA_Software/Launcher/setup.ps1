@@ -31,7 +31,7 @@ function Assert-DnaReferenceStorage {
  $reference=Join-Path $Root 'References'
  $link=Get-Item -LiteralPath $reference -Force -ErrorAction Stop
  $expected=[IO.Path]::GetFullPath([string]$config.target).TrimEnd([char]92)
- if($link.LinkType -ne 'Junction' -or @($link.Target).Count -ne 1){throw 'Shared reference junction missing; refusing a local copy.'}
+ if($link.LinkType -notin @('Junction', 'SymbolicLink') -or -not $link.PSIsContainer -or @($link.Target).Count -ne 1){throw 'Shared reference junction missing; refusing a local copy.'}
  $actual=[IO.Path]::GetFullPath([string](@($link.Target)[0])).TrimEnd([char]92)
  if(-not $actual.Equals($expected,[StringComparison]::OrdinalIgnoreCase) -or -not(Test-Path -LiteralPath $expected -PathType Container)){throw 'Shared reference target unavailable or changed; download stopped.'}
  return $expected
@@ -225,6 +225,7 @@ try{
   & $py (Join-Path $PSScriptRoot 'dependency_manager.py') install-foundation
   if($LASTEXITCODE-ne 0){throw "tool device not completely."}
  }
+ if($Mode-eq'References'){$null=Repair-DnaReferenceStorage $Root}
  if($Mode-in @('References','Sources')){$group=if($Mode-eq'References'){'references'}else{'sources'};foreach($item in $manifest.items|Where-Object group -eq $group){if($item.license_notice){State 'Ausgelassen' ($item.name+': '+$item.license_notice);continue};$null=Fetch $item}}
  State 'Complete' "Setup completed; optional tools remain selectable separately."
 }catch{State 'Failed' $_.Exception.Message;Write-Error $_;exit 1}

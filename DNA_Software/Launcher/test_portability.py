@@ -55,6 +55,124 @@ class PortableTests(unittest.TestCase):
         self.assertEqual(portable_paths.rebase(old, renamed), old)
         self.assertNotIn("sentinel", portable_json._CACHE)
 
+    def test_old_reference_drive_paths_follow_the_managed_store(self):
+        settings = self.root / "DNA_Software/UserData/Launcher/reference-location.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "target": "G:/Shared/References",
+                    "previous_targets": ["D:/Shared/References", "D:/Private"],
+                }
+            ),
+            encoding="utf-8",
+        )
+        expected = str(self.root / "References" / "build" / "sample.fa")
+        for path in (
+            "D:/Shared/References/build/sample.fa",
+            "/mnt/d/Shared/References/build/sample.fa",
+        ):
+            self.assertEqual(portable_paths.rebase(path, self.root, []), expected)
+        for path in (
+            "D:/Private/sample.fa",
+            "D:/Shared/References-other/sample.fa",
+            "D:/Shared/References/../sample.fa",
+        ):
+            self.assertEqual(portable_paths.rebase(path, self.root, []), path)
+
+    @unittest.skipUnless(os.name == "nt", "Requires Windows junctions")
+    def test_reference_repair_finds_the_marked_store_after_a_drive_change(self):
+        launcher = Path(__file__).resolve().with_name("Portable.ps1")
+        harness = self.base / "reference-repair.ps1"
+        harness.write_text(
+            r"""
+param([string]$Portable, [string]$Root)
+$ErrorActionPreference = 'Stop'
+. $Portable
+$target = Join-Path (Split-Path -Parent $Root) 'Shared References'
+$reference = Join-Path $Root 'References'
+$settings = Join-Path $Root 'DNA_Software/UserData/Launcher/reference-location.json'
+$null = New-Item -ItemType Directory -Path $target, (Split-Path -Parent $settings) -Force
+[IO.File]::WriteAllText((Join-Path $target 'test.txt'), 'synthetic')
+@{schema=1; target=$target} | ConvertTo-Json | Set-Content -LiteralPath $settings
+try {
+ $healthy = Repair-DnaReferenceStorage $Root
+ if (-not $healthy.repaired) { throw 'Missing junction was not created' }
+ $config = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+ if ($config.store_id -notmatch '^[0-9a-f]{32}$') { throw 'Store identifier was not persisted' }
+ [IO.Directory]::Delete($reference)
+ $unused = [string](([char[]]'ZYXWVUTSRQPONMLKJIHGFED' |
+  Where-Object { -not [IO.Directory]::Exists(([string]$_ + ':\')) } |
+  Select-Object -First 1))
+ if (-not $unused) { throw 'No unused synthetic drive letter' }
+ $previous = $unused + $target.Substring(1)
+ $config.target = $previous
+ $knownId = $config.store_id
+ $config.store_id = [Guid]::NewGuid().ToString('N')
+ $config | ConvertTo-Json | Set-Content -LiteralPath $settings
+ try {
+  $null = Repair-DnaReferenceStorage $Root
+  throw 'A path match without the known identifier was selected'
+ } catch {
+  if ($_.Exception.Message -notlike '*unavailable or ambiguous*') { throw }
+ }
+ if ([IO.Directory]::Exists($reference)) { throw 'A local store was created' }
+ $config.store_id = $knownId
+ $config | ConvertTo-Json | Set-Content -LiteralPath $settings
+ $moved = Repair-DnaReferenceStorage $Root
+ if ($moved.target -ne $target -or -not $moved.repaired) { throw 'Moved store was not found' }
+ $config = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+ if ($previous -notin $config.previous_targets) { throw 'Old path not remembered' }
+ if ((Repair-DnaReferenceStorage $Root).repaired) { throw 'Healthy mount was replaced' }
+ if ([IO.File]::ReadAllText((Join-Path $reference 'test.txt')) -ne 'synthetic') {
+  throw 'Reference access failed'
+ }
+ [IO.Directory]::Delete($reference)
+ $retired = Join-Path (Split-Path -Parent $Root) 'Retired fixture directory'
+ $null = New-Item -ItemType Directory -Path $retired
+ $null = New-Item -ItemType Junction -Path $reference -Value $retired
+ [IO.Directory]::Delete($retired)
+ if (-not (Repair-DnaReferenceStorage $Root).repaired) { throw 'Dangling junction was not repaired' }
+ [IO.Directory]::Delete($reference)
+ $null = New-Item -ItemType Directory -Path $reference
+ [IO.File]::WriteAllText((Join-Path $reference 'keep.txt'), 'preserved')
+ try {
+  $null = Repair-DnaReferenceStorage $Root
+  throw 'Real directory was accepted as an app-managed link'
+ } catch {
+  if ($_.Exception.Message -notlike '*existing References entry*') { throw }
+ }
+ if ([IO.File]::ReadAllText((Join-Path $reference 'keep.txt')) -ne 'preserved') {
+  throw 'Existing directory was modified'
+ }
+} finally {
+ $entry = Get-Item -LiteralPath $reference -Force -ErrorAction SilentlyContinue
+ if ($entry.LinkType -eq 'Junction') { [IO.Directory]::Delete($reference) }
+}
+""".lstrip(),
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [
+                str(
+                    Path(os.environ["SystemRoot"])
+                    / "System32/WindowsPowerShell/v1.0/powershell.exe"
+                ),
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(harness),
+                str(launcher),
+                str(self.root),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_move_records_old_location(self):
         portable_paths.configure(self.root)
         new = self.base / "Renamed suite"

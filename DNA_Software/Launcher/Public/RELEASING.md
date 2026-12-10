@@ -31,9 +31,12 @@ For example, a Windows installation can link `References` to
 {"schema": 1, "target": "D:/DNA_Workbench/References"}
 ```
 
-This is an explicitly configured storage location, not a requirement for other
-computers. Reference downloads, unpinned reference staging and update snapshots
-use that same store. Configured installations stop reference downloads if the
-link is missing or points somewhere else. Validated downloads are reused.
-On WSL, keep VEP/OpenCRAVAT cache and module directories linked to the shared
-store as well; link their parent directories so new versions also use it.
+Reference downloads, optional reference staging and update snapshots use that
+same store. Windows startup records the store identifier and recreates a missing
+or dangling managed junction when the configured store is reachable. If Windows
+assigns another drive letter, the launcher finds the matching store at the same
+relative path and remembers the old Windows and WSL paths for saved references.
+The first repair of a legacy configuration requires a single matching path.
+If the store is absent or ambiguous, reference downloads wait until it is
+available. Existing data directories and live links to different targets are
+preserved. The application opens while the shared store is unavailable.

@@ -67,7 +67,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Startup.cs",
-      "sha256": "0e37f88d57c6cd4129b64ec7e377ce25bb05617949a1d660e2dd43648575537e"
+      "sha256": "64cd01a43f29c34e3aea05f80d13a078245481e3f700d42ede25364d6312208e"
     },
     {
       "path": "DNA_Software/Launcher/LegacyLayout.cs",
@@ -163,7 +163,7 @@
     },
     {
       "path": "DNA_Software/Launcher/setup.ps1",
-      "sha256": "538293709362210eefe20c04957e469d539e157e701e7eff1c670ad6a004a83d"
+      "sha256": "9742781b3217c11b9962cd8b2f5eca36e1fdf8ab259ab93d6516117664dc68ff"
     },
     {
       "path": "DNA_Software/Launcher/setup-linux-public.sh",
@@ -675,7 +675,7 @@
     },
     {
       "path": "DNA_Software/Launcher/portable_paths.py",
-      "sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed"
+      "sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1"
     },
     {
       "path": "DNA_Software/Launcher/portable_json.py",
@@ -687,11 +687,11 @@
     },
     {
       "path": "DNA_Software/Launcher/Portable.ps1",
-      "sha256": "33a7100916d03c71187388e84b9b89629e3fd408169fa05754dda7a8090ca50c"
+      "sha256": "ec4c536861c47983a77ffe8b5bf0e868279a665a3d385c58f0c3edf3f2989e4a"
     },
     {
       "path": "DNA_Software/Launcher/test_portability.py",
-      "sha256": "4d770f8499dc54a856162b423ad6e3cfb9966843837deb735fdec20b433d3ad6"
+      "sha256": "c8fdd573891af0f69e2b3f8bbd38d8bdfae6a4f994d62c68f612909b5f74c336"
     },
     {
       "path": "DNA_Software/Launcher/PORTABILITY.md",
@@ -699,7 +699,7 @@
     },
     {
       "path": "DNA_Software/Launcher/portable-check.ps1",
-      "sha256": "fa22cbbf0eeb284598c3eb2c24a8426e2002511889cfcbdbd335830daa8de7be"
+      "sha256": "4e230eb74a6b3504582c91a7d38cadcf4ddc1cf338a33d88f90ea662379fa011"
     },
     {
       "path": "DNA_Software/Launcher/test_portability_linux.py",
@@ -883,7 +883,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/RELEASING.md",
-      "sha256": "a83b3061e802204c0a7048a9a5ba04dabecdc9e0917602698fcdd2a3f1726451"
+      "sha256": "4984b680082c4f3f5b9aba9f9b72b6a95d2675fc743b1d2bf66b22376eea4b95"
     },
     {
       "path": "DNA_Software/Launcher/Public/FUNDING.yml",

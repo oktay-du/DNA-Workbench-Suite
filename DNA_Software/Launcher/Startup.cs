@@ -404,6 +404,17 @@ namespace DnaWorkbench
                 else
                     Row("WSL-Host", L("Checking / optional"), L("PowerShell check does not block startup"));
 
+                object referenceStorage;
+                if (probe != null && probe.TryGetValue("reference_storage", out referenceStorage))
+                {
+                    var reference = referenceStorage as Dictionary<string, object>;
+                    object detail;
+                    if (reference != null && reference.TryGetValue("error", out detail))
+                        Row(L("References"), L("Error"), Convert.ToString(detail, System.Globalization.CultureInfo.InvariantCulture));
+                    else if (reference != null && reference.TryGetValue("target", out detail))
+                        Row(L("References"), L("✓ ready"), Convert.ToString(detail, System.Globalization.CultureInfo.InvariantCulture));
+                }
+
                 string basePython = Path.Combine(root, "DNA_Software", "Windows", PortableEnvironment.PythonFolder);
                 Context.Python = Directory.Exists(basePython) ? Directory.EnumerateFiles(basePython, "python.exe", SearchOption.AllDirectories).FirstOrDefault(p => p.IndexOf("\\venv\\", StringComparison.OrdinalIgnoreCase) < 0) : null;
                 if (Context.Python == null)

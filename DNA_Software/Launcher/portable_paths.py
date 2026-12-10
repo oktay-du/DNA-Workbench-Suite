@@ -1,5 +1,6 @@
 """Location-independent app paths, process-local caches and host WSL identity."""
 
+from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 import hashlib, json, os
 
@@ -133,21 +134,77 @@ def remembered_roots(root=ROOT):
     return aliases
 
 
+@lru_cache(maxsize=32)
+def _reference_targets(settings, _stamp):
+    try:
+        # Metadata is tiny and does not contain reference or profile contents.
+        with settings.open("rb") as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            return ()
+        data = json.loads(raw.decode("utf-8-sig"))
+        if data.get("schema") != 1 or not isinstance(
+            data.get("previous_targets"), list
+        ):
+            return ()
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return ()
+    target = data.get("target")
+    if not isinstance(target, str):
+        return ()
+    current = PureWindowsPath(target)
+    if not current.is_absolute() or not current.drive.endswith(":"):
+        return ()
+    prefixes = set()
+    for value in data["previous_targets"]:
+        if not isinstance(value, str) or "\x00" in value:
+            continue
+        path = PureWindowsPath(value)
+        if (
+            not path.is_absolute()
+            or len(path.parts) < 2
+            or not path.drive.endswith(":")
+            or path.parts[1:] != current.parts[1:]
+        ):
+            continue
+        prefixes.add(path.as_posix())
+        prefixes.add("/mnt/" + path.drive[0].lower() + "/" + "/".join(path.parts[1:]))
+    return tuple(sorted(prefixes, key=len, reverse=True))
+
+
 def rebase(value, root=ROOT, aliases=None):
     root = Path(root)
     if aliases is None:
         aliases = remembered_roots(root)
     current = str(root).replace("\\", "/").rstrip("/")
     current_key = _path_key(current)
-    prefixes = None
+    prefixes = previous_references = None
 
     def convert(s):
-        nonlocal prefixes
+        nonlocal prefixes, previous_references
         if not isinstance(s, str):
             return s
         s = __import__("layout_migration").path(s, root)
         normalized = s.replace("\\", "/")
         normalized_key = _path_key(normalized)
+        if previous_references is None and _stored_path(normalized):
+            settings = root / "DNA_Software/UserData/Launcher/reference-location.json"
+            try:
+                info = settings.stat(follow_symlinks=False)
+                stamp = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                previous_references = (
+                    () if settings.is_symlink() else _reference_targets(settings, stamp)
+                )
+            except OSError:
+                previous_references = ()
+        for prefix in previous_references or ():
+            if normalized_key.startswith(_path_key(prefix) + "/"):
+                relative = normalized[len(prefix) + 1 :].split("/")
+                if all(
+                    part and part not in {".", ".."} and ":" not in part
+                    for part in relative
+                ):
+                    return str(root.joinpath("References", *relative))
         if prefixes is None:
             prefixes = [
                 str(old).replace("\\", "/").rstrip("/")
