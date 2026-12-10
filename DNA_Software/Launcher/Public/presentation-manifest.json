@@ -149,8 +149,8 @@
     },
     {
       "path": "docs/TOOL_RUNTIME.md",
-      "sha256": "ada25dadb90a31bbca70abdd9506c44fa14a368240cc81951690074b03747d3f",
-      "bytes": 19140
+      "sha256": "ddf958820fdfb6c387825ec10bb82c6f6dea3689effd483da1171e1a16d24d98",
+      "bytes": 19135
     },
     {
       "path": "docs/VALIDATION.md",
@@ -164,8 +164,8 @@
     },
     {
       "path": "docs/WORKFLOWS.md",
-      "sha256": "6322892cb24af1fecc3e943c18a257257a5e74ae9e6a2adbcb1f0e48259fec53",
-      "bytes": 18843
+      "sha256": "6a70a305873f2163a5ed32d347c404601be48bf5eb48dc25acf4cacfc5320d20",
+      "bytes": 18893
     },
     {
       "path": "docs/examples/combined-research.pdf",
