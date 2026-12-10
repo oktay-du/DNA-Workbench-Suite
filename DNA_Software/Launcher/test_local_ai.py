@@ -131,6 +131,17 @@ class LocalAITests(unittest.TestCase):
                 local_ai.prepare_runtime()
                 install.assert_called_once_with(runtime_only=True)
 
+    def test_oversized_installation_marker_is_ignored_before_json_decode(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            (base / "installation.json").write_text("{}" + " " * (64 * 1024))
+            with (
+                patch.object(local_ai, "BASE", base),
+                patch.object(local_ai.json, "loads") as decode,
+            ):
+                self.assertFalse(local_ai.ready())
+            decode.assert_not_called()
+
     def test_runtime_update_preserves_changed_model_without_download(self):
         class InlineThread:
             def __init__(self, target, **_kwargs):

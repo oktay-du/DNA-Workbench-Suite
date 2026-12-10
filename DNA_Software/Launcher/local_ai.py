@@ -63,19 +63,30 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def _read_installation():
+    limit = 64 * 1024
+    try:
+        with (BASE / "installation.json").open("rb") as stream:
+            data = stream.read(limit + 1)
+        if len(data) <= limit:
+            document = json.loads(data)
+            if isinstance(document, dict):
+                return document
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {}
+
+
 def ready():
-    marker = BASE / "installation.json"
+    installed = _read_installation()
+    if not all(isinstance(installed.get(k), dict) for k in ("runtime", "model")):
+        return False
     model = BASE / "models" / MANIFEST["model"]["filename"]
     try:
-        installed = json.loads(marker.read_bytes())
         expected_model = (
             model.is_file() and model.stat().st_size == MANIFEST["model"]["bytes"]
         )
     except (OSError, ValueError):
-        return False
-    if not isinstance(installed, dict) or not all(
-        isinstance(installed.get(k), dict) for k in ("runtime", "model")
-    ):
         return False
     return (
         local_ai_runtime.executable(BASE, "cpu") is not None
@@ -240,16 +251,11 @@ def prepare_runtime():
     if not ready():
         # Existing installations receive a runtime update in the background.
         # An untouched/new workspace never downloads an optional model.
-        marker = BASE / "installation.json"
         model = BASE / "models" / MANIFEST["model"]["filename"]
-        if marker.is_file() and model.is_file() and INSTALL["state"] != "running":
-            try:
-                installed = json.loads(marker.read_bytes())
-            except (OSError, ValueError):
-                return
+        if model.is_file() and INSTALL["state"] != "running":
+            installed = _read_installation()
             if (
-                isinstance(installed, dict)
-                and isinstance(installed.get("model"), dict)
+                isinstance(installed.get("model"), dict)
                 and installed["model"].get("sha256") == MANIFEST["model"]["sha256"]
             ):
                 install(runtime_only=True)
