@@ -14,6 +14,7 @@ BASE = ROOT / "DNA_Software/Windows/VisualTools"
 RUNS = ROOT / "Projects/Visualisierungen"
 CACHE = ROOT / "DNA_Software/UserData/Launcher/Visualization Catalogue"
 LOCK = json.loads((APP / "visual-packages.json").read_text(encoding="utf-8"))
+VIEW_MANIFEST_LIMIT = 256 * 1024
 ASSET_CONTENT_TYPES = {
     ".css": "text/css",
     ".js": "text/javascript",
@@ -1172,17 +1173,21 @@ def serve(handler, head=False):
         if parts[0] == "tool-assets":
             if len(parts) < 3 or parts[1] not in LOCK:
                 raise ValueError("Werkzeug fehlt.")
-            base = (BASE / parts[1]).resolve()
-            p = (base / Path(*parts[2:])).resolve()
-            if not p.is_relative_to(base) or any(
-                x in ("venv", "temp") for x in parts[2:]
-            ):
+            if any(x in ("venv", "temp") for x in parts[2:]):
                 raise ValueError("Nicht freigegeben.")
+            p = security_paths.contained(BASE, "/".join(parts[1:]))
         else:
             if len(parts) < 3 or not re.fullmatch("[a-f0-9]{32}", parts[1]):
                 raise ValueError("Invalid view.")
-            base = RUNS / parts[1]
-            m = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+            base = security_paths.contained(RUNS, parts[1])
+            manifest = security_paths.contained(base, "manifest.json")
+            with open_view_file(manifest) as manifest_file:
+                raw = manifest_file.read(VIEW_MANIFEST_LIMIT + 1)
+            if len(raw) > VIEW_MANIFEST_LIMIT:
+                raise ValueError("View manifest exceeds the supported size.")
+            m = json.loads(raw)
+            if not isinstance(m, dict):
+                raise ValueError("Invalid view manifest.")
             if len(parts) == 4 and parts[2] == "file":
                 role = parts[3]
                 p = Path(m["files"][role])
@@ -1194,7 +1199,7 @@ def serve(handler, head=False):
                 "plot.png",
                 "plot.pdf",
             ):
-                p = base / parts[2]
+                p = security_paths.contained(base, parts[2])
             else:
                 raise ValueError("Nicht freigegeben.")
         stream = open_view_file(p)
@@ -1292,7 +1297,7 @@ def serve(handler, head=False):
         return True
     except (BrokenPipeError, ConnectionResetError):
         return True
-    except (ValueError, KeyError, OSError):
+    except (ValueError, KeyError, OSError, TypeError, RecursionError):
         if serving_body:
             handler.close_connection = True
         else:

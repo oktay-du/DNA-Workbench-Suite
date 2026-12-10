@@ -775,13 +775,26 @@ class VisualToolTests(unittest.TestCase):
         )
 
         def open_selected(path, *args, **kwargs):
-            replacement.replace(source)
+            if Path(path) == source:
+                replacement.replace(source)
             return open(path, *args, **kwargs)
 
         with (
             patch.object(vis, "RUNS", self.root),
             patch.object(vis, "open", side_effect=open_selected, create=True),
         ):
+            self.assertTrue(vis.serve(handler))
+        handler.send_error.assert_called_once_with(404)
+        handler.wfile.write.assert_not_called()
+        self.assertFalse(replacement.exists())
+
+    def test_oversized_view_manifest_is_rejected_before_body_transfer(self):
+        job = "a" * 32
+        folder = self.root / job
+        folder.mkdir()
+        (folder / "manifest.json").write_bytes(b"{}" + b" " * vis.VIEW_MANIFEST_LIMIT)
+        handler = Mock(path=f"/visual-run/{job}/file/input", headers={})
+        with patch.object(vis, "RUNS", self.root):
             self.assertTrue(vis.serve(handler))
         handler.send_error.assert_called_once_with(404)
         handler.wfile.write.assert_not_called()
