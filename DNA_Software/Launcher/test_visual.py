@@ -94,6 +94,27 @@ class VisualTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             visual_store.save(self.r)
 
+    def test_partial_coordinates_and_malformed_trait_probabilities_are_rejected(self):
+        self.r["regions"][0].pop("lon")
+        with self.assertRaisesRegex(ValueError, "outside the world map"):
+            visual_store.save(self.r)
+        self.r["regions"][0]["lon"] = 10
+        self.r["traits"]["eyes"]["probabilities"] = ["brown"]
+        with self.assertRaisesRegex(ValueError, "trait probability categories"):
+            visual_store.save(self.r)
+        self.assertEqual(visual_store.listing("DEMO"), [])
+
+    def test_invalid_visual_metadata_does_not_hide_valid_versions(self):
+        visible = visual_store.save(self.r)
+        with family.connect() as db:
+            db.execute(
+                "INSERT INTO visual_results VALUES(?,?,?,?,?)",
+                ("damaged", "DEMO", "not a result object", "fixture", "2099-01-01"),
+            )
+        self.assertEqual(
+            [row["id"] for row in visual_store.listing("DEMO")], [visible["id"]]
+        )
+
     def test_overlapping_percent_rejected(self):
         self.r["regions"] *= 2
         with self.assertRaises(ValueError):

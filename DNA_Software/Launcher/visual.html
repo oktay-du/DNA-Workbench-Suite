@@ -437,13 +437,13 @@
 provider, model, version: required fields (mark unknown values explicitly)
 regions: [{name, percent, lat?, lon?}] · percentages 0–100; total at most 100%
 traits: {hair: {probabilities: {brown: 0.7, blond: 0.3}, evidence: "Result source"}}
-Probabilityichkeiten: 0–1, je Merkmal zusammen 1
+probabilities: values from 0 to 1; each trait totals 1
 hair: black / brown / blond / red
 eyes: brown / blue / intermediate
 freckles: yes / no
 earlobes: attached / free
 nose: narrow / medium / broad
-Fehlende Merkmale auslassen. nose / earlobes nur bei vorhandenem passendem Modell angeben.
+Omit missing traits. Include nose and earlobes only when covered by the source model.
 Template values are not personal DNA results.</pre>
       </details></section
     ></main

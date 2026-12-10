@@ -14,7 +14,21 @@ TRAITS = {
 }
 
 
+def bounded_number(value, lower, upper, error):
+    if isinstance(value, bool):
+        raise ValueError(error)
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError) as cause:
+        raise ValueError(error) from cause
+    if not lower <= value <= upper:
+        raise ValueError(error)
+    return value
+
+
 def validate(r):
+    if not isinstance(r, dict):
+        raise ValueError("Result metadata must be an object.")
     person = str(r.get("person", ""))
     with family.connect() as db:
         if not db.execute("SELECT 1 FROM people WHERE id=?", (person,)).fetchone():
@@ -35,31 +49,25 @@ def validate(r):
         )
     regions = r.get("regions", [])
     if not isinstance(regions, list) or len(regions) > 200:
-        raise ValueError("Maximal 200 Herkunftsregionen.")
+        raise ValueError("Enter up to 200 ancestry regions.")
+    region_error = "Invalid region name/percentage value."
+    coordinates_error = "Card point outside the world map."
     for item in regions:
+        if not isinstance(item, dict) or not item.get("name"):
+            raise ValueError(region_error)
         region = {
             "name": str(item["name"]).strip()[:150],
-            "percent": float(item["percent"]),
+            "percent": bounded_number(item.get("percent"), 0, 100, region_error),
         }
-        if (
-            not region["name"]
-            or not math.isfinite(region["percent"])
-            or not 0 <= region["percent"] <= 100
-        ):
-            raise ValueError("Invalid region name/percentage value.")
+        if not region["name"]:
+            raise ValueError(region_error)
         lat = item.get("lat")
         lon = item.get("lon")
         if lat is not None or lon is not None:
-            lat = float(lat)
-            lon = float(lon)
-            if (
-                not math.isfinite(lat)
-                or not math.isfinite(lon)
-                or not -90 <= lat <= 90
-                or not -180 <= lon <= 180
-            ):
-                raise ValueError("Card point outside the world map.")
-            region.update(lat=lat, lon=lon)
+            region.update(
+                lat=bounded_number(lat, -90, 90, coordinates_error),
+                lon=bounded_number(lon, -180, 180, coordinates_error),
+            )
         if item.get("population_id"):
             region["population_id"] = str(item["population_id"])[:150]
         result["regions"].append(region)
@@ -70,22 +78,20 @@ def validate(r):
     traits = r.get("traits", {})
     if not isinstance(traits, dict):
         raise ValueError("Traits must be an object.")
+    probabilities_error = "Trait probabilities must be between 0 and 1 and add up to 1."
     for name, value in traits.items():
         if name not in TRAITS:
-            raise ValueError("Unsupported feature:" + name)
+            raise ValueError("Unsupported feature: " + name)
+        if not isinstance(value, dict):
+            raise ValueError("Traits must be an object.")
         probs = value.get("probabilities", {})
-        if not probs or set(probs) - set(TRAITS[name]):
-            raise ValueError("Unbekannte Kategorien bei " + name)
-        probs = {k: float(v) for k, v in probs.items()}
-        if (
-            any(not math.isfinite(v) or v < 0 or v > 1 for v in probs.values())
-            or abs(sum(probs.values()) - 1) > 0.001
-        ):
-            raise ValueError(
-                "Wahrscheinlichkeiten bei "
-                + name
-                + "must be between 0 and 1 and add up to 1."
-            )
+        if not isinstance(probs, dict) or not probs or set(probs) - set(TRAITS[name]):
+            raise ValueError("Unknown trait probability categories.")
+        probs = {
+            k: bounded_number(v, 0, 1, probabilities_error) for k, v in probs.items()
+        }
+        if abs(sum(probs.values()) - 1) > 0.001:
+            raise ValueError(probabilities_error)
         evidence = str(value.get("evidence", "")).strip()[:2000]
         if not evidence:
             raise ValueError("Specify model document/result source for each feature.")
@@ -126,10 +132,15 @@ def validate(r):
         import re, source_store
 
         sha = r["source_root_sha256"]
-        if not re.fullmatch("[a-f0-9]{64}", sha) or sha not in {
-            x.get("source_root_sha256") or x.get("container_sha256") or x["sha256"]
-            for x in source_store.listing(result["person"])
-        }:
+        if (
+            not isinstance(sha, str)
+            or not re.fullmatch("[a-f0-9]{64}", sha)
+            or sha
+            not in {
+                x.get("source_root_sha256") or x.get("container_sha256") or x["sha256"]
+                for x in source_store.listing(result["person"])
+            }
+        ):
             raise ValueError(
                 "Model source must refer to a registered profile measurement"
             )
@@ -142,8 +153,8 @@ def validate(r):
 def save(r):
     import profile_identity
 
-    profile_identity.assert_writable(r["person"])
     data = validate(r)
+    profile_identity.assert_writable(data["person"])
     raw = json.dumps(data, sort_keys=True, ensure_ascii=False)
     sha = hashlib.sha256(raw.encode()).hexdigest()
     id = secrets.token_hex(12)
@@ -181,13 +192,20 @@ def listing(person=None, *, limit=-1):
                 "SELECT * FROM visual_results WHERE person=? ORDER BY created DESC LIMIT ?",
                 (person, limit),
             )
-        return [
-            dict(
-                id=r["id"],
-                person=r["person"],
-                sha256=r["sha256"],
-                created=r["created"],
-                data=json.loads(r["payload"]),
-            )
-            for r in rows
-        ]
+        results = []
+        for row in rows:
+            try:
+                data = json.loads(row["payload"])
+            except (TypeError, ValueError, RecursionError):
+                continue
+            if isinstance(data, dict):
+                results.append(
+                    dict(
+                        id=row["id"],
+                        person=row["person"],
+                        sha256=row["sha256"],
+                        created=row["created"],
+                        data=data,
+                    )
+                )
+        return results
