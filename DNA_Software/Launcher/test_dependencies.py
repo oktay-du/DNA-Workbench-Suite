@@ -857,6 +857,42 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(len(result["artifacts"]), 2)
         self.assertEqual((payload.parent / "clinvar.vcf.gz.tbi").read_bytes(), index)
 
+    def test_clinvar_enforces_space_and_size_before_publishing_a_download(self):
+        from types import SimpleNamespace
+
+        base = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz"
+        item = {"id": "clinvar", "url": base}
+        content = b"synthetic clinvar bytes"
+        checksum = hashlib.md5(content, usedforsecurity=False).hexdigest().encode()
+        cases = [
+            (str(len(content)), 1, "more free bytes", OSError),
+            (None, 1, "more free bytes", OSError),
+            (str(len(content) + 1), 100, "differs from", ValueError),
+            (str(len(content) - 1), 100, "exceeded", ValueError),
+        ]
+        for length, available, error_text, error_type in cases:
+            with self.subTest(length=length, available=available):
+                payload = io.BytesIO(content)
+                payload.headers = {} if length is None else {"Content-Length": length}
+
+                def response(url):
+                    return io.BytesIO(checksum) if url.endswith(".md5") else payload
+
+                with (
+                    patch.object(dm, "get", side_effect=response),
+                    patch.object(
+                        dm.shutil,
+                        "disk_usage",
+                        return_value=SimpleNamespace(free=available),
+                    ),
+                    self.assertRaisesRegex(error_type, error_text),
+                ):
+                    dm.stage_clinvar(item)
+                references = self.base / "References"
+                self.assertFalse(list(references.rglob("clinvar.vcf.gz")))
+                self.assertFalse(list(references.rglob("manifest.json")))
+                self.assertFalse(list(references.rglob("tmp*")))
+
 
 class PackageTests(unittest.TestCase):
     def setUp(self):

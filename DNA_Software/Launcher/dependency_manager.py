@@ -934,17 +934,48 @@ def stage_clinvar(item):
     return result
 
 
-def _clinvar_hashes(stream, output=None):
+def _clinvar_hashes(stream, output=None, *, free_bytes=None, expected_size=None):
     md5 = hashlib.md5(usedforsecurity=False)
     sha = hashlib.sha256()
     size = 0
     while block := stream.read(8 * 1024 * 1024):
+        size += len(block)
         if output is not None:
+            if expected_size is not None and size > expected_size:
+                raise ValueError("ClinVar download exceeded its announced size.")
+            if size > free_bytes:
+                raise OSError(
+                    f"The reference folder needs {size - free_bytes:,} more free bytes."
+                )
             output.write(block)
         md5.update(block)
         sha.update(block)
-        size += len(block)
     return md5.hexdigest(), sha.hexdigest(), size
+
+
+def _download_clinvar_artifact(url, pending):
+    with get(url) as response:
+        headers = getattr(response, "headers", {})
+        length = headers.get("Content-Length")
+        expected_size = (
+            int(length) if length and re.fullmatch(r"[0-9]{1,20}", length) else None
+        )
+        free_bytes = shutil.disk_usage(pending.parent).free
+        if expected_size is not None and expected_size > free_bytes:
+            raise OSError(
+                f"The reference folder needs {expected_size - free_bytes:,} more free bytes."
+            )
+        with pending.open("xb") as output:
+            result = _clinvar_hashes(
+                response, output, free_bytes=free_bytes, expected_size=expected_size
+            )
+            if expected_size is not None and result[2] != expected_size:
+                raise ValueError(
+                    "ClinVar download size differs from the announced size."
+                )
+            output.flush()
+            os.fsync(output.fileno())
+    return result
 
 
 def _complete_clinvar_snapshot(item, base, folder, checks, checksum):
@@ -964,10 +995,7 @@ def _complete_clinvar_snapshot(item, base, folder, checks, checksum):
                     md5, sha, size = _clinvar_hashes(stream)
             else:
                 pending = Path(temporary) / dest.name
-                with get(url) as response, pending.open("xb") as output:
-                    md5, sha, size = _clinvar_hashes(response, output)
-                    output.flush()
-                    os.fsync(output.fileno())
+                md5, sha, size = _download_clinvar_artifact(url, pending)
             if not size or md5 != expected_md5:
                 raise ValueError(
                     "ClinVar publisher MD5 differs; snapshot was not confirmed."
