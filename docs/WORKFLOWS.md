@@ -178,7 +178,7 @@ docker --context kiri build -t dna-workbench/plink:security-20261203 -f DNA_Soft
 
 Nextflow uses Kiri's local engine socket to start pipeline task containers. It may download plugins and pull the images needed for individual tasks. In an environment with an approved local TLS inspection CA, place its PEM certificate at `DNA_Software/UserData/Launcher/Nextflow/local-ca.pem` to let the Nextflow runner verify HTTPS requests. Registry pulls run through the engine and use its separate trust configuration. Each task still requires an image compatible with the selected engine and CPU. The Windows Kiri runner image is x64.
 
-The pinned Sarek workflow writes CRAM 3.1 after duplicate marking. In a compatibility test, Strelka 2.9.10 failed to decode that file. The same alignments in CRAM 3.0 and BAM produced identical Strelka variant records. The pinned module does not expose a CRAM version setting, so the suite uses Sarek's BAM option for Strelka. BAM outputs can require more disk space.
+Select an uncompressed reference FASTA for Sarek. The pinned Sarek workflow writes CRAM 3.1 after duplicate marking. In a compatibility test, Strelka 2.9.10 failed to decode that file. The same alignments in CRAM 3.0 and BAM produced identical Strelka variant records. The pinned module does not expose a CRAM version setting, so the suite uses Sarek's BAM option for Strelka. BAM outputs can require more disk space.
 
 An empty result can indicate that no input records meet the tool's requirements or filters. When checking an integration, use a positive control with known expected results alongside a no-hit case. Where reference build, coverage, or reference-panel overlap matter, use a representative public benchmark or upstream test fixture to confirm the result.
 

@@ -558,6 +558,7 @@ class Contracts(unittest.TestCase):
 
     def test_kiri_pipeline_prepares_windows_access_before_container_writes(self):
         import engine
+        from system_tools import KiriRoute
         from unittest.mock import call, patch
 
         job = engine.Job.__new__(engine.Job)
@@ -572,7 +573,7 @@ class Contracts(unittest.TestCase):
         }
         launcher = self.root / "nextflow-dist"
         pipeline = self.root / "pipeline"
-        route = (["docker"], {}, "linux/amd64", "synthetic-image")
+        route = KiriRoute(["docker"], {}, "linux/amd64", "synthetic-image")
         cache = self.root / "DNA_Software/UserData/Launcher/Nextflow"
         with (
             patch.object(engine, "ROOT", self.root),
@@ -580,6 +581,7 @@ class Contracts(unittest.TestCase):
             patch.object(job, "log"),
             patch("runtime_security.cached", return_value=launcher),
             patch("linux_helpers.check_build"),
+            patch.object(engine, "container_cpu_threads", return_value=2) as threads,
             patch.object(engine, "prepare_container_output") as prepare,
             patch.object(job, "run_process") as run,
         ):
@@ -588,6 +590,11 @@ class Contracts(unittest.TestCase):
             )
             job.run_kiri_pipeline((route, route, pipeline, launcher))
         self.assertEqual(run.call_count, 2)
+        threads.assert_called_once_with(route.prefix, route.env)
+        self.assertIn(
+            "plink2 --threads 2",
+            (job.folder / "kiri-pipeline-prep.sh").read_text(encoding="utf-8"),
+        )
 
     def test_kiri_conversion_limits_mounts_and_publishes_expected_files(self):
         import csv

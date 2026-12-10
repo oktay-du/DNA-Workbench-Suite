@@ -1863,7 +1863,7 @@ class Job:
                     [
                         "plink2",
                         "--threads",
-                        str(hardware.cpu_threads()),
+                        str(container_cpu_threads(prep.prefix, prep.env)),
                         *self.pgs_prepare_args(),
                     ]
                 )
