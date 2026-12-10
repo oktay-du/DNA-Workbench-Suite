@@ -1834,6 +1834,10 @@ class Job:
         config = ROOT / "DNA_Software/Start/dna-nextflow.config"
         cache = ROOT / "DNA_Software/UserData/Launcher/Nextflow"
         cache.mkdir(parents=True, exist_ok=True)
+        # Kiri's Windows file-sharing service can own files it creates. Keep
+        # the current account's access to results, the run directory and cache.
+        prepare_container_output(self.folder)
+        prepare_container_output(cache)
         script = self.folder / "ausfuehren.sh"
         text = self.shell(kiri_pipeline=True)
         script.write_bytes(text.encode("utf-8"))

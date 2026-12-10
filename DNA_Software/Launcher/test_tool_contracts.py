@@ -556,6 +556,39 @@ class Contracts(unittest.TestCase):
                 job.run_kiri_pipeline((None, None, self.root, launcher))
         cached.assert_called_once_with("nextflow", verify=True)
 
+    def test_kiri_pipeline_prepares_windows_access_before_container_writes(self):
+        import engine
+        from unittest.mock import call, patch
+
+        job = engine.Job.__new__(engine.Job)
+        job.folder = self.root / "job"
+        job.out = job.folder / "Results"
+        job.out.mkdir(parents=True)
+        job.task = {"action": "pgs"}
+        job.v = {
+            "vcf": str(self.root / "synthetic.vcf"),
+            "score": str(self.root / "weights.txt"),
+            "build": "GRCh38",
+        }
+        launcher = self.root / "nextflow-dist"
+        pipeline = self.root / "pipeline"
+        route = (["docker"], {}, "linux/amd64", "synthetic-image")
+        cache = self.root / "DNA_Software/UserData/Launcher/Nextflow"
+        with (
+            patch.object(engine, "ROOT", self.root),
+            patch.object(job, "shell", return_value="#!/bin/bash\n"),
+            patch.object(job, "log"),
+            patch("runtime_security.cached", return_value=launcher),
+            patch("linux_helpers.check_build"),
+            patch.object(engine, "prepare_container_output") as prepare,
+            patch.object(job, "run_process") as run,
+        ):
+            run.side_effect = lambda *a, **k: self.assertEqual(
+                prepare.call_args_list, [call(job.folder), call(cache)]
+            )
+            job.run_kiri_pipeline((route, route, pipeline, launcher))
+        self.assertEqual(run.call_count, 2)
+
     def test_kiri_conversion_limits_mounts_and_publishes_expected_files(self):
         import csv
         import engine
