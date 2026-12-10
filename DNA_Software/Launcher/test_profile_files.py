@@ -210,7 +210,7 @@ class ProfileFilesTests(unittest.TestCase):
         with patch.dict(
             suite_api.PROCESSES,
             {
-                folder.name: Mock(poll=Mock(return_value=1)),
+                folder: Mock(poll=Mock(return_value=1)),
             },
         ):
             fm.busy("P1")

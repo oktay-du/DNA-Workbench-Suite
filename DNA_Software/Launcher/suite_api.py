@@ -114,7 +114,7 @@ def _native_job_status(folder):
     status = _job_json(folder, "status.json")
     if not _active_job(status):
         return status
-    process = PROCESSES.get(folder.name)
+    process = PROCESSES.get(folder)
     inspection = (folder / "check-request.json").is_file()
     if process is None and not inspection:
         return status
@@ -170,7 +170,7 @@ def _request_cancellation(folder):
 def wait_for_job(person, job, cancel):
     """Wait for a suite-owned child, including its report/seal write after completion."""
     folder = job_path(person, job)
-    process = PROCESSES.get(job)
+    process = PROCESSES.get(folder)
     if process is not None:
         while process.poll() is None:
             if cancel.exists():
@@ -184,22 +184,20 @@ def wait_for_job(person, job, cancel):
 
 def _process_snapshot():
     with PROCESS_LOCK:
-        return tuple(PROCESSES.values())
+        return tuple(PROCESSES.items())
 
 
 def jobs_running():
-    return any(process.poll() is None for process in _process_snapshot())
+    return any(process.poll() is None for _, process in _process_snapshot())
 
 
 def _track_worker(folder, process):
-    process.dna_job_folder = folder
     with PROCESS_LOCK:
-        PROCESSES[folder.name] = process
+        PROCESSES[folder] = process
 
 
 def _reap_finished_workers():
-    for process in _process_snapshot():
-        folder = getattr(process, "dna_job_folder", None)
+    for folder, process in _process_snapshot():
         if not isinstance(folder, Path) or process.poll() is None:
             continue
         try:
@@ -212,8 +210,8 @@ def _reap_finished_workers():
         except (ValueError, OSError):
             continue
         with PROCESS_LOCK:
-            if PROCESSES.get(folder.name) is process:
-                PROCESSES.pop(folder.name)
+            if PROCESSES.get(folder) is process:
+                PROCESSES.pop(folder)
 
 
 def _job_log(path, limit=MAX_JOB_LOG):
@@ -568,9 +566,6 @@ def start(r, queued_job=None):
 
     source_rows = source_store.listing(pid)
     input_manifest = workflow_sources.manifest(task["id"], values, source_rows)
-    import execution_journal
-
-    source_state = execution_journal.source_state([pid])
     for entry in input_manifest["sources"]:
         buildkey = {"a": "build_a", "b": "build_b"}.get(entry["field"], "build")
         declared = values.get(buildkey)
@@ -606,6 +601,9 @@ def start(r, queued_job=None):
             }
     if not preview and task["id"] in ("family", "visual", "profile_view"):
         raise ValueError("Open this view in the menu.")
+    import execution_journal
+
+    source_state = execution_journal.source_state([pid])
     with LOCK:
         if jobs_running():
             raise ValueError("An order is already underway; wait for its completion.")

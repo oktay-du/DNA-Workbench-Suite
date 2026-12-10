@@ -115,7 +115,7 @@ class SuiteTests(unittest.TestCase):
         for name in ("check-request.json", "inspection.json", "000_inspection.json"):
             (folder / name).write_text("{}", encoding="utf-8")
         with patch.dict(
-            suite_api.PROCESSES, {args["job"]: Mock(poll=Mock(return_value=None))}
+            suite_api.PROCESSES, {folder: Mock(poll=Mock(return_value=None))}
         ):
             response = suite_api.dispatch("job", args)
         self.assertEqual(response["status"]["status"], "Running")
@@ -127,9 +127,7 @@ class SuiteTests(unittest.TestCase):
         )
         for name in ("check-request.json", "inspection.json"):
             (folder / name).write_text("{}", encoding="utf-8")
-        with patch.dict(
-            suite_api.PROCESSES, {args["job"]: Mock(poll=Mock(return_value=1))}
-        ):
+        with patch.dict(suite_api.PROCESSES, {folder: Mock(poll=Mock(return_value=1))}):
             response = suite_api.dispatch("job", args)
         self.assertEqual(response["status"]["status"], "Cancelled")
         self.assertNotIn("checks", response)
@@ -169,13 +167,36 @@ class SuiteTests(unittest.TestCase):
         request = suite_api.job_path("P001_Test", job["job"]) / "inputs.json"
         self.assertIsNone(json.loads(request.read_bytes())["result_identity"])
 
+    def test_cache_hit_skips_capture_of_a_new_source_snapshot(self):
+        source = self.root / "fixture.vcf"
+        source.write_text(
+            "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+            "1\t1\t.\tA\tC\t.\tPASS\t.\n",
+            encoding="ascii",
+        )
+        with (
+            patch(
+                "result_cache.lookup", return_value={"previous": {"job": "existing"}}
+            ),
+            patch("execution_journal.source_state") as capture,
+        ):
+            result = suite_api.start(
+                {
+                    "person": "P001_Test",
+                    "task": "vcf_qc",
+                    "inputs": {"vcf": str(source)},
+                }
+            )
+        self.assertEqual((result["status"], result["job"]), ("cached", "existing"))
+        capture.assert_not_called()
+
     def test_job_list_and_detail_use_the_tracked_workers_exit_status(self):
         folder, args = self.job_fixture(status="Running")
         self.job_fixture("historical", status="Running")
         with patch.dict(
             suite_api.PROCESSES,
             {
-                args["job"]: Mock(poll=Mock(return_value=7)),
+                folder: Mock(poll=Mock(return_value=7)),
             },
         ):
             rows = {row["job"]: row for row in suite_api.jobs("P001_Test")}
@@ -193,13 +214,30 @@ class SuiteTests(unittest.TestCase):
             suite_api._track_worker(ended, Mock(poll=Mock(return_value=1)))
             suite_api._track_worker(running, Mock(poll=Mock(return_value=None)))
             suite_api._reap_finished_workers()
-            self.assertEqual(list(suite_api.PROCESSES), ["live"])
+            self.assertEqual(list(suite_api.PROCESSES), [running])
             self.assertEqual(
                 suite_api.dispatch("job", ended_args)["status"]["status"], "Failed"
             )
             self.assertEqual(
                 suite_api.dispatch("job", running_args)["status"]["status"], "Running"
             )
+
+    def test_worker_outcome_is_scoped_to_the_profile_job_directory(self):
+        bound, args = self.job_fixture("same_name", status="Running")
+        with family.connect() as db:
+            db.execute(
+                "INSERT INTO people VALUES(?,?,0)", ("P002_Test", "Other test profile")
+            )
+        other = suite_api.job_path("P002_Test", args["job"])
+        other.mkdir(parents=True)
+        (other / "status.json").write_text('{"status":"Running"}', encoding="utf-8")
+        with patch.object(suite_api, "PROCESSES", {}):
+            suite_api._track_worker(bound, Mock(poll=Mock(return_value=4)))
+            unchanged = suite_api.dispatch("job", args | {"person": "P002_Test"})
+            failed = suite_api.dispatch("job", args)
+        self.assertEqual(unchanged["status"], {"status": "Running"})
+        self.assertEqual(failed["status"]["status"], "Failed")
+        self.assertIn("code 4", failed["status"]["error"])
 
     def test_job_exit_preserves_a_worker_status_written_during_poll(self):
         folder, args = self.job_fixture(status="Running")
@@ -209,7 +247,7 @@ class SuiteTests(unittest.TestCase):
             (folder / "status.json").write_text(json.dumps(final), encoding="utf-8")
             return 0
 
-        with patch.dict(suite_api.PROCESSES, {args["job"]: Mock(poll=finish)}):
+        with patch.dict(suite_api.PROCESSES, {folder: Mock(poll=finish)}):
             self.assertEqual(suite_api.dispatch("job", args)["status"], final)
 
     def test_completed_job_cannot_be_cancelled(self):

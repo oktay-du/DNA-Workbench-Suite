@@ -121,7 +121,7 @@ class SourceBatchTests(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / "status.json").write_text('{"status":"Running"}', encoding="utf-8")
         with patch.object(
-            suite_api, "PROCESSES", {"job_fixture": Mock(poll=Mock(return_value=1))}
+            suite_api, "PROCESSES", {folder: Mock(poll=Mock(return_value=1))}
         ):
             status = suite_api.wait_for_job("P1", "job_fixture", folder / "cancel")
         self.assertEqual(status["status"], "Failed")

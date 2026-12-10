@@ -1,30 +1,30 @@
 """Persist local tool executions even when they produce JSON/tables instead of reports."""
 
 from pathlib import Path
-import contextlib, datetime, hashlib, json, uuid
+import contextlib, datetime, hashlib, json, stat, uuid
 import family, source_store, profile_identity
 
 
 def source_state(people, include_graph=False):
     result = []
+    links = []
+    trees = []
     with family.connect() as graph:
         ids = {r[0] for r in graph.execute("SELECT id FROM people")}
-        links = [
-            list(r) for r in graph.execute("SELECT * FROM links ORDER BY a,b,kind")
-        ]
         bindings = dict(graph.execute("SELECT person,source_person FROM bindings"))
-        trees = (
-            [
-                list(r)
-                for r in graph.execute(
-                    "SELECT id,sha256 FROM research_gedcoms ORDER BY id"
-                )
+        if include_graph:
+            links = [
+                list(r) for r in graph.execute("SELECT * FROM links ORDER BY a,b,kind")
             ]
             if graph.execute(
                 "SELECT 1 FROM sqlite_master WHERE name='research_gedcoms'"
-            ).fetchone()
-            else []
-        )
+            ).fetchone():
+                trees = [
+                    list(r)
+                    for r in graph.execute(
+                        "SELECT id,sha256 FROM research_gedcoms ORDER BY id"
+                    )
+                ]
     for person in dict.fromkeys(people):
         if person not in ids:
             continue
@@ -32,7 +32,12 @@ def source_state(people, include_graph=False):
         files = []
         for r in source_store.listing(source):
             path = Path(r["path"])
-            s = path.stat() if path.is_file() else None
+            try:
+                s = path.stat()
+            except OSError:
+                s = None
+            if s is not None and not stat.S_ISREG(s.st_mode):
+                s = None
             files.append(
                 {
                     k: r.get(k)
@@ -84,8 +89,8 @@ def source_state(people, include_graph=False):
         )
     return {
         "profiles": result,
-        "documented_links": links if include_graph else [],
-        "gedcom_sources": trees if include_graph else [],
+        "documented_links": links,
+        "gedcom_sources": trees,
         "note": "Available source snapshot and profile Best Selection at execution start. Explicit input paths/positions are recorded separately; availability is not proof a tool used every source.",
     }
 
