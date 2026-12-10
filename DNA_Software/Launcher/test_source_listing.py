@@ -177,6 +177,26 @@ class SourceListingTests(unittest.TestCase):
         self.assertEqual(state["sets"], [])
         self.assertEqual(state["refresh"], {})
 
+    def test_unreadable_source_metadata_preserves_the_registry_and_other_rows(self):
+        from contextlib import closing
+
+        with closing(source_store.connect("P1")) as db, db:
+            db.execute("UPDATE inspections SET payload=? WHERE sha256='bbbb'", ("{",))
+            db.execute(
+                "UPDATE source_metadata SET payload=? WHERE file_id='keep'", ("null",)
+            )
+            db.execute(
+                "UPDATE file_annotations SET payload=? WHERE file_id='keep'", ("[]",)
+            )
+        rows = {row["id"]: row for row in source_store.listing("P1")}
+        self.assertEqual(list(rows), ["gone", "keep", "old"])
+        self.assertTrue(rows["keep"]["available"])
+        self.assertFalse(rows["keep"]["qc_verified"])
+        self.assertTrue(rows["keep"]["qc_review_required"])
+        self.assertEqual(rows["keep"]["comparison"], {})
+        self.assertIn("metadata could not be read", rows["keep"]["qc_issues"])
+        self.assertFalse(rows["old"]["qc_review_required"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -145,6 +145,13 @@ def listing(person, *, root=None, file_ids=None):
         return []
     with closing(connect(person, root=workspace)) as db:
         db.row_factory = sqlite3.Row
+        # A nullable-filter OR forces SQLite to visit the whole files table
+        # even when the caller supplied a short list of indexed file IDs.
+        selection = (
+            "AND f.id IN (SELECT value FROM json_each(:selection))"
+            if selected is not None
+            else ""
+        )
         records = db.execute(
             """SELECT f.id, f.batch_id, b.provider, b.label, b.declared_build,
                        b.measurement, b.created, f.original_name, f.original_path,
@@ -158,12 +165,23 @@ def listing(person, *, root=None, file_ids=None):
                 LEFT JOIN inspections i ON i.sha256 = o.sha256
                 LEFT JOIN source_metadata m ON m.file_id = f.id
                 LEFT JOIN file_annotations a ON a.file_id = f.id
-                WHERE NOT EXISTS (SELECT 1 FROM file_tombstones t WHERE t.file_id = f.id)
-                AND (:selection IS NULL OR f.id IN (SELECT value FROM json_each(:selection)))
-                ORDER BY b.created DESC, f.original_name""",
-            {"selection": json.dumps(selected) if selected is not None else None},
+                WHERE NOT EXISTS (SELECT 1 FROM file_tombstones t WHERE t.file_id = f.id) """
+            + selection
+            + " ORDER BY b.created DESC, f.original_name",
+            {"selection": json.dumps(selected)} if selected is not None else {},
         )
         return [_listed_source(row, workspace) for row in records]
+
+
+def _source_payload(raw):
+    if raw is not None:
+        try:
+            data = json.loads(raw)
+            if isinstance(data, dict):
+                return data
+        except (ValueError, TypeError, RecursionError):
+            pass
+    return None
 
 
 def _listed_source(row, workspace):
@@ -175,6 +193,17 @@ def _listed_source(row, workspace):
     annotation_json = r.pop("annotation_json")
     inspection_json = r.pop("inspection_json")
     metadata_json = r.pop("metadata_json")
+    annotation = _source_payload(annotation_json)
+    inspection = _source_payload(inspection_json)
+    source_meta = _source_payload(metadata_json)
+    unreadable = any(
+        raw is not None and decoded is None
+        for raw, decoded in (
+            (annotation_json, annotation),
+            (inspection_json, inspection),
+            (metadata_json, source_meta),
+        )
+    )
     try:
         stored = security_paths.contained(workspace, r["stored_rel"].replace("\\", "/"))
     except (OSError, ValueError):
@@ -183,7 +212,7 @@ def _listed_source(row, workspace):
     r["build"] = r["detected_build"] or r["declared_build"] or "Unknown"
     r["available"] = stored is not None and stored.is_file()
     if annotation_json is not None:
-        r["comparison"] = json.loads(annotation_json)
+        r["comparison"] = annotation or {}
     else:
         r.update(origin="imported", lifecycle="imported", comparison={})
     if parent is not None:
@@ -192,15 +221,17 @@ def _listed_source(row, workspace):
             container_member=member,
             independent_measurement=False,
         )
-    detail = json.loads(inspection_json) if inspection_json is not None else {}
+    detail = inspection or {}
     if detail:
-        detail.setdefault("profile", {})["chromosomes"] = chromosome_hint(detail)
+        if not isinstance(detail.get("profile"), dict):
+            detail["profile"] = {}
+        detail["profile"]["chromosomes"] = chromosome_hint(detail)
         if detail.get("measurement", "Unknown") != "Unknown":
             r["measurement"] = detail["measurement"]
     r["build"] = (
         detail.get("build") or r["detected_build"] or r["declared_build"] or "Unknown"
     )
-    r["qc_review_required"] = bool(detail.get("manual_review_required"))
+    r["qc_review_required"] = unreadable or bool(detail.get("manual_review_required"))
     r["qc_color"] = detail.get("color", "orange")
     r["qc_verified"] = detail.get("verified", False)
     r["qc_points"] = detail.get("qc_supported_points")
@@ -211,8 +242,7 @@ def _listed_source(row, workspace):
     r["profile"] = detail.get("profile", {})
     r["versions"] = detail.get("versions", [])
     r["declared_version"] = ""
-    if metadata_json is not None:
-        source_meta = json.loads(metadata_json)
+    if source_meta is not None:
         r["declared_version"] = source_meta.get("declared_version", "")
         r["measurement"] = source_meta.get("measurement") or r["measurement"]
         r["metadata_provenance"] = source_meta.get("provenance", "user-declared")
@@ -250,6 +280,12 @@ def _listed_source(row, workspace):
         r["qc_verified"] = False
         r["qc_issues"] = "\n".join(
             x for x in (r["qc_issues"], "Registered storage path is invalid.") if x
+        )
+    if unreadable:
+        r["qc_issues"] = "\n".join(
+            x
+            for x in (r["qc_issues"], "Cached source metadata could not be read.")
+            if x
         )
     return r
 
