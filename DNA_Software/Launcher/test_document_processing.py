@@ -5,6 +5,21 @@ import family, source_store, suite_api, profile_documents, document_processing, 
 
 
 class DocumentProcessingTests(unittest.TestCase):
+    def test_processing_rejects_links_in_destination(self):
+        profile = source_store.profile_dir("TEST")
+        profile.mkdir(parents=True, exist_ok=True)
+        outside = self.root / "outside"
+        outside.mkdir()
+        try:
+            (profile / "Findings").symlink_to(outside, target_is_directory=True)
+        except OSError:
+            self.skipTest("Symlink creation is unavailable for this account")
+        with self.assertRaisesRegex(ValueError, "Linked paths"):
+            document_processing.process(
+                {"person": "TEST", "document": self.doc["id"], "translate": False}
+            )
+        self.assertEqual(list(outside.iterdir()), [])
+
     def test_document_search_preserves_full_sort_ranking_with_bounded_results(self):
         with family.connect() as db:
             profile_documents.schema(db)

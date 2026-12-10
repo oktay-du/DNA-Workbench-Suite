@@ -63,7 +63,8 @@ def run_opencravat(*arguments):
     except (ImportError, PackageNotFoundError):
         supported = False
     if not supported:
-        os.execvp("oc", ["oc", *arguments])
+        worker = Path(sys.executable).absolute().with_name("oc")
+        os.execv(worker, [str(worker), *arguments])
 
     load_class = util.load_class
 

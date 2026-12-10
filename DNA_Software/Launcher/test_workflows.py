@@ -52,6 +52,19 @@ class WorkflowTests(unittest.TestCase):
             workflows.task_plan("Child", "normalize")["inputs"].get("reference")
         )
 
+    def test_remembered_inputs_only_read_the_managed_job(self):
+        folder = self.root / "Projects/Launcher/Child"
+        for job in ("selected", "neighbor"):
+            path = folder / job / "inputs.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"inputs": {"build": job}}), encoding="utf-8")
+        history = [
+            {"task": "normalize", "status": "Complete", "job": job}
+            for job in ("selected/../neighbor", "selected")
+        ]
+        saved = workflows.remembered("Child", "normalize", history)
+        self.assertEqual(saved["inputs"], {"build": "selected"})
+
     def test_manual_unknown_fields_rejected(self):
         with self.assertRaises(ValueError):
             workflows.configure("Child", "pharmcat", {"shell": "bad"})

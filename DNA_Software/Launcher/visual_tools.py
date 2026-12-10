@@ -1230,7 +1230,7 @@ def serve(handler, head=False):
     stream = None
     serving_body = False
     try:
-        role = None
+        role = stamp = None
         parts = route.strip("/").split("/")
         if any(x in ("", "..", ".") or "\\" in x or ":" in x for x in parts):
             raise ValueError("Invalid path.")
@@ -1254,7 +1254,10 @@ def serve(handler, head=False):
                 raise ValueError("Invalid view manifest.")
             if len(parts) == 4 and parts[2] == "file":
                 role = parts[3]
-                p = Path(m["files"][role])
+                stamp = m.get("file_revisions", {}).get(role)
+                if stamp is None and role != "input":
+                    raise ValueError("File revision missing; re-prepare view.")
+                p = security_paths.input_file(m["files"][role])
             elif len(parts) == 3 and parts[2] in (
                 "index.html",
                 "config.json",
@@ -1271,7 +1274,6 @@ def serve(handler, head=False):
         if not stat.S_ISREG(info.st_mode):
             raise ValueError("File missing.")
         if role is not None:
-            stamp = m.get("file_revisions", {}).get(role)
             current = stat_revision(info)
             if (stamp is not None and stamp != current) or (
                 role == "input"

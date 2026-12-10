@@ -3,6 +3,7 @@
 from pathlib import Path
 import ctypes, heapq, os, re
 import portable_json as json
+import security_paths
 
 APP = Path(__file__).parent
 
@@ -69,12 +70,19 @@ def process_alive(pid):
         return False
 
 
-def recent_jobs(jobs):
+def recent_jobs(root, person):
+    try:
+        jobs = security_paths.profile_jobs(root, person)
+    except (OSError, ValueError):
+        return ()
+
     def available():
-        for path in jobs.glob("*/status.json"):
+        for candidate in jobs.glob("*/status.json"):
             try:
+                job = security_paths.identifier(candidate.parent.name)
+                path = security_paths.contained(jobs, f"{job}/status.json")
                 yield path.stat().st_mtime_ns, path
-            except OSError:
+            except (OSError, ValueError):
                 continue
 
     return (path for _, path in heapq.nlargest(100, available()))
@@ -94,9 +102,8 @@ def statuses(people, results, root):
             if ready
             else "This profile has not yet been evaluated for its origin, and no ongoing analysis of its origin has yet been established."
         )
-        jobs = Path(root) / "Projects/Launcher" / pid
-        if not ready and re.fullmatch("[A-Za-z0-9_-]+", pid) and jobs.is_dir():
-            for path in recent_jobs(jobs):
+        if not ready:
+            for path in recent_jobs(root, pid):
                 try:
                     job = json.loads(path.read_text(encoding="utf-8"))
                     if not isinstance(job, dict):

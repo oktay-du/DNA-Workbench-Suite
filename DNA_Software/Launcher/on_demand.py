@@ -1633,13 +1633,14 @@ def shell(lines):
             "-u",
             "root",
             "--",
-            "bash",
+            "/bin/bash",
             linux_path(script),
         ]
     else:
         text = header + "\n".join(lines) + "\n"
-        command = ["bash", str(script)]
-    script.write_bytes(text.encode())
+        command = ["/bin/bash", str(script)]
+    with script.open("xb") as recipe:
+        recipe.write(text.encode())
     log = script.with_suffix(".log")
     with log.open("xb") as output:
         p = subprocess.run(

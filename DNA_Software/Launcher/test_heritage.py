@@ -99,6 +99,23 @@ class HeritageTests(unittest.TestCase):
                     "running",
                 )
 
+    def test_job_status_ignores_linked_job_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = root / "Projects/Launcher/P001_Test"
+            jobs.mkdir(parents=True)
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "status.json").write_text(
+                '{"task":"rfmix","status":"Failed"}', encoding="utf-8"
+            )
+            try:
+                (jobs / "linked").symlink_to(outside, target_is_directory=True)
+            except OSError:
+                self.skipTest("Symlink creation is unavailable for this account")
+            statuses = heritage.statuses([{"id": "P001_Test"}], [], root)
+            self.assertEqual(statuses["P001_Test"]["ancestry"]["state"], "pending")
+
     def test_job_status_can_disappear_without_breaking_other_results(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

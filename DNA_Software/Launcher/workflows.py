@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import contextlib, datetime, json, threading, uuid
-import source_store, suite_api, workflow_sources, result_cache, profile_identity
+import source_store, suite_api, workflow_sources, result_cache, profile_identity, security_paths
 
 GUARD = threading.RLock()
 ACTIVE = None
@@ -129,20 +129,17 @@ def remembered(person, task, history, *, workspace=None):
     for job in history:
         if job.get("task") == task and job.get("status") == "Complete":
             try:
+                folder = security_paths.job(workspace, person, job["job"])
+                path = security_paths.contained(folder, "inputs.json")
+                inputs = json.loads(path.read_text(encoding="utf-8"))["inputs"]
+                if not isinstance(inputs, dict):
+                    continue
                 return {
-                    "inputs": json.loads(
-                        (
-                            workspace
-                            / "Projects/Launcher"
-                            / person
-                            / job["job"]
-                            / "inputs.json"
-                        ).read_text(encoding="utf-8")
-                    )["inputs"],
+                    "inputs": inputs,
                     "date": job.get("finished", job.get("started")),
                     "origin": task + " / " + job["job"],
                 }
-            except (OSError, ValueError, KeyError):
+            except (OSError, ValueError, KeyError, TypeError):
                 pass
     return None
 

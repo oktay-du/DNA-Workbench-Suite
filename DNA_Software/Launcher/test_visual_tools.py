@@ -722,7 +722,11 @@ class VisualToolTests(unittest.TestCase):
         (folder / "manifest.json").write_text(
             json.dumps(
                 {
-                    "files": {"input": str(source), "index": str(index)},
+                    "files": {
+                        "input": str(source),
+                        "index": str(index),
+                        "reference": str(source),
+                    },
                     "file_revisions": {"index": vis.file_revision(index)},
                     "source_size": 10,
                     "source_mtime_ns": source.stat().st_mtime_ns,
@@ -776,6 +780,10 @@ class VisualToolTests(unittest.TestCase):
                 for suffix in ["../manifest.json", "/arbitrary"]:
                     with self.assertRaises(urllib.error.HTTPError):
                         urllib.request.urlopen(url + suffix, timeout=10)
+                reference_url = url.removesuffix("/input") + "/reference"
+                with self.assertRaises(urllib.error.HTTPError) as missing_revision:
+                    urllib.request.urlopen(reference_url, timeout=10)
+                self.assertEqual(missing_revision.exception.code, 404)
                 index_url = url.removesuffix("/input") + "/index"
                 with urllib.request.urlopen(index_url, timeout=10) as r:
                     self.assertEqual(r.read(), b"index")

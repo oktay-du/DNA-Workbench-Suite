@@ -3,6 +3,7 @@
 from pathlib import Path, PurePosixPath
 import contextlib, csv, io, json, logging, os, platform, re, shutil, subprocess, sys, uuid, zipfile
 import hardware, network_io, profile_documents, profile_identity, source_store
+import security_paths
 from portable_paths import distro_name
 from system_tools import windows_executable
 
@@ -336,9 +337,9 @@ def process(args, log=print, cancel=lambda: False):
         (d for d in profile_documents.listing(person) if d["id"] == args["document"]),
         None,
     )
-    if not doc or doc["status"] == "changed_since_index":
+    if not doc or not doc["available"] or doc["status"] == "changed_since_index":
         raise ValueError("Saved original missing or changed; reindex before processing")
-    path = Path(doc["path"])
+    path = security_paths.input_file(doc["path"])
     source_stamp = profile_documents.file_stamp(path)
     if (
         profile_documents.digest(path) != doc["sha256"]
@@ -352,11 +353,10 @@ def process(args, log=print, cancel=lambda: False):
         raise ValueError(
             "Use OCR only for Arabic/Ukrainian reports. Arabic translation failed a medical-term check; no Ukrainian translation model is configured."
         )
-    folder = (
-        source_store.profile_dir(person)
-        / "Findings/Processed"
-        / doc["id"]
-        / uuid.uuid4().hex
+    document_id = security_paths.identifier(doc["id"])
+    folder = security_paths.contained(
+        source_store.profile_dir(person),
+        f"Findings/Processed/{document_id}/{uuid.uuid4().hex}",
     )
     folder.mkdir(parents=True)
     provenance = {

@@ -70,6 +70,27 @@ class BatchTests(unittest.TestCase):
         }
         return self.wait(b.accept(args))
 
+    def test_organize_rejects_a_linked_provider_folder(self):
+        src = self.file("registered.txt")
+        outside = self.base / "outside"
+        outside.mkdir()
+        base = s.profile_dir("A") / "Sources"
+        base.mkdir(parents=True)
+        try:
+            (base / "Fixture").symlink_to(outside, target_is_directory=True)
+        except OSError:
+            self.skipTest("Symlink creation is unavailable for this account")
+        row = {
+            "path": str(src),
+            "provider": "Fixture",
+            "sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+            "build": "",
+        }
+        with self.assertRaisesRegex(ValueError, "Linked paths"):
+            b.organize("A", row, lambda _: None)
+        self.assertTrue(src.is_file())
+        self.assertEqual(list(outside.iterdir()), [])
+
     def test_no_automatic_archive_profiles_or_sources(self):
         p = self.root / "DNA_Archiv/01_Originaldownloads/P999_NotImported"
         p.mkdir(parents=True)

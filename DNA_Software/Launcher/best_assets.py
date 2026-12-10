@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import portable_json as json
 import result_cache
+import security_paths
 import source_store
 
 
@@ -162,7 +163,7 @@ def snapshot(person, *, root=None):
 def link_into(assets, destination):
     import os
 
-    destination = Path(destination)
+    destination = security_paths.local_path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     result = []
     for i, a in enumerate(assets, 1):
@@ -175,7 +176,8 @@ def link_into(assets, destination):
         except OSError:
             mode = "reference"
             target = target.with_name(target.name + ".dna-source.json")
-            target.write_text(json.dumps(a, indent=2), encoding="utf-8")
+            with target.open("x", encoding="utf-8") as receipt:
+                json.dump(a, receipt, indent=2)
         item = dict(a, bundle_path=str(target), storage=mode)
         linked = []
         for sidecar in a["sidecars"]:

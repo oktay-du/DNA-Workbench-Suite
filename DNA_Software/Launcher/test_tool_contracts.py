@@ -439,6 +439,24 @@ class Contracts(unittest.TestCase):
         first.write_bytes(b"@example/1\nAC\nGT\n+\nIIII\n")
         c.check_fastq_mates(first, second)
 
+    def test_opencravat_fallback_uses_its_own_environment(self):
+        import linux_helpers
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        executable = self.root / "venv/bin/python"
+        worker = executable.with_name("oc")
+        package = SimpleNamespace(oc=None, util=None)
+        with (
+            patch.dict("sys.modules", {"cravat": package}),
+            patch("importlib.metadata.version", return_value="3.2.5"),
+            patch.object(linux_helpers.sys, "executable", str(executable)),
+            patch("os.execv", side_effect=FileNotFoundError) as launch,
+            self.assertRaises(FileNotFoundError),
+        ):
+            linux_helpers.run_opencravat("version")
+        launch.assert_called_once_with(worker, [str(worker), "version"])
+
     def test_opencravat_only_uses_the_bounded_mapper_for_small_batches(self):
         path = self.root / "variants.vcf.gz"
         header, _, row = self.vcf().rstrip(b"\n").rpartition(b"\n")

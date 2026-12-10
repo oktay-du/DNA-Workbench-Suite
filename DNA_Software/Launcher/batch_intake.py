@@ -529,8 +529,8 @@ def organize(person, row, log, mode="move"):
     import profile_identity
 
     profile_identity.assert_writable(person)
-    src = Path(row["path"]).resolve()
-    base = (source_store.profile_dir(person) / "Sources").resolve()
+    src = security_paths.input_file(row["path"])
+    base = security_paths.contained(source_store.profile_dir(person), "Sources")
     if src.is_relative_to(base):
         return str(src)
     detected_build = source_store.build_hint(src)
@@ -544,11 +544,9 @@ def organize(person, row, log, mode="move"):
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     if digest != row["sha256"]:
         raise ValueError("File changed since registration; source was not moved.")
-    targetdir = (
-        base
-        / source_store.safe_name(row["provider"])
-        / ("Organized_" + uuid.uuid4().hex[:12])
-    )
+    provider = source_store.safe_name(row["provider"])
+    batch = "Organized_" + uuid.uuid4().hex[:12]
+    targetdir = security_paths.contained(base, f"{provider}/{batch}")
     targetdir.mkdir(parents=True)
     dest = targetdir / ("001-" + src.name)
     if dest.exists():
@@ -858,7 +856,8 @@ def process(folder, v):
                 elif task == "gedcom":
                     import genealogy_research
 
-                    text = Path(path).read_text(encoding="utf-8-sig")
+                    source = security_paths.input_file(path)
+                    text = source.read_text(encoding="utf-8-sig")
                     data = genealogy_research.parse(text)
                     atomic(
                         folder / "Results" / ("GEDCOM_" + item["id"] + ".json"), data
