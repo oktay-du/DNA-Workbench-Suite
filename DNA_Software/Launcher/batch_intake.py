@@ -12,6 +12,16 @@ import suite_api, source_store, inspector
 GUARD = threading.RLock()
 ACTIVE = None
 OWNER = None
+BATCH_PROGRESS = (
+    "person",
+    "job",
+    "created",
+    "phase",
+    "total",
+    "done",
+    "notice",
+    "error",
+)
 
 
 def assert_idle():
@@ -36,9 +46,24 @@ def location(person, job):
     return suite_api.job_path(person, job)
 
 
-def read(person, job):
+def read(person, job, *, progress_only=False):
     p = location(person, job)
-    value = json.loads((p / "batch.json").read_text(encoding="utf-8"))
+    value = None
+    if progress_only:
+        try:
+            summary = json.loads((p / "status.json").read_text(encoding="utf-8"))
+            progress = summary.get("batch") if isinstance(summary, dict) else None
+            if (
+                isinstance(progress, dict)
+                and progress.get("job") == job
+                and progress.get("person") == person
+                and all(key in progress for key in ("phase", "total", "done"))
+            ):
+                value = progress
+        except (OSError, ValueError, RecursionError):
+            pass
+    if value is None:
+        value = json.loads((p / "batch.json").read_text(encoding="utf-8"))
     with GUARD:
         live = ACTIVE == (person, job)
     if value["phase"] in ("scanning", "processing") and not live:
@@ -46,7 +71,11 @@ def read(person, job):
             phase="interrupted",
             notice="Interrupted. Select/review again; nothing is restarted automatically.",
         )
-    return value
+    return batch_progress(value) if progress_only else value
+
+
+def batch_progress(value):
+    return {key: value[key] for key in BATCH_PROGRESS if key in value}
 
 
 def save(folder, v):
@@ -81,6 +110,7 @@ def save(folder, v):
             "status": status,
             "started": v["created"],
             "finished": None if active else now(),
+            "batch": batch_progress(v),
             "progress": {
                 "completed": v["done"],
                 "total": max(1, v["total"]),
@@ -1209,28 +1239,27 @@ def dispatch(action, r):
     if action == "list":
         suite_api.checked_person(r["person"])
         rows = []
-        for p in sorted(
-            (suite_api.ROOT / "Projects/Launcher" / r["person"]).glob(
-                "intake_*/batch.json"
-            ),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        )[:30]:
+        candidates = []
+        for path in (suite_api.ROOT / "Projects/Launcher" / r["person"]).glob(
+            "intake_*/batch.json"
+        ):
             try:
-                rows.append(
-                    {
-                        k: v
-                        for k, v in read(r["person"], p.parent.name).items()
-                        if k in ("person", "job", "created", "phase", "total", "done")
-                    }
-                )
+                candidates.append((path.stat().st_mtime, path.parent.name))
+            except OSError:
+                pass
+        for _, job in sorted(candidates, reverse=True)[:30]:
+            try:
+                row = read(r["person"], job, progress_only=True)
+                row.pop("notice", None)
+                row.pop("error", None)
+                rows.append(row)
             except (OSError, ValueError):
                 pass
         return {"jobs": rows}
     if action == "start":
         return start(r)
     if action == "read":
-        return read(r["person"], r["job"])
+        return read(r["person"], r["job"], progress_only=r.get("progress_only", False))
     if action == "accept":
         return accept(r)
     if action == "cancel":

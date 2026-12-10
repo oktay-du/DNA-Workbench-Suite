@@ -246,7 +246,7 @@ def _build_definitions():
     add(
         "intake.read",
         "Read per-file detection, batch progress, assignments and routed tool outcomes.",
-        obj(fields("person job"), ["person", "job"]),
+        obj({**fields("person job"), "progress_only": B}, ["person", "job"]),
         "intake:read",
     )
     add(

@@ -96,6 +96,26 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(batch["total"], 1)
         self.assertEqual(batch["phase"], "review")
 
+    def test_batch_progress_reads_small_snapshot_and_supports_old_jobs(self):
+        batch = self.scan([self.file("synthetic.txt")])
+        folder = b.location("A", batch["job"])
+        original_read = Path.read_text
+
+        def guarded_read(path, *args, **kwargs):
+            self.assertNotEqual(path, folder / "batch.json")
+            return original_read(path, *args, **kwargs)
+
+        with patch.object(Path, "read_text", guarded_read):
+            progress = b.read("A", batch["job"], progress_only=True)
+            jobs = b.dispatch("list", {"person": "A"})["jobs"]
+        self.assertEqual(progress, b.batch_progress(batch))
+        self.assertEqual(jobs[0]["job"], batch["job"])
+        self.assertNotIn("items", progress)
+
+        b.atomic(folder / "status.json", {"task": "batch_intake"})
+        self.assertEqual(b.read("A", batch["job"], progress_only=True), progress)
+        self.assertEqual(b.read("A", batch["job"])["items"], batch["items"])
+
     def test_database_failure_releases_batch_slot_and_records_the_error(self):
         selected = self.file("fixture.txt")
         with patch.object(

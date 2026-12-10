@@ -7,7 +7,8 @@ type BatchItem = {
   build?: string; issues?: string[];
   details?: { technical_color?: string };
 };
-type Batch = { job: string; phase: string; total: number; done: number; items: BatchItem[]; notice?: string; error?: string };
+type BatchProgress = { job: string; phase: string; total: number; done: number; notice?: string; error?: string };
+type Batch = BatchProgress & { items: BatchItem[] };
 type Choice = { id: string; person: string; provider: string; declared_build: string };
 const PAGE_SIZE = 30;
 const ACCEPT_PHASES = new Set(["review", "completed", "needs_attention"]);
@@ -29,7 +30,6 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
   let page = 0;
   let readVersion = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
-  let pollRemaining = 0;
   const selected = new Set<string>();
   const drafts = new Map<string, Choice>();
   const requestedPaths = () => [...new Set(paths.value.split(/\r?\n/).map((path) => path.trim()).filter(Boolean))];
@@ -188,20 +188,28 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
     render();
   }
 
-  function queuePoll(person: string, job: string, version: number): void {
-    if (!batch || !ACTIVE_PHASES.has(batch.phase) || pollRemaining <= 0) return;
-    pollRemaining -= 1;
+  function queuePoll(person: string, job: string, version: number, delay = 700): void {
+    if (!batch || !ACTIVE_PHASES.has(batch.phase)) return;
     pollTimer = setTimeout(async () => {
       if (version !== readVersion || !panel.open || context.person() !== person) return;
+      const idleDelay = Math.min(delay * 2, 4000);
       try {
+        const progress = await context.client.execute<BatchProgress>("intake.read", { person, job, progress_only: true })
+          .catch(() => undefined);
+        if (version !== readVersion || !panel.open || context.person() !== person) return;
+        if (batch && progress && progress.phase === batch.phase && progress.done === batch.done &&
+          progress.total === batch.total && progress.notice === batch.notice && progress.error === batch.error) {
+          queuePoll(person, job, version, idleDelay);
+          return;
+        }
         const latest = await context.client.execute<Batch>("intake.read", { person, job });
         if (version !== readVersion || !panel.open || context.person() !== person) return;
         updateBatch(latest);
         queuePoll(person, job, version);
       } catch {
-        if (version === readVersion && panel.open && context.person() === person) queuePoll(person, job, version);
+        if (version === readVersion && panel.open && context.person() === person) queuePoll(person, job, version, idleDelay);
       }
-    }, 700);
+    }, delay);
   }
 
   async function load(preferred = selectedJob.value, justStarted = false): Promise<void> {
@@ -209,7 +217,7 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
     if (!person) return;
     clearTimeout(pollTimer);
     const version = ++readVersion;
-    const history = await context.client.execute<{ jobs: Batch[] }>("intake.list", { person });
+    const history = await context.client.execute<{ jobs: BatchProgress[] }>("intake.list", { person });
     if (version !== readVersion || context.person() !== person) return;
     const job = justStarted ? preferred : history.jobs.find((entry) => entry.job === preferred)?.job ?? history.jobs[0]?.job ?? "";
     const latest = job ? await context.client.execute<Batch>("intake.read", { person, job }) : undefined;
@@ -220,7 +228,6 @@ export function intakePanel(context: PanelContext, providers: () => string[]) {
       : [el("option", { value: "", label: "No jobs available yet." })]));
     selectedJob.value = job;
     updateBatch(latest);
-    pollRemaining = 90;
     if (job) queuePoll(person, job, version);
   }
   selectedJob.addEventListener("change", () => void context.guard(() => load(selectedJob.value)));
