@@ -117,6 +117,15 @@ def vcf_mount(stem, source):
     return stem + ".vcf" + gzip_suffix(source)
 
 
+def variant_qc_command(path):
+    source = Q(path)
+    return (
+        f"samples=$(bcftools query -l {source}) && "
+        f'if [ -n "$samples" ]; then bcftools stats -s - {source}; '
+        f"else bcftools stats {source}; fi > vcf_statistik.txt"
+    )
+
+
 def validate_hapibd_input(path, cancelled):
     """Check the VCF before starting a tool whose input reader can hang on bad GT."""
     opener = gzip.open if gzip_suffix(path) else open
@@ -1001,9 +1010,7 @@ class Job:
                 self.person,
             )
         elif a == "vcf_qc":
-            lines.append(
-                "bcftools stats -s - " + Q(self.p("vcf")) + " > vcf_statistik.txt"
-            )
+            lines.append(variant_qc_command(self.p("vcf")))
         elif a == "compare":
             if v["build_a"] != v["build_b"]:
                 raise ValueError(
@@ -1992,7 +1999,7 @@ class Job:
         elif action == "vcf_qc":
             inputs = {"vcf": "/input"}
             names = ["vcf_statistik.txt"]
-            command = "bcftools stats -s - /input > vcf_statistik.txt"
+            command = variant_qc_command("/input")
         elif action == "beagle":
             chrom = beagle_chromosome(self.v)
             vcf = vcf_mount("/input", self.v["vcf"])
