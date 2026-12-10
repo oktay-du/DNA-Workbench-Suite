@@ -98,12 +98,38 @@ window.renderIntakePage = async function () {
   top.append(buttons);
   $("main").append(top, detail);
 
-  async function poll(j) {
-    if (epoch !== renderEpoch) return;
+  let pollVersion = 0,
+    pollTimer;
+  const active = (phase) => ["scanning", "processing"].includes(phase);
+  const showCurrent = (version) =>
+    epoch === renderEpoch && owner === currentPerson() && version === pollVersion;
+
+  function schedule(j, previous, version, delay) {
+    pollTimer = setTimeout(() => run(() => poll(j, previous, version, delay)), delay);
+  }
+
+  async function poll(j, previous, version = ++pollVersion, delay = 1600) {
+    if (!showCurrent(version)) return;
+    clearTimeout(pollTimer);
+    if (previous) {
+      const progress = await call("intake.read", { ...j, progress_only: true }).catch(() => null);
+      if (!showCurrent(version)) return;
+      if (
+        progress &&
+        progress.phase === previous.phase &&
+        progress.done === previous.done &&
+        progress.total === previous.total &&
+        progress.notice === previous.notice &&
+        progress.error === previous.error
+      ) {
+        schedule(j, previous, version, Math.min(delay * 2, 5000));
+        return;
+      }
+    }
     const v = await call("intake.read", j);
-    if (epoch !== renderEpoch) return;
+    if (!showCurrent(version)) return;
     draw(v);
-    if (["scanning", "processing"].includes(v.phase)) setTimeout(() => run(() => poll(j)), 1600);
+    if (active(v.phase)) schedule(j, v, version, 1600);
   }
   function draw(v) {
     detail.replaceChildren(
@@ -116,7 +142,7 @@ window.renderIntakePage = async function () {
     detail.append(progress);
     if (v.notice) detail.append(notice(v.notice));
     if (v.error) detail.append(el("p", v.error, "warning"));
-    if (["scanning", "processing"].includes(v.phase))
+    if (active(v.phase))
       detail.append(
         button(
           t("Request cancellation"),
@@ -347,7 +373,7 @@ window.renderIntakePage = async function () {
         )
       );
     $("main").append(past);
-    if (["scanning", "processing", "review"].includes(history.jobs[0].phase))
+    if (!pollVersion && (active(history.jobs[0].phase) || history.jobs[0].phase === "review"))
       await poll({ person: owner, job: history.jobs[0].job });
   }
 };
