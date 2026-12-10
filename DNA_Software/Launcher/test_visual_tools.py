@@ -120,6 +120,32 @@ class VisualToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             vis.install("discovery-random")
 
+    def test_graphics_venv_reuses_the_moved_managed_python(self):
+        windows = self.root / "Windows"
+        tools = windows / "VisualTools"
+        viewer = tools / "pygenomeviz"
+        configuration = viewer / "venv/pyvenv.cfg"
+        entry = viewer / "venv/Scripts/python.exe"
+        entry.parent.mkdir(parents=True)
+        entry.write_bytes(b"synthetic launcher")
+        runtime = windows / "Python/cpython-test/python.exe"
+        runtime.parent.mkdir(parents=True)
+        runtime.write_bytes(b"synthetic runtime")
+        configuration.write_text(
+            "home = Z:\\detached\\Python\\old-alias\n"
+            "executable = Z:\\detached\\Python\\cpython-test\\python.exe\n"
+            "include-system-site-packages = false\n"
+            "version = 3.12.16\n"
+        )
+        with patch.object(vis, "BASE", tools):
+            self.assertEqual(vis.plot_python("pygenomeviz"), entry)
+            repaired = configuration.read_text()
+            self.assertIn(f"home = {runtime.parent}", repaired)
+            self.assertIn(f"executable = {runtime}", repaired)
+            self.assertIn("include-system-site-packages = false", repaired)
+            self.assertEqual(vis.plot_python("pygenomeviz"), entry)
+            self.assertEqual(configuration.read_text(), repaired)
+
     def test_viewer_install_reuses_verified_archive_for_repair(self):
         import hashlib
         import io

@@ -1,7 +1,7 @@
 import cram_reference, durable_store, network_io, security_paths
 
 """Local visualization adapters. Scraped links never become executable recipes."""
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import urlparse, unquote, urlencode
 from html.parser import HTMLParser
 import base64, datetime, hashlib, math, mimetypes, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.request, uuid, zipfile, zlib
@@ -426,8 +426,67 @@ def install(tool):
     dest = security_paths.contained(BASE, tool)
     with archive_lock(dest / "installation.json"):
         if installed(tool):
+            if item["kind"] == "pip":
+                plot_python(tool)
             return {"status": "Bereits eingerichtet", "tool": tool}
         return _install(tool, item, dest)
+
+
+def plot_python(tool):
+    dest = security_paths.contained(BASE, tool)
+    entry = security_paths.contained(dest, LOCK[tool]["entry"])
+    config = security_paths.contained(dest, "venv/pyvenv.cfg")
+    with durable_store.lock_for(config):
+        lines = config.read_text(encoding="utf-8-sig").splitlines()
+        fields = {}
+        for line in lines:
+            key, _, value = line.partition("=")
+            fields[key.strip().lower()] = value.strip().strip('"')
+        home = fields.get("home", "")
+        if Path(home).is_absolute() and (Path(home) / "python.exe").is_file():
+            return entry
+        # A Windows venv stores absolute interpreter paths. Reuse the same
+        # managed runtime under the moved suite before considering the host.
+        original = PureWindowsPath(fields.get("executable", ""))
+        python = None
+        if original.parent.name and original.parent.parent.name in (
+            "Python",
+            "Python-arm64",
+        ):
+            try:
+                candidate = security_paths.contained(
+                    BASE.parent / original.parent.parent.name,
+                    original.parent.name + "/python.exe",
+                )
+                if candidate.is_file():
+                    python = candidate
+            except ValueError:
+                pass
+        if python is None and fields.get("version", "").split(".")[:2] == [
+            str(part) for part in sys.version_info[:2]
+        ]:
+            candidate = Path(sys.base_prefix) / "python.exe"
+            if candidate.is_file():
+                python = candidate
+        if python is None:
+            raise ValueError("The Python runtime for this graphics tool is missing.")
+        values = {"home": str(python.parent), "executable": str(python)}
+        rewritten = [
+            line
+            for line in lines
+            if line.partition("=")[0].strip().lower() not in values
+        ]
+        rewritten.extend(f"{key} = {value}" for key, value in values.items())
+        pending = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=config.parent, delete=False) as handle:
+                pending = Path(handle.name)
+                handle.write(("\n".join(rewritten) + "\n").encode())
+            pending.replace(config)
+        finally:
+            if pending is not None:
+                pending.unlink(missing_ok=True)
+    return entry
 
 
 def _install(tool, item, dest):
@@ -1125,7 +1184,7 @@ def prepare(r):
             )
             proc = subprocess.run(
                 [
-                    str(BASE / tool / LOCK[tool]["entry"]),
+                    str(plot_python(tool)),
                     str(
                         APP
                         / (
