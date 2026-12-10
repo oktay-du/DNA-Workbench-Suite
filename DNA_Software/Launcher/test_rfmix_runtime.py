@@ -192,7 +192,7 @@ class RfmixImageBuildTests(unittest.TestCase):
 
         def run(command, **_kwargs):
             calls.append(list(command))
-            if "--output" in command:
+            if "--load" in command:
                 return subprocess.CompletedProcess(
                     command,
                     1,
@@ -211,14 +211,14 @@ class RfmixImageBuildTests(unittest.TestCase):
                     Path(tmp),
                 )
         self.assertEqual(len(calls), 2)
-        self.assertIn("--output", calls[0])
-        self.assertNotIn("--output", calls[1])
+        self.assertIn("--load", calls[0])
+        self.assertNotIn("--load", calls[1])
         self.assertIn("-t", calls[1])
         self.assertIn("dna-workbench/rfmix:1", calls[1])
         self.assertNotIn("load", calls[1])
 
     def test_classic_docker_without_buildx_uses_direct_build(self):
-        for message in (b"unknown flag: --output", b"buildx component is missing"):
+        for message in (b"unknown flag: --load", b"buildx component is missing"):
             with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
                 with patch.object(
                     on_demand.subprocess,
@@ -232,7 +232,33 @@ class RfmixImageBuildTests(unittest.TestCase):
                         ["docker"], {}, "recipe", "image:tag", Path(tmp)
                     )
                 self.assertEqual(run.call_count, 2)
-                self.assertNotIn("--output", run.call_args.args[0])
+                self.assertNotIn("--load", run.call_args.args[0])
+
+    def test_buildx_load_streams_without_creating_a_second_image_archive(self):
+        prefix = ["docker", "--host", "unix:///run/kiri/docker.sock"]
+        build_context = Path(".")
+        with patch.object(
+            on_demand.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, b"", b""),
+        ) as run:
+            on_demand.install_kiri_image(
+                prefix, {}, "recipe", "image:tag", build_context
+            )
+        run.assert_called_once_with(
+            [
+                *prefix,
+                "build",
+                "--load",
+                "-t",
+                "image:tag",
+                "-f",
+                str(on_demand.ROOT / "DNA_Software/Start/recipe"),
+                str(build_context),
+            ],
+            env={},
+            capture_output=True,
+        )
 
     def test_compile_failure_is_not_retried(self):
         def run(command, **_kwargs):

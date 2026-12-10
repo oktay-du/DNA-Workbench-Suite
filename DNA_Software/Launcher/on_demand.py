@@ -1258,50 +1258,28 @@ class ImageBuildFailed(subprocess.CalledProcessError):
 
 
 def install_kiri_image(prefix, env, recipe, image, build_context):
-    import tempfile
-
     dockerfile = str(ROOT / "DNA_Software/Start" / recipe)
-    context = str(build_context)
-    with tempfile.TemporaryDirectory() as directory:
-        archive = Path(directory) / "image.tar"
-        exported = subprocess.run(
-            [
-                *prefix,
-                "build",
-                "--output",
-                f"type=docker,dest={archive}",
-                "-t",
-                image,
-                "-f",
-                dockerfile,
-                context,
-            ],
-            env=env,
-            capture_output=True,
-        )
-        if exported.returncode == 0:
-            subprocess.run([*prefix, "load", "-i", str(archive)], env=env, check=True)
-            return
-        detail = (exported.stderr or b"") + (exported.stdout or b"")
-        if not any(
-            message in detail.lower()
-            for message in (
-                b"exporter is not supported",
-                b"unknown flag: --output",
-                b"buildx component is missing",
-            )
-        ):
-            raise ImageBuildFailed(
-                exported.returncode,
-                exported.args,
-                exported.stdout,
-                exported.stderr,
-            )
-    subprocess.run(
-        [*prefix, "build", "-t", image, "-f", dockerfile, context],
-        env=env,
-        check=True,
+    args = ["-t", image, "-f", dockerfile, str(build_context)]
+    # Stream the built image into the selected engine without allocating an
+    # additional full-size tar archive on the Windows host.
+    loaded = subprocess.run(
+        [*prefix, "build", "--load", *args], env=env, capture_output=True
     )
+    if loaded.returncode == 0:
+        return
+    detail = ((loaded.stderr or b"") + (loaded.stdout or b"")).lower()
+    if not any(
+        message in detail
+        for message in (
+            b"exporter is not supported",
+            b"unknown flag: --load",
+            b"buildx component is missing",
+        )
+    ):
+        raise ImageBuildFailed(
+            loaded.returncode, loaded.args, loaded.stdout, loaded.stderr
+        )
+    subprocess.run([*prefix, "build", *args], env=env, check=True)
 
 
 def rfmix_compile_lines(folder, dest, script):
