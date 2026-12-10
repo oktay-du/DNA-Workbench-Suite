@@ -196,6 +196,28 @@ def _listed_source(row, workspace):
     annotation = _source_payload(annotation_json)
     inspection = _source_payload(inspection_json)
     source_meta = _source_payload(metadata_json)
+    if inspection is not None:
+        issues = inspection.get("issues", [])
+        if (
+            not isinstance(issues, list)
+            or any(not isinstance(issue, str) for issue in issues)
+            or not isinstance(inspection.get("data_scope", {}), dict)
+            or any(
+                type(inspection.get(key, 0)) is not int
+                for key in ("x_called", "y_called", "x_heterozygous")
+            )
+        ):
+            inspection = None
+    if annotation is not None:
+        source = annotation.get("source", {})
+        comparisons = annotation.get("comparisons", [])
+        if (
+            not isinstance(source, dict)
+            or not isinstance(source.get("stats", {}), dict)
+            or not isinstance(comparisons, list)
+            or any(not isinstance(pair, dict) for pair in comparisons)
+        ):
+            annotation = None
     unreadable = any(
         raw is not None and decoded is None
         for raw, decoded in (

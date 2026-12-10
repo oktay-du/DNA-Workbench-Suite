@@ -388,8 +388,10 @@ def result_files(root, pid, job):
 
 def plan(root, pid, task, history, scope_ids=None):
     pid = security_paths.identifier(pid)
-    rows = source_store.listing(pid, root=root, file_ids=scope_ids)
-    if scope_ids is not None:
+    if scope_ids is None:
+        rows = source_store.listing(pid, root=root)
+    else:
+        rows = source_store.listing(pid, root=root, file_ids=scope_ids)
         history = []
     roles = ROLES.get(task, {})
     spec = None

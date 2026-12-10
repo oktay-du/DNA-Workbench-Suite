@@ -197,6 +197,26 @@ class SourceListingTests(unittest.TestCase):
         self.assertIn("metadata could not be read", rows["keep"]["qc_issues"])
         self.assertFalse(rows["old"]["qc_review_required"])
 
+    def test_invalid_cached_qc_fields_do_not_break_a_profile_listing(self):
+        from contextlib import closing
+
+        with closing(source_store.connect("P1")) as db, db:
+            db.execute(
+                "UPDATE inspections SET payload=? WHERE sha256='bbbb'",
+                (json.dumps({"issues": None, "color": "green", "verified": True}),),
+            )
+            db.execute(
+                "UPDATE file_annotations SET payload=? WHERE file_id='keep'",
+                (json.dumps({"source": {"status": "analyzed", "stats": None}}),),
+            )
+        rows = {row["id"]: row for row in source_store.listing("P1")}
+        self.assertEqual(list(rows), ["gone", "keep", "old"])
+        self.assertTrue(rows["keep"]["available"])
+        self.assertTrue(rows["keep"]["qc_review_required"])
+        self.assertFalse(rows["keep"]["qc_verified"])
+        self.assertIsNone(rows["keep"]["qc_points"])
+        self.assertEqual(rows["keep"]["declared_version"], "v1")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -107,11 +107,11 @@ class VepImageTests(unittest.TestCase):
                 ["docker", "--host", "unix:///run/kiri/docker.sock"], {}
             )
         fetch.assert_not_called()
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][0], "docker")
         self.assertIn("build", calls[0])
         self.assertIn(system_tools.KIRI_VEP_IMAGE, calls[0])
-        self.assertIn("load", calls[1])
+        self.assertIn("--load", calls[0])
 
     def test_prepare_skips_the_pull_when_the_image_is_present(self):
         with (
