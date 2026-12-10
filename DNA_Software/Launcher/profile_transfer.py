@@ -2,7 +2,7 @@ import durable_store, security_sql, security_paths
 
 """Checksummed profile folders, explicit conflict review and source-preserving restore."""
 from pathlib import Path, PurePosixPath
-import sys, os, uuid, hashlib, sqlite3, shutil, secrets, datetime, subprocess, contextlib
+import sys, os, uuid, hashlib, sqlite3, secrets, datetime, subprocess, contextlib
 import tempfile
 import threading
 import portable_json as json
@@ -38,9 +38,16 @@ TABLES = (
 )
 
 
-def sha(path):
+def sha(path, *, cancel=None):
     with Path(path).open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        if cancel is None:
+            return hashlib.file_digest(f, "sha256").hexdigest()
+        digest = hashlib.sha256()
+        while chunk := f.read(8 * 1024**2):
+            if cancel():
+                raise InterruptedError("Profile verification cancelled")
+            digest.update(chunk)
+        return digest.hexdigest()
 
 
 def atomic(path, value):
@@ -308,7 +315,7 @@ def _export_profile(person, destination, log, cancel, cleanup):
         ):
             raise ValueError("Source changed during export: " + src.name)
         digest = h.hexdigest()
-        if sha(dest) != digest:
+        if sha(dest, cancel=cancel) != digest:
             raise ValueError("Export copy failed verification")
         entries.append(
             {
@@ -430,7 +437,10 @@ def validate_folder(folder, log=print, cancel=lambda: False):
         raise ValueError("Unsupported profile backup format")
     uid = str(uuid.UUID(m["profile_uuid"]))
     pfile = require_file(root, "profile.json")
-    if pfile.stat().st_size > 30 * 1024**2 or sha(pfile) != m["profile_sha256"]:
+    if (
+        pfile.stat().st_size > 30 * 1024**2
+        or sha(pfile, cancel=cancel) != m["profile_sha256"]
+    ):
         raise ValueError("Profile metadata checksum mismatch")
     data = json.loads(pfile.read_text(encoding="utf-8"))
     old = m["source_person"]
@@ -462,7 +472,7 @@ def validate_folder(folder, log=print, cancel=lambda: False):
             raise ValueError("Invalid or duplicate restore destination")
         seen.add(r["restore"].casefold())
         p = require_file(root, r["path"])
-        if p.stat().st_size != r["bytes"] or sha(p) != r["sha256"]:
+        if p.stat().st_size != r["bytes"] or sha(p, cancel=cancel) != r["sha256"]:
             raise ValueError("Backup file checksum mismatch: " + r["path"])
         log("Checked: " + p.name)
     if f"Projects/Databases/{old}/sources.sqlite".casefold() not in seen:
@@ -564,7 +574,7 @@ def remap(value, old_root, person_map, path_map=None):
     return str(ROOT / Path(*parts)) if absolute else "/".join(parts)
 
 
-def safe_database(src, dest, person_map, old_root, path_map):
+def safe_database(src, dest, person_map, old_root, path_map, *, cancel=lambda: False):
     # Copy values into the bundled schema while previewing a separate workspace.
     person = next(iter(person_map.values()))
     with (
@@ -599,15 +609,15 @@ def safe_database(src, dest, person_map, old_root, path_map):
             ).fetchone():
                 continue
             cols = [
-                r[1]
+                r[0]
                 for r in target.execute(
-                    "PRAGMA table_info(" + security_sql.identifier(table) + ")"
+                    "SELECT name FROM pragma_table_info(?) ORDER BY cid", (table,)
                 )
             ]
             got = [
-                r[1]
+                r[0]
                 for r in incoming.execute(
-                    "PRAGMA table_info(" + security_sql.identifier(table) + ")"
+                    "SELECT name FROM pragma_table_info(?) ORDER BY cid", (table,)
                 )
             ]
             if cols != got:
@@ -619,9 +629,11 @@ def safe_database(src, dest, person_map, old_root, path_map):
                 + ",".join("?" for _ in cols)
                 + ")"
             )
-            for row in incoming.execute(
-                "SELECT * FROM " + security_sql.identifier(table)
+            for index, row in enumerate(
+                incoming.execute("SELECT * FROM " + security_sql.identifier(table))
             ):
+                if index % 1024 == 0 and cancel():
+                    raise InterruptedError("Profile database restore cancelled")
                 values = []
                 for k, v in zip(cols, row):
                     if k in (
@@ -733,13 +745,21 @@ def _import_profile(folder, token, replace, log, cancel, cleanup):
             continue
         target = stage / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / r["path"], target)
-        if sha(target) != r["sha256"]:
+        with (root / r["path"]).open("rb") as incoming, target.open("xb") as staged:
+            while chunk := incoming.read(8 * 1024**2):
+                if cancel():
+                    raise InterruptedError(
+                        "Import cancelled; current profile unchanged"
+                    )
+                staged.write(chunk)
+        if sha(target, cancel=cancel) != r["sha256"]:
             raise ValueError("Staged restore copy checksum mismatch")
     olddb = require_file(
         root, f"files/Projects/Databases/{m['source_person']}/sources.sqlite"
     )
-    safe_database(olddb, stage, mapping, data["old_root"], pathmap)
+    safe_database(olddb, stage, mapping, data["old_root"], pathmap, cancel=cancel)
+    if cancel():
+        raise InterruptedError("Import cancelled before activation")
     # Validate every registered path against staged bytes before changing the active profile.
     with contextlib.closing(
         sqlite3.connect(stage / "Projects/Databases" / pid / "sources.sqlite")
@@ -747,7 +767,7 @@ def _import_profile(folder, token, replace, log, cancel, cleanup):
         for hash, rel in db.execute("SELECT sha256,stored_rel FROM blobs"):
             valid_rel(rel)
             file = stage / rel
-            if not file.is_file() or sha(file) != hash:
+            if not file.is_file() or sha(file, cancel=cancel) != hash:
                 raise ValueError(
                     "Restored source registry does not match the backup files"
                 )

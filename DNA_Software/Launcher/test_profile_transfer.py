@@ -18,6 +18,31 @@ class ProfileTransferTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_database_restore_cancel_rolls_back_rows_already_staged(self):
+        source_root = self.base / "source"
+        stage = self.base / "stage"
+        person = "Synthetic"
+        with (
+            contextlib.closing(source_store.connect(person, root=source_root)) as db,
+            db,
+        ):
+            db.executemany(
+                "INSERT INTO blobs VALUES (?,?,?,?,?,?)",
+                (
+                    (f"{i:064x}", f"Profiles/{person}/{i}.txt", 1, "Report", "", "[]")
+                    for i in range(1025)
+                ),
+            )
+        incoming = source_store.folder(person, root=source_root) / "sources.sqlite"
+        cancel = Mock(side_effect=(False, True))
+        with self.assertRaisesRegex(InterruptedError, "database restore cancelled"):
+            profile_transfer.safe_database(
+                incoming, stage, {person: person}, str(source_root), {}, cancel=cancel
+            )
+        self.assertEqual(cancel.call_count, 2)
+        with contextlib.closing(source_store.connect(person, root=stage)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM blobs").fetchone()[0], 0)
+
     def test_transfer_state_retries_a_temporarily_locked_windows_destination(self):
         status = self.base / "status.json"
         profile_transfer.atomic(status, {"status": "Running"})
@@ -300,9 +325,9 @@ class ProfileTransferTests(unittest.TestCase):
             prepare_db = profile_transfer.safe_database
             interrupted = False
 
-            def on_stage(*args):
+            def on_stage(*args, **kwargs):
                 nonlocal interrupted
-                prepare_db(*args)
+                prepare_db(*args, **kwargs)
                 interrupted = True
 
             with patch.object(profile_transfer, "safe_database", side_effect=on_stage):
