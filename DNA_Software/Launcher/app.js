@@ -1497,6 +1497,7 @@ function taskGrid(tasks, destination = $("main")) {
   }
   destination.append(grid);
 }
+let pluginFrame;
 function embed(path, label) {
   header(label, label, t("Local view using the selected profile."), [
     button(t("Refresh view"), () => render(), "secondary"),
@@ -1504,6 +1505,7 @@ function embed(path, label) {
   const card = el("div", "", "card embed-card"),
     frame = el("iframe");
   frame.src = path + "#person=" + encodeURIComponent(currentPerson());
+  if (path === "/plugins") pluginFrame = frame;
   frame.title = label;
   frame.onload = () =>
     frame.contentWindow.postMessage(
@@ -2385,7 +2387,13 @@ document.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("message", (event) => {
-  if (event.origin === location.origin && event.data?.action === "suite-open-task")
+  if (
+    event.origin === location.origin &&
+    pluginFrame?.isConnected &&
+    event.source === pluginFrame.contentWindow &&
+    event.data?.action === "suite-open-task" &&
+    typeof event.data.task === "string"
+  )
     openTask(event.data.task);
 });
 run(refresh);

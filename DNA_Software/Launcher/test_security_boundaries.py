@@ -349,6 +349,21 @@ class ParserAndSqlTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile_transfer.validate_source_paths(manifest, data)
 
+    def test_profile_restore_requires_an_ordinary_backup_table(self):
+        import contextlib, sqlite3, profile_transfer
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "backup.sqlite"
+            with contextlib.closing(sqlite3.connect(source)) as db, db:
+                db.execute("CREATE VIEW blobs AS SELECT 'fixture' AS sha256")
+            with self.assertRaisesRegex(
+                ValueError, "Unsupported source database table"
+            ):
+                profile_transfer.safe_database(
+                    source, root / "stage", {"P1": "P2"}, str(root / "old"), {}
+                )
+
     def test_finding_review_expires_when_source_changes(self):
         import importlib.util, hashlib
 

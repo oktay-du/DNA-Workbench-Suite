@@ -422,8 +422,9 @@ def install_appimage_payload(source, destination):
                 stream.seek(0)
                 if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                     raise ValueError("AppImage payload checksum mismatch")
+                if os.name != "nt":
+                    os.fchmod(stream.fileno(), mode)
                 os.fsync(stream.fileno())
-            os.chmod(temporary, mode)
             os.replace(temporary, target)
         finally:
             Path(temporary).unlink(missing_ok=True)

@@ -564,12 +564,11 @@
       "path": "DNA_Software/Launcher/profile_transfer.py",
       "rule": "B608",
       "code_sha256": "105d688bf1b9f4fff30b4de62e2b3436b68b044e33d1c00133cdbfdeb745bee4",
-      "file_sha256": "fe7d039a43b3a83927af7009fe9682d9e4daed7b3e1cb1c8ba9f1264ac32dd32",
-      "reason": "SQL values are parameter-bound. Dynamic identifiers pass security_sql.identifier or come from a fixed local table/suffix list, not supplied SQL. Backup databases are copied into an expected schema with triggers excluded.",
+      "file_sha256": "c4d4498768d322a41a4ccf9306d80ac8403c8a829b71e072763abd44e6759dd2",
+      "reason": "Queries use fixed schema table names quoted by security_sql.identifier. Restore requires a normal table with the expected columns and binds imported values as parameters. Profile IDs are bound separately.",
       "tests": [
-        "test_security_boundaries.ParserAndSqlTests.test_sql_identifiers_cannot_insert_clauses",
-        "test_profile_transfer",
-        "test_profile_files"
+        "test_security_boundaries",
+        "test_profile_transfer"
       ]
     },
     {
@@ -603,12 +602,11 @@
       "path": "DNA_Software/Launcher/profile_transfer.py",
       "rule": "B608",
       "code_sha256": "16a17ca32d1fab9bfe1df7566760ba7d0f04b350b581a1f33e2dd3c66ade4978",
-      "file_sha256": "fe7d039a43b3a83927af7009fe9682d9e4daed7b3e1cb1c8ba9f1264ac32dd32",
-      "reason": "SQL values are parameter-bound. Dynamic identifiers pass security_sql.identifier or come from a fixed local table/suffix list, not supplied SQL. Backup databases are copied into an expected schema with triggers excluded.",
+      "file_sha256": "c4d4498768d322a41a4ccf9306d80ac8403c8a829b71e072763abd44e6759dd2",
+      "reason": "Queries use fixed schema table names quoted by security_sql.identifier. Restore requires a normal table with the expected columns and binds imported values as parameters. Profile IDs are bound separately.",
       "tests": [
-        "test_security_boundaries.ParserAndSqlTests.test_sql_identifiers_cannot_insert_clauses",
-        "test_profile_transfer",
-        "test_profile_files"
+        "test_security_boundaries",
+        "test_profile_transfer"
       ]
     },
     {
@@ -988,28 +986,24 @@
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_dangerous_insert_html",
       "code_sha256": "43af1af9d126953d19119d1f835498525f8e61f42887d4abef103ffa3e60a7a9",
-      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
-      "reason": "The reported statements assign textContent or append DOM nodes through a helper with constant tag names. They do not assign innerHTML, outerHTML or insertAdjacentHTML. Untrusted profile/report text is rendered as text, not executable markup.",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
       "tests": [
-        "test_agent_control",
-        "test_visual_tools"
-      ],
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
-      "review_date": "2026-12-03"
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_dangerous_insert_html",
       "code_sha256": "641adae45d2f29596d0ce109dc6434790e2da97588c858b3aa9e7d1609a2a39c",
-      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
-      "reason": "The reported statements assign textContent or append DOM nodes through a helper with constant tag names. They do not assign innerHTML, outerHTML or insertAdjacentHTML. Untrusted profile/report text is rendered as text, not executable markup.",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
       "tests": [
-        "test_agent_control",
-        "test_visual_tools"
-      ],
-      "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
-      "review_date": "2026-12-03"
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
     },
     {
       "tool": "Bearer",
@@ -1051,13 +1045,12 @@
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/intake-ui.js",
       "rule": "javascript_lang_dangerous_insert_html",
-      "reason": "The reported statements use replaceChildren with constructed DOM nodes and textContent, not innerHTML or executable markup. Profile/report content remains text.",
-      "tests": [
-        "test_security_boundaries",
-        "test_agent_control"
-      ],
       "code_sha256": "917bba60340da595fcd3d3754103b5b6225fb3f9bd8418b98298f9272ada1cee",
-      "file_sha256": "901a46687892ceca2b02405ae331758467eccd6e964821c7ef3ee7e1f11d3ead"
+      "file_sha256": "293932cc982189377bdb63c3d077bcc41b36f92897e5ca94742cdb78a7fa525d",
+      "reason": "The flagged batch render replaces DOM children created by the legacy el helper, which sets dynamic content with textContent.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs"
+      ]
     },
     {
       "tool": "Bearer",
@@ -1309,26 +1302,22 @@
       "path": "DNA_Software/Launcher/durable_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "2341805f31cbd3e205d06e03ef094f6017d6fc0bc54e2a69b8b9a97b6c233098",
-      "reason": "Reusable writer is not an exposed path API: current call sites are fixed app appearance state and checked owned engine job state. UUID sibling temporary names, symlink destination/backup refusal and exclusive create prevent collision; replacement never uses content-derived paths. Fault-injection and concurrent write tests preserve existing state.",
+      "file_sha256": "5a015c4dbec92fe3cea2a49d4d9a11273192140eedd8fb4fbf27a34d9d8001cd",
+      "reason": "The state writer receives a destination from the calling subsystem, not from JSON values. Its backup and temporary names derive from that same directory. It rejects linked live destinations and opens random temporary names exclusively before atomic publication.",
       "tests": [
-        "test_durable_store",
-        "test_security_boundaries",
-        "test_research_explorer"
-      ],
-      "file_sha256": "023191bd460ebf165c5db93cd4c99d511ea5eecb3cdce7b04d205c50ce5c0a69"
+        "test_durable_store"
+      ]
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/durable_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "713ed02e5360416e1d78396c4353238a1b0c424362e7f747e4e6dbb2d953dbb7",
-      "reason": "Reusable writer is not an exposed path API: current call sites are fixed app appearance state and checked owned engine job state. UUID sibling temporary names, symlink destination/backup refusal and exclusive create prevent collision; replacement never uses content-derived paths. Fault-injection and concurrent write tests preserve existing state.",
+      "file_sha256": "5a015c4dbec92fe3cea2a49d4d9a11273192140eedd8fb4fbf27a34d9d8001cd",
+      "reason": "The state writer receives a destination from the calling subsystem, not from JSON values. Its backup and temporary names derive from that same directory. It rejects linked live destinations and opens random temporary names exclusively before atomic publication.",
       "tests": [
-        "test_durable_store",
-        "test_security_boundaries",
-        "test_research_explorer"
-      ],
-      "file_sha256": "023191bd460ebf165c5db93cd4c99d511ea5eecb3cdce7b04d205c50ce5c0a69"
+        "test_durable_store"
+      ]
     },
     {
       "tool": "Bearer",
@@ -1361,13 +1350,11 @@
       "path": "DNA_Software/Launcher/durable_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "897aee249862a58523c80850893da2b211456d5826127cb8d55aa0dc39e7f9a3",
-      "reason": "Reusable writer is not an exposed path API: current call sites are fixed app appearance state and checked owned engine job state. UUID sibling temporary names, symlink destination/backup refusal and exclusive create prevent collision; replacement never uses content-derived paths. Fault-injection and concurrent write tests preserve existing state.",
+      "file_sha256": "5a015c4dbec92fe3cea2a49d4d9a11273192140eedd8fb4fbf27a34d9d8001cd",
+      "reason": "The state writer receives a destination from the calling subsystem, not from JSON values. Its backup and temporary names derive from that same directory. It rejects linked live destinations and opens random temporary names exclusively before atomic publication.",
       "tests": [
-        "test_durable_store",
-        "test_security_boundaries",
-        "test_research_explorer"
-      ],
-      "file_sha256": "023191bd460ebf165c5db93cd4c99d511ea5eecb3cdce7b04d205c50ce5c0a69"
+        "test_durable_store"
+      ]
     },
     {
       "tool": "Bearer",
@@ -1695,10 +1682,11 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "9d39b76171cca14238dddfc11a26d7cb58d8bd64e6881ff7884a44749f21e460",
-      "file_sha256": "afda65a28abb9f50830791099f414abe777fa55afaff471be6bd48b91b92f9b3",
-      "reason": "Local relocation converts saved app-root paths after an explicit installation move. It is not an unauthenticated remote file API; shared managed-path checks apply at input/job boundaries.",
+      "file_sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed",
+      "reason": "Rebasing compares remembered root prefixes on path boundaries and maps only known suite directories. It rejects parent segments and returns a string; these locations do not open a file from the rebased value.",
       "tests": [
-        "test_security_boundaries"
+        "test_security_boundaries",
+        "test_suite_api"
       ]
     },
     {
@@ -1717,10 +1705,11 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "658c427964382d720cbdd00f069b67c47257a99a0f1d04d312165ed6f719463c",
-      "file_sha256": "afda65a28abb9f50830791099f414abe777fa55afaff471be6bd48b91b92f9b3",
-      "reason": "Local relocation converts saved app-root paths after an explicit installation move. It is not an unauthenticated remote file API; shared managed-path checks apply at input/job boundaries.",
+      "file_sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed",
+      "reason": "Rebasing compares remembered root prefixes on path boundaries and maps only known suite directories. It rejects parent segments and returns a string; these locations do not open a file from the rebased value.",
       "tests": [
-        "test_security_boundaries"
+        "test_security_boundaries",
+        "test_suite_api"
       ]
     },
     {
@@ -2250,10 +2239,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "ce82382a6ca35d28c1575f747b93c1321b955b8c86d5e91c31572ad436c8eb5c",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2261,10 +2252,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "40e2da02961e1c2292656766678ea3da9cd5e56c9c42c7772109f2c6bd4b1033",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2272,10 +2265,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "d1993fa87b46aa927484268c2a3f0acb38522d9d05a289b3b822967bc23957e0",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2283,10 +2278,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "14bca08cc2f2c8b1563a8f4373726f5a00adc27088eef6863bcdd8908fb28181",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2294,10 +2291,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "7ccd431ba3cc6be3a2c55d5dd8d21eae29d54373884b50e6037d1dd93d541dab",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2305,10 +2304,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "8d0485c8f98bcf850137be388efc419ff32e1ff37f5db8fb26046c56d685b697",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2316,10 +2317,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0bbd1d13194f40f115287a84a2e0806624997cf50237d2fb73486df8a1421940",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2327,10 +2330,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "fcb74a9cd0a32faf04e4fd0ceeed7b4677831dad9e4726627161d3f65e798778",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2338,10 +2343,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "2ef9b1998fb26aeb94fc4d161d0d052cd97cacb8a109a7268a73070aeae1057e",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2349,10 +2356,12 @@
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "97e9705555eca344f26acd7cae5975708460deb7b93190808043c699a9c71eed",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "Sequence conversion is an explicit local CLI/workflow operation on selected input files. It does not expose an unauthenticated file-reading endpoint.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -2404,10 +2413,12 @@
       "path": "DNA_Software/Launcher/source_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "cfc9645d8f7f022911e8ca2ab92a76423da77dc408fd72eaa13fa79953e25ee5",
-      "file_sha256": "6aaef2901c7c94e73150ea1eac5bc8d48e0b176c6c3997c86ba2eae88aa11627",
-      "reason": "Profile roots validate managed IDs. Imports retain explicit source selection and checksum lineage; source metadata cannot introduce SQL or managed path traversal.",
+      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "reason": "The selected source is validated as a local file. Its basename is numbered within a unique import directory under the selected profile, with a containment check on the provider and batch path. Temporary copies use exclusive creation and are checked against the source SHA-256.",
       "tests": [
-        "test_security_boundaries"
+        "test_security_boundaries",
+        "test_source_listing",
+        "test_batch_intake"
       ]
     },
     {
@@ -2415,10 +2426,12 @@
       "path": "DNA_Software/Launcher/source_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "f0d1ab72ace57994d9f8d901f5b7f3f4e4a6bf7451a4861bfc14cf29f1a17ed0",
-      "file_sha256": "6aaef2901c7c94e73150ea1eac5bc8d48e0b176c6c3997c86ba2eae88aa11627",
-      "reason": "Profile roots validate managed IDs. Imports retain explicit source selection and checksum lineage; source metadata cannot introduce SQL or managed path traversal.",
+      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "reason": "The selected source is validated as a local file. Its basename is numbered within a unique import directory under the selected profile, with a containment check on the provider and batch path. Temporary copies use exclusive creation and are checked against the source SHA-256.",
       "tests": [
-        "test_security_boundaries"
+        "test_security_boundaries",
+        "test_source_listing",
+        "test_batch_intake"
       ]
     },
     {
@@ -2601,10 +2614,10 @@
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_observable_timing",
       "code_sha256": "d0f4c8df09974eb17df58451e9c59ae6b8b3f2b878521f8c684e5262436f48de",
-      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
-      "reason": "The comparison is between UI route names for navigation, not secret tokens or authentication material. Constant-time comparison is not applicable.",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "These branches compare public navigation route names. They control scrolling and the active navigation item without reading or comparing credentials.",
       "tests": [
-        "test_agent_control"
+        "bun run --cwd tools/quality check:bun"
       ],
       "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
       "review_date": "2026-12-03"
@@ -2614,10 +2627,10 @@
       "path": "DNA_Software/Launcher/app.js",
       "rule": "javascript_lang_observable_timing",
       "code_sha256": "2bff5f066f70f0608ee7243dddf04a4f6cb873f6c9818aa2e6c19a69b6332903",
-      "file_sha256": "85e38da3b059d82094663270a3995b1065a95e99099cf0b037ad1f97b2de9a1d",
-      "reason": "The comparison is between UI route names for navigation, not secret tokens or authentication material. Constant-time comparison is not applicable.",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "These branches compare public navigation route names. They control scrolling and the active navigation item without reading or comparing credentials.",
       "tests": [
-        "test_agent_control"
+        "bun run --cwd tools/quality check:bun"
       ],
       "diff_review": "Reviewed sequence-lab DOM renderer, fixed project links, filtered tool cards, and removal of generic English fallback copy in favor of specific existing tool/field descriptions. el/textContent remain the rendering boundary; no source HTML or automatic analyses added. Browser synthetic job, escaping tests and web quality positive controls passed.",
       "review_date": "2026-12-03"
@@ -2678,11 +2691,11 @@
       "path": "tools/quality/run.mjs",
       "rule": "javascript_lang_logger_leak",
       "code_sha256": "c7d44ea0934fd12855658df7766fb24627aa654ed07ae68b9a3511b2949745b1",
-      "reason": "Developer-only quality CLI reads its fixed repository inputs and explicitly chosen report directory; console output contains summary counts and status, never profile or genome content. It is not an HTTP or desktop file API.",
+      "reason": "The quality tool prints only file counts, thresholds, the probe status and fixed quality errors. The sole filename in an error is the basename of a tracked app or site HTML file.",
       "tests": [
-        "tools/quality/run.mjs positive controls"
+        "bun run --cwd tools/quality check"
       ],
-      "file_sha256": "0a7f6d74f398045b6507b4ba3fcd73521253ea08657468ea42942192b57ee6de",
+      "file_sha256": "8a3d98ec054d8658ecf3b6427714a3c6e03a945b6dc3a84cfc06b7b4be0dbefd",
       "review_date": "2026-12-03"
     },
     {
@@ -2845,22 +2858,23 @@
       "path": "DNA_Software/Launcher/release_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0b97d3e29399fa2e56718640e121ab2f35e22926d72124db5237ab92578f39a4",
-      "file_sha256": "cbcfb2c5dd2b2dff5c52cc38018e63fcae0856f5d00ac799d1875d665dcc31c3",
-      "reason": "The archive path is the release zip chosen by the build command. The zip is created from the public allowlist, not from a request path.",
+      "file_sha256": "5b350e1591c7587b3550019c4bf0288c75c8d5e93dc3717833e039704669cb9f",
+      "reason": "The desktop packaging caller chooses the output archive path. Archive contents come from the public source allowlist, not from existing private profile directories.",
       "tests": [
-        "test_linux_release.LinuxReleaseTests.test_linux_zip_contains_the_desktop_launcher"
-      ],
-      "review_date": "2026-12-03"
+        "test_linux_release"
+      ]
     },
     {
       "tool": "Bearer",
       "path": "DNA_Software/Launcher/sequence_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "57c719fed6244c7731d9b212d0fb83a294b8e7d3a971bd7732d7c9d560abfd60",
-      "file_sha256": "21e9f7f5213d70cab38813ec4e19fe89dbdbeccc83457312022817812ecb4708",
-      "reason": "The page is sequence-view.html inside the job output directory. The person name and sequence are HTML-escaped. The file is not written beside the source sequence.",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
       "tests": [
-        "test_sequence_tools.SequenceToolsTests.test_missing_seqviz_writes_a_local_view"
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
       ]
     },
     {
@@ -3880,12 +3894,10 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "e056cda6bca54d3c1448ff1c16ebff2bd21e9674233dfe67f5f91bce44f781c2",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
-      "reason": "MD5 is used only for legacy upstream transfer verification with usedforsecurity=False. The active cache requires a pinned SHA-256; items without one remain in manual staging. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
+      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "reason": "An upstream MD5 is an additional transfer check for a provider asset without pinned SHA-256. That path writes a manual staging receipt and records a SHA-256 of the bytes. It neither installs nor executes the asset.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
-        "test_optional_assets",
-        "test_security_boundaries"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
       ]
     },
     {
@@ -3893,12 +3905,10 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "43c5bb7d7c59e1f8cd9b8ca92b97b433c7cf22e502889af4816e812924a35f06",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
-      "reason": "MD5 is used only for legacy upstream transfer verification with usedforsecurity=False. The active cache requires a pinned SHA-256; items without one remain in manual staging. Shared-reference staging re-reviewed: the reference-group staging root now passes security_paths.contained; input validation, checksum/collision checks, exclusive temporary creation and no-execution behavior remain in place.",
+      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "reason": "An upstream MD5 is an additional transfer check for a provider asset without pinned SHA-256. That path writes a manual staging receipt and records a SHA-256 of the bytes. It neither installs nor executes the asset.",
       "tests": [
-        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging",
-        "test_optional_assets",
-        "test_security_boundaries"
+        "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
       ]
     },
     {
@@ -3943,28 +3953,24 @@
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B108",
       "code_sha256": "cc4bbcd0dd2f1cf6fc27b6da87d869118c97979469e9bc09cf9e3219ae90d533",
-      "file_sha256": "44054c2c8acf42ca94802688bb27c3cde893970e94ba10d3f59e86441a1ef0f1",
-      "reason": "The /tmp argument mounts a temporary filesystem inside the isolated container. It is not a host path or a predictable host file; the runtime initializes the mount with nosuid and nodev.",
+      "file_sha256": "84f32d93cf8e43104bc872c33da8195e7bc3ac38b956e26d134f7b57d5881294",
+      "reason": "The literal /tmp is the destination of a private tmpfs in a disposable, restricted container. It does not create predictable files in the host temporary directory.",
       "tests": [
-        "test_security_boundaries",
         "test_tool_contracts",
-        "test_tool_hosts"
-      ],
-      "review_date": "2026-12-03"
+        "test_on_demand"
+      ]
     },
     {
       "tool": "Bandit",
       "path": "DNA_Software/Launcher/engine.py",
       "rule": "B108",
       "code_sha256": "8f76ef86256fea53d459ddec004acbc85de3abe36f22cc238950f6634e32eb2e",
-      "file_sha256": "44054c2c8acf42ca94802688bb27c3cde893970e94ba10d3f59e86441a1ef0f1",
-      "reason": "The /tmp argument mounts a temporary filesystem inside the isolated container. It is not a host path or a predictable host file; the runtime initializes the mount with nosuid and nodev.",
+      "file_sha256": "84f32d93cf8e43104bc872c33da8195e7bc3ac38b956e26d134f7b57d5881294",
+      "reason": "The literal /tmp is the destination of a private tmpfs in a disposable, restricted container. It does not create predictable files in the host temporary directory.",
       "tests": [
-        "test_security_boundaries",
         "test_tool_contracts",
-        "test_tool_hosts"
-      ],
-      "review_date": "2026-12-03"
+        "test_on_demand"
+      ]
     },
     {
       "tool": "Bandit",
@@ -4677,12 +4683,11 @@
       "path": "DNA_Software/Launcher/system_tools.py",
       "rule": "B108",
       "code_sha256": "d7817db9338411baffd5a6ce3789ba8565e38e32b5d07b775fb06c69615ec108",
-      "file_sha256": "82318ce0ae7748507608150374b52785ce00883adcf53a3463eae5bd01b8ad37",
-      "reason": "The fixed CPU/GPU availability expression runs only in an explicitly managed local image, without network or pulling, with bounded timeout and argument-list execution. The bounded /tmp tmpfs belongs to an isolated read-only container and is not the host temporary directory.",
+      "file_sha256": "bf841cc9d67060a67031f9bdddfd5ead5a7a781e1e712412cf1c3516e001db59",
+      "reason": "The literal /tmp is the destination of a private tmpfs in a disposable, restricted container. It does not create predictable files in the host temporary directory.",
       "tests": [
-        "test_tool_hosts"
-      ],
-      "review_date": "2026-12-03"
+        "test_tool_hosts.ToolHostTests.test_deepvariant_rosetta_requires_working_tensorflow"
+      ]
     },
     {
       "tool": "Bandit",
@@ -5479,10 +5484,11 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0c2051824e2f8fcff7f7d1bcca3e0615673296ad1daf521fe6f43fadfd1cfd3b",
-      "file_sha256": "afda65a28abb9f50830791099f414abe777fa55afaff471be6bd48b91b92f9b3",
-      "reason": "Rebasing normalizes the configured workspace root in memory. Path rewriting remains limited to known workspace subtrees and rejects parent traversal. This finding is string normalization and performs no file access.",
+      "file_sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed",
+      "reason": "Rebasing compares remembered root prefixes on path boundaries and maps only known suite directories. It rejects parent segments and returns a string; these locations do not open a file from the rebased value.",
       "tests": [
-        "test_portability"
+        "test_security_boundaries",
+        "test_suite_api"
       ]
     },
     {
@@ -5580,8 +5586,8 @@
       "path": "DNA_Software/Launcher/network_io.py",
       "rule": "B404",
       "code_sha256": "31b6323e3e9a32d80bc1c1da9c8e0308147c0eea5f8d898a9f61cd1e7de0a8b1",
-      "file_sha256": "065e0f0567c7dd64c7a40824faea4d3a43603682032e487fc5df0aca89808966",
-      "reason": "The release adapter starts the Windows System32 curl binary with a fixed argument vector and no shell. Each hop is limited to an allowed GitHub HTTPS host, pinned to public addresses and passed after --url with globbing disabled.",
+      "file_sha256": "28af8eb8cb3436a5d7fbbd8c822e47d9ca9900b2d1268f99439999b3db1fb263",
+      "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
       "tests": [
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
       ],
@@ -5592,8 +5598,8 @@
       "path": "DNA_Software/Launcher/network_io.py",
       "rule": "B603",
       "code_sha256": "890162dd83c8548fea83b31242a74aab213fdf1b4a8982646c8d7db101e16e53",
-      "file_sha256": "065e0f0567c7dd64c7a40824faea4d3a43603682032e487fc5df0aca89808966",
-      "reason": "The release adapter starts the Windows System32 curl binary with a fixed argument vector and no shell. Each hop is limited to an allowed GitHub HTTPS host, pinned to public addresses and passed after --url with globbing disabled.",
+      "file_sha256": "28af8eb8cb3436a5d7fbbd8c822e47d9ca9900b2d1268f99439999b3db1fb263",
+      "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
       "tests": [
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
       ],
@@ -5655,8 +5661,8 @@
       "path": "DNA_Software/Launcher/network_io.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "69ea8b694b93c3e1c0648103146721735a2429240743c52651a327ce52b8c281",
-      "file_sha256": "065e0f0567c7dd64c7a40824faea4d3a43603682032e487fc5df0aca89808966",
-      "reason": "The release adapter starts the Windows System32 curl binary with a fixed argument vector and no shell. Each hop is limited to an allowed GitHub HTTPS host, pinned to public addresses and passed after --url with globbing disabled.",
+      "file_sha256": "28af8eb8cb3436a5d7fbbd8c822e47d9ca9900b2d1268f99439999b3db1fb263",
+      "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
       "tests": [
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
       ],
@@ -5899,6 +5905,411 @@
         "test_suite_api.SuiteTests.test_inspection_process_start_failure_records_a_terminal_job"
       ],
       "review_date": "2026-12-07"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/profile_transfer.py",
+      "rule": "B608",
+      "code_sha256": "09d4df3dd55026cd5c884bd0f24b0fe18711307db9533866b0ba3fa1afed89c5",
+      "file_sha256": "c4d4498768d322a41a4ccf9306d80ac8403c8a829b71e072763abd44e6759dd2",
+      "reason": "Queries use fixed schema table names quoted by security_sql.identifier. Restore requires a normal table with the expected columns and binds imported values as parameters. Profile IDs are bound separately.",
+      "tests": [
+        "test_security_boundaries",
+        "test_profile_transfer"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/profile_transfer.py",
+      "rule": "B608",
+      "code_sha256": "930f96de8779f1683f8ea3100a21e5a85af3b290b0b25b673fff0c6d983e1fea",
+      "file_sha256": "c4d4498768d322a41a4ccf9306d80ac8403c8a829b71e072763abd44e6759dd2",
+      "reason": "Queries use fixed schema table names quoted by security_sql.identifier. Restore requires a normal table with the expected columns and binds imported values as parameters. Profile IDs are bound separately.",
+      "tests": [
+        "test_security_boundaries",
+        "test_profile_transfer"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/source_store.py",
+      "rule": "B608",
+      "code_sha256": "60bdbc3470c4723d8759d7e0402b94e66e446774c29e83590fef6745832f15ca",
+      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "reason": "The query only concatenates one of two fixed SQL fragments. Selected file IDs are serialized as a bound JSON parameter and are never inserted into SQL syntax.",
+      "tests": [
+        "test_source_listing.SourceListingTests.test_selected_sources_use_the_same_metadata_and_exclude_tombstones"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "29b43636b94fc22ed58d842dd6353401b2a46b3cbdacba62de08f599c9973bb3",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "2d3e6f9d7956a93f4aee221a3828a9b723921f6166660fc7357c9e54adc2bd9d",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "54405b41f3c4ab8d4227ed3dab08922b45c3cee30a858f79fd1fb2bb76183bc7",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_message_handler_origin",
+      "code_sha256": "0a1474b9ddb3116cf54940691261c296c91d22ec719806575ff20288c3977ee0",
+      "file_sha256": "c76385b543f16a83c72e4b6f9ccb7be3c7abce99682b7b8e40ead0c8563b96b2",
+      "reason": "The message must come from the same origin and from the currently mounted plugin iframe's contentWindow. The message action is fixed and only a task ID string is passed to the existing catalog UI.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/cram_reference.py",
+      "rule": "python_lang_weak_hash_crc32",
+      "code_sha256": "c1956cd0dcb42e0c0ded78f1bb1fbbb4a2ae24dc414e0e7f8855552b9e420648",
+      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "reason": "The checksum is required by the CRAM/SAM format for header corruption detection or matching an explicitly selected FASTA to its contig. It is not artifact or publisher authentication.",
+      "tests": [
+        "test_cram_reference",
+        "test_visual_tools"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/cram_reference.py",
+      "rule": "python_lang_weak_hash_md5",
+      "code_sha256": "cf4f8d11eb40c1b9ba4a6106cccab5d05f97ed9af61227b642ce89eca676ece1",
+      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "reason": "The checksum is required by the CRAM/SAM format for header corruption detection or matching an explicitly selected FASTA to its contig. It is not artifact or publisher authentication.",
+      "tests": [
+        "test_cram_reference",
+        "test_visual_tools"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/cram_reference.py",
+      "rule": "python_lang_weak_hash_md5",
+      "code_sha256": "f9833aa84446188b31863689103bd11d536fea2c4832c3ecff161fa5490c588b",
+      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "reason": "The checksum is required by the CRAM/SAM format for header corruption detection or matching an explicitly selected FASTA to its contig. It is not artifact or publisher authentication.",
+      "tests": [
+        "test_cram_reference",
+        "test_visual_tools"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/dependency_manager.py",
+      "rule": "python_lang_weak_hash_md5",
+      "code_sha256": "38d1c316201a23f28789f55727880f18fefd9acb9495c6a4c4d92b2366854d32",
+      "file_sha256": "ed2405078b2ceedf910b161ce6079d4844727da4362aea7e1df89c1979519b2e",
+      "reason": "Publisher MD5 is used only for legacy transfer checks and ClinVar snapshot consistency. SHA-256 is recorded independently. MD5 does not set publisher_hash_verified or activate an application update.",
+      "tests": [
+        "test_dependencies.DependencyTests.test_stage_still_checks_a_legacy_publisher_md5",
+        "test_dependencies.DependencyTests.test_clinvar_md5_is_not_claimed_as_publisher_authentication"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/dependency_manager.py",
+      "rule": "python_lang_weak_hash_md5",
+      "code_sha256": "aa94c56b6d3128e02fad53b3c792d59d4dddc2b85ab65f22967384e31b0b7475",
+      "file_sha256": "ed2405078b2ceedf910b161ce6079d4844727da4362aea7e1df89c1979519b2e",
+      "reason": "Publisher MD5 is used only for legacy transfer checks and ClinVar snapshot consistency. SHA-256 is recorded independently. MD5 does not set publisher_hash_verified or activate an application update.",
+      "tests": [
+        "test_dependencies.DependencyTests.test_stage_still_checks_a_legacy_publisher_md5",
+        "test_dependencies.DependencyTests.test_clinvar_md5_is_not_claimed_as_publisher_authentication"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/dependency_manager.py",
+      "rule": "python_lang_weak_hash_md5",
+      "code_sha256": "c2cb479e704dd038c90b3feb6c5abae9d032de425daf281bafb1448c16abfb21",
+      "file_sha256": "ed2405078b2ceedf910b161ce6079d4844727da4362aea7e1df89c1979519b2e",
+      "reason": "Publisher MD5 is used only for legacy transfer checks and ClinVar snapshot consistency. SHA-256 is recorded independently. MD5 does not set publisher_hash_verified or activate an application update.",
+      "tests": [
+        "test_dependencies.DependencyTests.test_stage_still_checks_a_legacy_publisher_md5",
+        "test_dependencies.DependencyTests.test_clinvar_md5_is_not_claimed_as_publisher_authentication"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/dependency_manager.py",
+      "rule": "python_lang_weak_hash_md5",
+      "code_sha256": "c4303c66e092989c1e5419a7b9b64d51185c80010a7f22aca4d320087a999403",
+      "file_sha256": "ed2405078b2ceedf910b161ce6079d4844727da4362aea7e1df89c1979519b2e",
+      "reason": "Publisher MD5 is used only for legacy transfer checks and ClinVar snapshot consistency. SHA-256 is recorded independently. MD5 does not set publisher_hash_verified or activate an application update.",
+      "tests": [
+        "test_dependencies.DependencyTests.test_stage_still_checks_a_legacy_publisher_md5",
+        "test_dependencies.DependencyTests.test_clinvar_md5_is_not_claimed_as_publisher_authentication"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/linux_helpers.py",
+      "rule": "python_lang_weak_hash_crc32",
+      "code_sha256": "d07ec3d69133430ae6cfc21d27dd5609d0627b2005c52409048a8f72b60a39a2",
+      "file_sha256": "e61214d881a89f2431eb1e8a8ced1d5d73e7f0c1bbd48cfb6f2e654e430324f2",
+      "reason": "CRC32 is the standard gzip member trailer value for BGZF output. It does not authorize or authenticate input.",
+      "tests": [
+        "test_fast_gzip",
+        "test_tool_contracts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/release_tools.py",
+      "rule": "python_lang_file_permissions",
+      "code_sha256": "ed85e9115f41b80db20bc01111ab6c24629955f2170f6e7c407a4d0db0e6c466",
+      "file_sha256": "5b350e1591c7587b3550019c4bf0288c75c8d5e93dc3717833e039704669cb9f",
+      "reason": "The verified AppImage temporary file either receives 0644 or 0755, with no group or world write access. The mode is applied to the open file descriptor before publication.",
+      "tests": [
+        "test_linux_release.LinuxReleaseTests.test_appimage_repairs_executable_permissions_without_copying_the_binary"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/source_store.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "12a9e70d4b200dde4740660220dad75cc5ced7d75e2647cd9838dd4854b28991",
+      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "reason": "The registry directory uses the strict profile identifier and managed Databases root. The database and each SQLite sidecar are validated by security_paths.contained.",
+      "tests": [
+        "test_security_boundaries",
+        "test_source_listing"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/dom.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "a7c5e97b8df220cdf36786363bba73699b2a5e3e8280f5e659851216225022bf",
+      "file_sha256": "f3f20a158796526f3a00c04abdbd6341a1ab3432ef21ffee7fb38a06619eb041",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/family-inheritance.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "9530120947c5e90bc42e1f25097acfce2514af55e9cb0bfa01fc7dc02d7bf7b2",
+      "file_sha256": "cc38657d4bdf562d294b4e8fcc32a4bcca965988a88ed85f0022d7d2c8d319e5",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/family-routes.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "350ee281da3ba8a5bcc878170e3438015496eb22950733ff1a07218e55591669",
+      "file_sha256": "3cb62f4e2341b2925becf7f2aa4cc9e003379651d6291f16a4dbe55de8588995",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/intake-panel.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "c096646d0dd3208c605f8a685ec48053b53f1da1b75a71c8c54802c9f9d8e4bf",
+      "file_sha256": "9ee52af6615de3f550a1d2a3fc10c592968d51baea40d90c4328943a2c08d494",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/main.ts",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "4148fdd557ad1eb8d12e479e5bb9bd928cd718ab75e57975adbb79cadf3dbe5d",
+      "file_sha256": "1a45d3c861ceb298b3bd824a89aa8707ecd4c01cad19dc900ae237c5edfbb059",
+      "reason": "The branch tests public service readiness or the presence and type of a locally returned review token. It does not compare the secret value against attacker-controlled guesses; authentication remains in the backend.",
+      "tests": [
+        "apps/web/tests/api.test.ts",
+        "test_profile_transfer"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/profile-backup.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "d1afc0977e72247dc945ac61f31088fb99d7c5daf96f9c76c81c220de0713c4f",
+      "file_sha256": "a84a744cd27adabef98f4a9a633a0bf592fad5db0872211e028a595d37ebd0f7",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/profile-backup.ts",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "765515d537b01bec2ca6ce782f9856548b92020acdf705540defc9161e7988e5",
+      "file_sha256": "a84a744cd27adabef98f4a9a633a0bf592fad5db0872211e028a595d37ebd0f7",
+      "reason": "The branch tests public service readiness or the presence and type of a locally returned review token. It does not compare the secret value against attacker-controlled guesses; authentication remains in the backend.",
+      "tests": [
+        "apps/web/tests/api.test.ts",
+        "test_profile_transfer"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/ui.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "10f7dcd8ae360879b8127d88d50d3261b8533175e390ffa147b2e76aa1c65f8e",
+      "file_sha256": "d50c5d0110dec6b9a945524f70982f4fb6964530b2d89f7883ecfbd3562bc468",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/ui.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "36c21aba9e5f280bef9c8fbedf6b293e66e39224f5c82b32dd20563774638bab",
+      "file_sha256": "d50c5d0110dec6b9a945524f70982f4fb6964530b2d89f7883ecfbd3562bc468",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/ui.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "5dd08ce0cd865fc7ed0e433f180335c509684dcc5b172e204a26e2611cd65f82",
+      "file_sha256": "d50c5d0110dec6b9a945524f70982f4fb6964530b2d89f7883ecfbd3562bc468",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/ui.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "617f72513cc4261e1116e98fb5f19d495191f17a25fb145cea1d04644637b095",
+      "file_sha256": "d50c5d0110dec6b9a945524f70982f4fb6964530b2d89f7883ecfbd3562bc468",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "apps/web/src/ui.ts",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "bfd746767530fdfcc1053d839b80b524050209f3fedf14f7f90d17331a9c35d9",
+      "file_sha256": "d50c5d0110dec6b9a945524f70982f4fb6964530b2d89f7883ecfbd3562bc468",
+      "reason": "The reviewed UI creates DOM elements with fixed tags. Labels and dynamic strings go to textContent or inert option values. replaceChildren receives DOM nodes or text; it does not parse HTML.",
+      "tests": [
+        "apps/web/tests/dom.test.ts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/durable_store.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2ebab303270737d441b304c3529d67460a5cf117b9789a50395323ba168db8a9",
+      "file_sha256": "5a015c4dbec92fe3cea2a49d4d9a11273192140eedd8fb4fbf27a34d9d8001cd",
+      "reason": "The state writer receives a destination from the calling subsystem, not from JSON values. Its backup and temporary names derive from that same directory. It rejects linked live destinations and opens random temporary names exclusively before atomic publication.",
+      "tests": [
+        "test_durable_store"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/public_package.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "20f38676a40d2a4aa0d31acc878138e8a1a376854f2d13d6d26f2080745e261c",
+      "file_sha256": "5b4a5d3b16bc1615347589fd647d7e9ca089cd7b0ee2907bd9231f843d3759e6",
+      "reason": "The package destination is fixed under the workspace root. Each output name passes security_paths.contained against that directory before any parent creation or file copy.",
+      "tests": [
+        "test_dependencies.PackageTests"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/release_tools.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "20f38676a40d2a4aa0d31acc878138e8a1a376854f2d13d6d26f2080745e261c",
+      "file_sha256": "5b350e1591c7587b3550019c4bf0288c75c8d5e93dc3717833e039704669cb9f",
+      "reason": "AppImage build staging uses the explicit public package entry list with generated asset names constrained by the packaging code.",
+      "tests": [
+        "test_linux_release"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/release_tools.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "7f4e3f0b78b7b5724dc50653e071a1fd58d8a4cb79c8dc2a63b4384a9ac14e0a",
+      "file_sha256": "5b350e1591c7587b3550019c4bf0288c75c8d5e93dc3717833e039704669cb9f",
+      "reason": "The AppImage backup path is resolved beneath the managed backup directory. The source name has already passed destination and checksum checks against the packaged allowlist.",
+      "tests": [
+        "test_linux_release"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/sequence_tools.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "6d932ce206858b8d94bdd5550ac199ea8f1b820495c1cab76a8a22145e510318",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
+      "tests": [
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/sequence_tools.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "d2bd23d0f292677c9ddd00adce119b52710d35a81255ff6db4848139d13eaa9b",
+      "file_sha256": "87577fb412a09e4e2f2b3c2bff4050748b1c437bff7bd3115c6dac6e37d70afc",
+      "reason": "Sequence inputs are the files selected for the managed job and are opened for reading. Outputs are literal filenames below the job Results directory, or below a UUID-named visualization run. No sequence header or archive entry becomes an output filename.",
+      "tests": [
+        "test_sequence_tools",
+        "test_research_explorer",
+        "test_tool_contracts"
+      ]
     }
   ]
 }

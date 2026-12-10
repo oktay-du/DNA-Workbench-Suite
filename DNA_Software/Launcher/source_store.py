@@ -22,7 +22,10 @@ def connect(person, *, root=None):
     workspace = ROOT if root is None else Path(root)
     path = folder(person, root=workspace)
     path.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path / "sources.sqlite", timeout=30)
+    database = security_paths.contained(path, "sources.sqlite")
+    for suffix in ("-journal", "-wal", "-shm"):
+        security_paths.contained(path, database.name + suffix)
+    db = sqlite3.connect(database, timeout=30)
     try:
         __import__("layout_migration").database(db, workspace)
         db.execute("PRAGMA foreign_keys=ON")

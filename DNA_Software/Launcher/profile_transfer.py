@@ -603,11 +603,14 @@ def safe_database(src, dest, person_map, old_root, path_map, *, cancel=lambda: F
             "CREATE TABLE IF NOT EXISTS file_operations(file_id TEXT PRIMARY KEY,source TEXT,target TEXT,requested TEXT,actual TEXT,status TEXT,sha256 TEXT,created TEXT)"
         )
         for table in TABLES:
-            if not incoming.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            table_info = incoming.execute(
+                "SELECT type FROM pragma_table_list WHERE schema='main' AND name=?",
                 (table,),
-            ).fetchone():
+            ).fetchone()
+            if table_info is None:
                 continue
+            if table_info[0] != "table":
+                raise ValueError("Unsupported source database table: " + table)
             cols = [
                 r[0]
                 for r in target.execute(

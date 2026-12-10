@@ -202,3 +202,33 @@ assert.equal(intervalSpec.data.values[0].pos, 25);
 assert.equal(intervalSpec.data.values[0].lastBase, 144);
 assert.equal(genomeSpy({ region, stats: { format: "vcf" } }, points).mark.type, "point");
 console.log("GenomeSpy keeps intersecting feature intervals visible at both view boundaries.");
+
+const taskListener = ast.body.find(
+  (node) =>
+    node.type === "ExpressionStatement" &&
+    node.expression.type === "CallExpression" &&
+    node.expression.callee.object?.name === "window" &&
+    node.expression.callee.property?.name === "addEventListener" &&
+    node.expression.arguments[0]?.value === "message"
+);
+const pluginFrame = { isConnected: true, contentWindow: {} };
+const origin = "http://127.0.0.1:8000";
+const opened = [];
+let onPluginMessage;
+vm.runInNewContext(source.slice(...taskListener.range), {
+  pluginFrame,
+  location: { origin },
+  openTask: (task) => opened.push(task),
+  window: {
+    addEventListener(_type, listener) {
+      onPluginMessage = listener;
+    },
+  },
+});
+const data = { action: "suite-open-task", task: "vcf_qc" };
+onPluginMessage({ origin, source: null, data });
+onPluginMessage({ origin, source: pluginFrame.contentWindow, data });
+pluginFrame.isConnected = false;
+onPluginMessage({ origin, source: pluginFrame.contentWindow, data });
+assert.deepEqual(opened, ["vcf_qc"]);
+console.log("Plugin task messages require the mounted plugin frame.");
