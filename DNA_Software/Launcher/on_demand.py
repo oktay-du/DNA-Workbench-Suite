@@ -1208,16 +1208,6 @@ def install_vep_cache():
     if kiri_vep_cache(ROOT):
         return result
 
-    def checked_member(member, target):
-        member = tarfile.data_filter(member, target)
-        if member.isfile():
-            missing = member.size - shutil.disk_usage(target).free
-            if missing > 0:
-                raise OSError(
-                    f"The VEP cache volume needs {missing:,} more free bytes."
-                )
-        return member
-
     with archive_lock(cache / "extract-116-GRCh38"):
         if kiri_vep_cache(ROOT):
             return result
@@ -1230,7 +1220,16 @@ def install_vep_cache():
         with tempfile.TemporaryDirectory(dir=cache) as directory:
             stage = Path(directory)
             with tarfile.open(archive, "r|gz") as packed:
-                packed.extractall(stage, filter=checked_member)
+                for member in packed:
+                    if not (member.isfile() or member.isdir()):
+                        raise ValueError(f"Unexpected VEP cache entry: {member.name}")
+                    if member.isfile():
+                        missing = member.size - shutil.disk_usage(stage).free
+                        if missing > 0:
+                            raise OSError(
+                                f"The VEP cache volume needs {missing:,} more free bytes."
+                            )
+                    packed.extract(member, stage, filter="data")
             source = stage / "homo_sapiens/116_GRCh38"
             info = source / "info.txt"
             if (

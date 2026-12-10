@@ -2,6 +2,7 @@ import hashlib
 import io
 import os
 import subprocess
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -174,6 +175,40 @@ if((Fetch $item) -ne (Join-Path $Root 'References/Demo/fixture.zip')){throw 'Wro
 
 
 class DemandTests(unittest.TestCase):
+    def test_vep_cache_streams_and_publishes_only_after_space_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root / "References/VEP"
+            archive = root / "cache.tar.gz"
+            assembly = "homo_sapiens/116_GRCh38"
+            cache.mkdir(parents=True)
+            with tarfile.open(archive, "w:gz") as packed:
+                for relative, data in (
+                    ("info.txt", b"test assembly\n"),
+                    ("1/1-1000.gz", b"test cache data"),
+                ):
+                    member = tarfile.TarInfo(f"{assembly}/{relative}")
+                    member.size = len(data)
+                    packed.addfile(member, io.BytesIO(data))
+
+            with (
+                patch.object(demand, "ROOT", root),
+                patch.object(demand, "fetch", return_value=archive) as fetch,
+            ):
+                with patch.object(
+                    demand.shutil, "disk_usage", return_value=Mock(free=0)
+                ):
+                    with self.assertRaisesRegex(OSError, "more free bytes"):
+                        demand.install_vep_cache()
+                self.assertFalse((cache / assembly).exists())
+                installed = demand.install_vep_cache()
+                self.assertEqual(installed["path"], str(cache))
+                self.assertEqual(
+                    (cache / assembly / "info.txt").read_bytes(), b"test assembly\n"
+                )
+                self.assertEqual(demand.install_vep_cache(), installed)
+                self.assertEqual(fetch.call_count, 2)
+
     def test_zip_members_are_streamed_without_loading_the_whole_entry(self):
         data = b"synthetic archive content\n" * 150000
         with tempfile.TemporaryDirectory() as tmp:
