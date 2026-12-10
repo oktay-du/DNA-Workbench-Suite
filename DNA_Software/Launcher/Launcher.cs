@@ -240,7 +240,7 @@ namespace DnaWorkbench
         string category = "All steps", mode = "Ablauf", viewJob = "", activeJob = "", lastLog = "";
         string editingPerson = ""; bool dpiReady;
         readonly HashSet<string> sourceSelection = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        TaskInfo selected; Process worker; bool previewing;
+        TaskInfo selected; Process worker; bool previewing; int pendingQueries, historyGeneration;
         Process familyServer; Task<string> familyStart; string familyBase = "", pendingPath = "/"; Panel workspace; WebView2 familyView; int viewGeneration;
         private static readonly string[] first = new string[] { "Import" };
 
@@ -434,13 +434,18 @@ namespace DnaWorkbench
                     SelectTask(selected);
                 RenderCards();
                 SavePreferences();
+                if (history != null && history.Visible)
+                {
+                    history.Rows.Clear();
+                    LoadHistory();
+                }
             };
             header.Controls.Add(person);
             var addPerson = Button("+", Color.White, teal);
             addPerson.SetBounds(178, 85, 27, 33);
-            addPerson.Click += delegate
+            addPerson.Click += async delegate
             {
-                NewPerson();
+                await NewPerson();
             };
             tips.SetToolTip(addPerson, "Create a new person with their own source database");
             header.Controls.Add(addPerson);
@@ -685,9 +690,9 @@ namespace DnaWorkbench
             if (target == "Import")
             {
                 var menu = new ContextMenuStrip();
-                menu.Items.Add("Check and import DNA files", null, delegate
+                menu.Items.Add("Check and import DNA files", null, async delegate
                 {
-                    ShowImport();
+                    await ShowImport();
                 });
                 menu.Items.Add("Import origin/feature result", null, delegate
                 {
@@ -870,17 +875,17 @@ namespace DnaWorkbench
                 return;
             if (!plan && selected.id == "import")
             {
-                ShowImport();
+                await ShowImport();
                 return;
             }
             if (!plan && selected.id == "archive_index")
             {
-                ShowImport(true);
+                await ShowImport(true);
                 return;
             }
             if (!plan && selected.id == "profile_view")
             {
-                ShowProfile();
+                await ShowProfile();
                 return;
             }
             if (!plan && (selected.id == "family" || selected.id == "visual"))
@@ -1295,25 +1300,52 @@ namespace DnaWorkbench
             }
             catch (IOException) { }
         }
-        void LoadHistory()
+        async void LoadHistory()
         {
-            history.Rows.Clear();
-            var entries = new List<Tuple<string, Dictionary<string, object>>>();
-            foreach (string file in Directory.GetFiles(jobsroot, "status.json", SearchOption.AllDirectories))
+            int generation = System.Threading.Interlocked.Increment(ref historyGeneration);
+            string requestedPerson = Person();
+            try
+            {
+                var entries = await Task.Run(() => ReadHistory(requestedPerson, generation));
+                if (IsDisposed || Disposing || !history.Visible || generation != historyGeneration || Person() != requestedPerson)
+                    return;
+                history.SuspendLayout();
                 try
                 {
-                    var j = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
-                    if (Convert.ToString(j["person"], System.Globalization.CultureInfo.InvariantCulture) == Person())
+                    history.Rows.Clear();
+                    foreach (var entry in entries)
+                    {
+                        var job = entry.Item2;
+                        int index = history.Rows.Add(V(job, "started"), V(job, "title"), V(job, "status"));
+                        history.Rows[index].Tag = entry.Item1;
+                    }
+                }
+                finally { history.ResumeLayout(); }
+                subtitle.Text = "Orders and results ·" + requestedPerson + "· Clicking on an order shows its protocol.";
+            }
+            catch (Exception e)
+            {
+                if (!IsDisposed && !Disposing && history.Visible && generation == historyGeneration)
+                    subtitle.Text = "Orders could not be loaded: " + e.Message;
+            }
+        }
+        List<Tuple<string, Dictionary<string, object>>> ReadHistory(string requestedPerson, int generation)
+        {
+            var serializer = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
+            var entries = new List<Tuple<string, Dictionary<string, object>>>();
+            foreach (string file in Directory.EnumerateFiles(jobsroot, "status.json", SearchOption.AllDirectories))
+            {
+                if (generation != System.Threading.Volatile.Read(ref historyGeneration))
+                    break;
+                try
+                {
+                    var j = serializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
+                    if (j != null && V(j, "person") == requestedPerson)
                         entries.Add(Tuple.Create(Path.GetDirectoryName(file), j));
                 }
                 catch { }
-            foreach (var entry in entries.OrderByDescending(x => Convert.ToString(x.Item2["started"], System.Globalization.CultureInfo.InvariantCulture)).Take(200))
-            {
-                var j = entry.Item2;
-                int i = history.Rows.Add(Convert.ToString(j["started"], System.Globalization.CultureInfo.InvariantCulture), Convert.ToString(j["title"], System.Globalization.CultureInfo.InvariantCulture), Convert.ToString(j["status"], System.Globalization.CultureInfo.InvariantCulture));
-                history.Rows[i].Tag = entry.Item1;
             }
-            subtitle.Text = "Orders and results ·" + Person() + "· Clicking on an order shows its protocol.";
+            return entries.OrderByDescending(x => V(x.Item2, "started"), StringComparer.Ordinal).Take(200).ToList();
         }
         void OpenResult()
         {
@@ -1322,35 +1354,56 @@ namespace DnaWorkbench
                 dir = viewJob == "" ? jobsroot : viewJob;
             Process.Start("explorer.exe", Quote(dir));
         }
-        string QueryEngine(string args)
+        static async Task<string> CaptureEngineQuery(ProcessStartInfo start, int timeoutMilliseconds)
         {
+            using (var process = Process.Start(start))
+            using (var timeout = new System.Threading.CancellationTokenSource())
+            {
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                var exited = Task.Run(() => process.WaitForExit());
+                var capture = Task.WhenAll(output, error, exited);
+                if (await Task.WhenAny(capture, Task.Delay(timeoutMilliseconds, timeout.Token)).ConfigureAwait(false) != capture)
+                {
+                    try { if (!process.HasExited) process.Kill(); }
+                    catch (InvalidOperationException) { }
+                    catch (System.ComponentModel.Win32Exception) { }
+                    throw new TimeoutException("The local workspace did not answer in time.");
+                }
+                timeout.Cancel();
+                await capture.ConfigureAwait(false);
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException(await error.ConfigureAwait(false));
+                return (await output.ConfigureAwait(false)).Trim();
+            }
+        }
+        async Task<string> QueryEngine(string args)
+        {
+            pendingQueries++;
             UseWaitCursor = true;
             try
             {
                 var si = new ProcessStartInfo(python, Quote(Path.Combine(appdir, "engine.py")) + " " + args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
                 si.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-                using (var p = Process.Start(si))
-                {
-                    string output = p.StandardOutput.ReadToEnd();
-                    string error = p.StandardError.ReadToEnd();
-                    p.WaitForExit();
-                    if (p.ExitCode != 0)
-                        throw new InvalidOperationException(error);
-                    return output.Trim();
-                }
+                return await Task.Run(() => CaptureEngineQuery(si, 30000));
             }
-            finally { UseWaitCursor = false; }
+            finally
+            {
+                pendingQueries--;
+                if (!IsDisposed && !Disposing)
+                    UseWaitCursor = pendingQueries != 0;
+            }
         }
-        List<Dictionary<string, object>> ReadLibrary()
+        async Task<List<Dictionary<string, object>>> ReadLibrary(string personId)
         {
-            return json.Deserialize<List<Dictionary<string, object>>>(QueryEngine("--library " + Quote(Person())));
+            return json.Deserialize<List<Dictionary<string, object>>>(await QueryEngine("--library " + Quote(personId))) ?? new List<Dictionary<string, object>>();
         }
         static string V(Dictionary<string, object> row, string key)
         {
             object value;
             return row.TryGetValue(key, out value) && value != null ? Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) : "";
         }
-        void NewPerson()
+        async Task NewPerson()
         {
             using (var f = new Form { Text = "Neue Person", ClientSize = new Size(480, 165), StartPosition = FormStartPosition.CenterParent, Font = new Font("Segoe UI", 10), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96) })
             {
@@ -1369,16 +1422,31 @@ namespace DnaWorkbench
                 {
                     try
                     {
-                        string id = QueryEngine("--new-person " + Quote(name.Text.Trim()));
+                        string previous = Person();
+                        string id = await QueryEngine("--new-person " + Quote(name.Text.Trim()));
+                        if (IsDisposed || Disposing)
+                            return;
                         person.Items.Add(id);
-                        person.SelectedItem = id;
+                        if (Person() == previous)
+                            person.SelectedItem = id;
                     }
-                    catch (Exception e) { MessageBox.Show(this, e.Message, "Person could not be created"); }
+                    catch (Exception e) { if (!IsDisposed && !Disposing) MessageBox.Show(this, e.Message, "Person could not be created"); }
                 }
             }
         }
-        void ShowImport(bool existing = false)
+        async Task ShowImport(bool existing = false)
         {
+            string requestedPerson = Person();
+            string[] providers;
+            try { providers = json.Deserialize<string[]>(await QueryEngine("--providers")) ?? Array.Empty<string>(); }
+            catch (Exception e)
+            {
+                if (!IsDisposed && !Disposing && Person() == requestedPerson)
+                    MessageBox.Show(this, e.Message, "Source providers unavailable");
+                return;
+            }
+            if (IsDisposed || Disposing || Person() != requestedPerson)
+                return;
             using (var f = new Form { Text = "Check files and import them locally ·" + Person(), ClientSize = new Size(980, 650), MinimumSize = new Size(780, 520), StartPosition = FormStartPosition.CenterParent, Font = new Font("Segoe UI", 10), BackColor = paper, AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96) })
             {
                 var tabs = new TabControl { Dock = DockStyle.Fill };
@@ -1406,8 +1474,9 @@ namespace DnaWorkbench
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
                 sourceTab.Controls.Add(table);
                 var provider = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-                provider.Items.AddRange(json.Deserialize<string[]>(QueryEngine("--providers")).Cast<object>().ToArray());
-                provider.SelectedIndex = 0;
+                provider.Items.AddRange(providers.Cast<object>().ToArray());
+                if (provider.Items.Count > 0)
+                    provider.SelectedIndex = 0;
                 var dataset = new TextBox { Dock = DockStyle.Fill, Text = existing ? "Existing profile archive" : "Import " + DateTime.Now.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) };
                 var build = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
                 build.Items.AddRange(new object[] { "Unknown", "GRCh37", "GRCh38" });
@@ -1698,14 +1767,22 @@ namespace DnaWorkbench
                 f.ShowDialog(this);
             }
         }
-        List<Dictionary<string, object>> LibraryDialog(bool single, bool fieldMode)
+        async Task<List<Dictionary<string, object>>> LibraryDialog(bool single, bool fieldMode)
         {
+            string requestedPerson = Person();
             List<Dictionary<string, object>> rows;
             try
             {
-                rows = ReadLibrary();
+                rows = await ReadLibrary(requestedPerson);
             }
-            catch (Exception e) { MessageBox.Show(this, e.Message, "Source register not available"); return null; }
+            catch (Exception e)
+            {
+                if (!IsDisposed && !Disposing && Person() == requestedPerson)
+                    MessageBox.Show(this, e.Message, "Source register not available");
+                return null;
+            }
+            if (IsDisposed || Disposing || Person() != requestedPerson)
+                return null;
             var chosen = new HashSet<string>(fieldMode ? (IEnumerable<string>)Array.Empty<string>() : (IEnumerable<string>)sourceSelection, StringComparer.OrdinalIgnoreCase);
             var result = new List<Dictionary<string, object>>();
             bool importNext = false, indexNext = false;
@@ -1857,30 +1934,32 @@ namespace DnaWorkbench
                     result = null;
             }
             if (importNext)
-                ShowImport();
+                await ShowImport();
             if (indexNext)
                 StartJob(catalog.tasks.First(t => t.id == "archive_index"), new Dictionary<string, object>(), false);
             return result;
         }
-        void ChooseSources()
+        async void ChooseSources()
         {
-            var rows = LibraryDialog(false, false);
-            if (rows == null)
+            var rows = await LibraryDialog(false, false);
+            if (rows == null || IsDisposed || Disposing)
                 return;
             sourceSelection.Clear();
             foreach (var row in rows)
                 sourceSelection.Add(V(row, "id"));
             RenderCards();
         }
-        void ChooseFieldSources(Field f, Control edit)
+        async void ChooseFieldSources(Field f, Control edit)
         {
             if (f.kind == "folder")
             {
                 Browse(f, edit);
                 return;
             }
-            var rows = LibraryDialog(!f.multi, true);
-            if (rows == null || rows.Count == 0)
+            var rows = await LibraryDialog(!f.multi, true);
+            Control current;
+            if (rows == null || rows.Count == 0 || IsDisposed || Disposing || edit.IsDisposed ||
+                !fields.TryGetValue(f.key, out current) || current != edit)
                 return;
             string[] paths = rows.Select(r => V(r, "path")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             edit.Tag = f.multi ? (object)paths : (object)paths[0];
@@ -1922,14 +2001,16 @@ namespace DnaWorkbench
                 e.Graphics.DrawString(mark, font, brush, x + w + 6, e.CellBounds.Top + (e.CellBounds.Height - 28) / 2);
             e.Handled = true;
         }
-        void ShowProfile()
+        async Task ShowProfile()
         {
+            string requestedPerson = Person();
             try
             {
-                var p = json.Deserialize<Dictionary<string, object>>(QueryEngine("--profile " + Quote(Person())));
-                TextDialog("DNA profile ·" + Person(), V(p, "summary"));
+                var p = json.Deserialize<Dictionary<string, object>>(await QueryEngine("--profile " + Quote(requestedPerson)));
+                if (!IsDisposed && !Disposing && Person() == requestedPerson)
+                    TextDialog("DNA profile ·" + requestedPerson, V(p, "summary"));
             }
-            catch (Exception e) { MessageBox.Show(this, e.Message, "Profiles not achievable"); }
+            catch (Exception e) { if (!IsDisposed && !Disposing && Person() == requestedPerson) MessageBox.Show(this, e.Message, "Profiles not achievable"); }
         }
         void Help(TaskInfo task)
         {

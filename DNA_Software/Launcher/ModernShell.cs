@@ -78,12 +78,26 @@ namespace DnaWorkbench
             }
             if (action == "suite-native-import")
             {
-                BeginInvoke(new Action(delegate
+                BeginInvoke(new Action(async delegate
                 {
                     string profile = V(request, "person");
-                    if (person.Items.Contains(profile))
+                    if (!String.IsNullOrEmpty(profile))
+                    {
+                        if (!person.Items.Contains(profile))
+                        {
+                            if (!System.Text.RegularExpressions.Regex.IsMatch(profile, @"\A[A-Za-z0-9_-]{1,120}\z"))
+                                return;
+                            string directory = Path.Combine(root, "Profiles", profile);
+                            if (!Directory.Exists(directory))
+                            {
+                                MessageBox.Show(this, "Open an existing profile before importing files.", "DNA Workbench");
+                                return;
+                            }
+                            person.Items.Add(profile);
+                        }
                         person.SelectedItem = profile;
-                    ShowImport(request.ContainsKey("existing") && Convert.ToBoolean(request["existing"], System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    await ShowImport(request.ContainsKey("existing") && Convert.ToBoolean(request["existing"], System.Globalization.CultureInfo.InvariantCulture));
                 }));
                 return;
             }

@@ -29,11 +29,16 @@ namespace DnaWorkbench
         }
         async void ShowVisualTools()
         {
+            string owner = Person();
             try
             {
                 var report = await VisualAction("list");
+                if (IsDisposed || Disposing || Person() != owner)
+                    return;
                 var entries = json.ConvertToType<List<Dictionary<string, object>>>(report["tools"]);
-                string owner = Person();
+                var sources = await ReadLibrary(owner);
+                if (IsDisposed || Disposing || Person() != owner)
+                    return;
                 using (var f = new Form { Text = "Genom-Visualisierung · " + owner, ClientSize = new Size(1120, 780), MinimumSize = new Size(900, 650), StartPosition = FormStartPosition.CenterParent, Font = new Font("Segoe UI", 10), BackColor = paper, AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96) })
                 {
                     var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 55, Padding = new Padding(12) };
@@ -58,7 +63,6 @@ namespace DnaWorkbench
                     choose.Dock = DockStyle.Fill;
                     var library = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
                     library.Items.Add("Select the registered dataset ...");
-                    var sources = ReadLibrary();
                     foreach (var row in sources)
                         library.Items.Add(V(row, "provider") + " · " + V(row, "label") + " · " + V(row, "original_name"));
                     library.SelectedIndex = 0;
@@ -275,7 +279,7 @@ namespace DnaWorkbench
                     }
                 }
             }
-            catch (Exception e) { MessageBox.Show(this, e.Message, "Visualization catalogue not available"); }
+            catch (Exception e) { if (!IsDisposed && !Disposing && Person() == owner) MessageBox.Show(this, e.Message, "Visualization catalogue not available"); }
         }
     }
 }
