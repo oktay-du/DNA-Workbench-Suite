@@ -1412,15 +1412,18 @@ def install_opencravat_models(local):
         )
         for name, version in OPENCRAVAT_MODULE_VERSIONS.items()
     ]
-    subprocess.run(
-        [*command, route.image, "-ec", setup + "\n".join(install_steps)],
-        env=env,
-        check=True,
-    )
-    if not kiri_opencravat_modules(ROOT):
-        raise RuntimeError(
-            "OpenCRAVAT did not install all required module files and indices."
-        )
+    with archive_lock(modules.parent / "install-modules"):
+        if not kiri_opencravat_modules(ROOT):
+            subprocess.run(
+                [*command, route.image, "-ec", setup + "\n".join(install_steps)],
+                env=env,
+                check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if not kiri_opencravat_modules(ROOT):
+                raise RuntimeError(
+                    "OpenCRAVAT did not install all required module files and indices."
+                )
     return {
         "tool": "opencravat-models",
         "path": str(modules),

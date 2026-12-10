@@ -117,7 +117,12 @@ KIRI_TASK_TOOLS = {
 
 
 def kiri_opencravat_modules(root):
-    modules = root / "References/OpenCRAVAT/modules"
+    import security_paths
+
+    try:
+        modules = security_paths.contained(root, "References/OpenCRAVAT/modules")
+    except ValueError:
+        return None
     required = {
         "converters": ("vcf-converter",),
         "mappers": ("hg38",),

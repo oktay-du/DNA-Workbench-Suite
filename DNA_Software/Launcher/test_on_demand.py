@@ -572,6 +572,23 @@ class DemandTests(unittest.TestCase):
         ):
             self.assertEqual(demand.install("opencravat-models")["path"], "shared")
 
+    def test_opencravat_module_install_uses_shared_interprocess_lock(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            modules = root / "References/OpenCRAVAT/modules"
+            prefix, env = ["fixture-docker"], {}
+            route = system_tools.KiriRoute(prefix, env, "linux/amd64", "fixture")
+            with (
+                patch.object(demand, "ROOT", root),
+                patch.object(demand, "kiri_sequence_tool", return_value=route),
+                patch.object(demand, "kiri_opencravat_modules", return_value=None),
+                patch.object(demand.subprocess, "run") as run,
+                demand.archive_lock(modules.parent / "install-modules"),
+            ):
+                with self.assertRaisesRegex(BlockingIOError, "Another operation"):
+                    demand.install_opencravat_models((prefix, env))
+            run.assert_not_called()
+
     @unittest.skipUnless(os.name == "nt", "Windows dependency status")
     def test_native_opencravat_uses_shared_references_when_its_local_modules_are_absent(
         self,
