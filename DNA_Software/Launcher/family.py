@@ -885,14 +885,15 @@ class Handler(BaseHTTPRequestHandler):
                 out = {
                     "people": people,
                     "results": results,
-                    "heritage": heritage.catalog(),
                     "statuses": heritage.statuses(people, results, ROOT),
-                    "world": json.loads(
+                }
+                if not isinstance(r, dict) or r.get("include_context") is not False:
+                    out["heritage"] = heritage.catalog()
+                    out["world"] = json.loads(
                         Path(__file__)
                         .with_name("world-land.json")
                         .read_text(encoding="utf-8")
-                    ),
-                }
+                    )
             elif self.path == "/visual-import":
                 import visual_store
 

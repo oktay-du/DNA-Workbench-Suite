@@ -532,16 +532,16 @@ Template values are not personal DNA results.</pre>
     }
     let visualStateSignature = "",
       visualRefreshBusy = false;
-    async function refresh() {
+    async function refresh(includeContext = !data) {
       if (visualRefreshBusy) return;
       visualRefreshBusy = true;
       try {
-        const response = await api("/visual-data");
-        const signature = JSON.stringify(response);
-        if (signature === visualStateSignature) return;
+        const response = await api("/visual-data", { include_context: includeContext });
+        const signature = JSON.stringify([response.people, response.results, response.statuses]);
+        if (!includeContext && signature === visualStateSignature) return;
         visualStateSignature = signature;
         const old = $("person").value || embeddedProfile;
-        data = response;
+        data = { ...response, heritage: response.heritage ?? data?.heritage };
         if (response.world && !$("land").children.length) renderWorld(response.world);
         $("person").replaceChildren(
           ...data.people.map(
@@ -562,7 +562,7 @@ Template values are not personal DNA results.</pre>
           (r) => new Option(r.data.provider + " · " + r.data.model + " · " + r.data.version, r.id)
         )
       );
-      if (!list.length) $("dataset").append(new Option("Keine Auswertung vorhanden", ""));
+      if (!list.length) $("dataset").append(new Option("No results yet.", ""));
       if (list.some((r) => r.id === old)) $("dataset").value = old;
       render();
     }
@@ -847,7 +847,7 @@ Template values are not personal DNA results.</pre>
       choosePerson();
     };
     $("dataset").onchange = render;
-    $("reload").onclick = () => run(refresh);
+    $("reload").onclick = () => run(() => refresh(true));
     $("minus").onclick = () => zoom(1.5);
     $("plus").onclick = () => zoom(1 / 1.5);
     $("reset").onclick = () => {

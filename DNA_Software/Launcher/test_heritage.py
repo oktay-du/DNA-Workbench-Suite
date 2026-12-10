@@ -1,4 +1,4 @@
-import json, tempfile, unittest
+import json, os, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import heritage
@@ -98,6 +98,29 @@ class HeritageTests(unittest.TestCase):
                     ]["ancestry"]["state"],
                     "running",
                 )
+
+    def test_job_status_can_disappear_without_breaking_other_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = root / "Projects/Launcher/P001_Test"
+            finished = jobs / "finished/status.json"
+            vanished = jobs / "vanished/status.json"
+            for path in (vanished, finished):
+                path.parent.mkdir(parents=True)
+                path.write_text('{"task":"rfmix","status":"Failed"}', encoding="utf-8")
+            stat = Path.stat
+
+            def read_stat(path, *args, **kwargs):
+                if path == vanished:
+                    raise FileNotFoundError("Synthetic job removed during refresh")
+                return stat(path, *args, **kwargs)
+
+            with patch.object(Path, "stat", read_stat):
+                statuses = heritage.statuses([{"id": "P001_Test"}], [], root)
+            self.assertEqual(statuses["P001_Test"]["ancestry"]["state"], "failed")
+
+    def test_the_current_process_is_alive(self):
+        self.assertTrue(heritage.process_alive(os.getpid()))
 
 
 if __name__ == "__main__":

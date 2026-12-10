@@ -496,6 +496,18 @@ class SuiteTests(unittest.TestCase):
             req = urllib.request.Request(url + "/suite/snapshot", data=b"{}")
             with self.assertRaises(urllib.error.HTTPError):
                 urllib.request.urlopen(req, timeout=10)
+            for arguments in ({}, {"include_context": False}):
+                req = urllib.request.Request(
+                    url + "/visual-data",
+                    data=json.dumps(arguments).encode("utf-8"),
+                    headers={"X-DNA-Token": "synthetic-suite"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as response:
+                    visual = json.load(response)
+                self.assertEqual(visual["people"][0]["id"], "P001_Test")
+                self.assertIn("P001_Test", visual["statuses"])
+                self.assertEqual("world" in visual, not arguments)
+                self.assertEqual("heritage" in visual, not arguments)
         finally:
             server.shutdown()
             server.server_close()
