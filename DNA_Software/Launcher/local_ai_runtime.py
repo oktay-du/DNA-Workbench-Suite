@@ -1,6 +1,5 @@
 """Select, install and probe pinned upstream llama.cpp builds."""
 
-from functools import lru_cache
 import hashlib
 import json
 import logging
@@ -280,9 +279,17 @@ def device(binary, backend, *, cancelled=None):
     return None
 
 
-@lru_cache(maxsize=8)
 def prepare(base):
-    for backend in candidates(hardware.gpu_vendors(), builds()):
+    available = [
+        (backend, executable(base, backend))
+        for backend in candidates(hardware.gpu_vendors(), builds())
+    ]
+    for backend, binary in available:
+        if binary is not None and device(binary, backend):
+            return backend
+    for backend, existing in available:
+        if existing is not None:
+            continue
         try:
             binary = install(base, backend)
             if binary is not None and device(binary, backend):

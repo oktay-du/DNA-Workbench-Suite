@@ -226,9 +226,7 @@ class HardwareTests(unittest.TestCase):
                 runtime.install(base, "cuda")
             download.assert_not_called()
 
-    def test_busy_backend_does_not_cache_a_failed_preparation(self):
-        runtime.prepare.cache_clear()
-        self.addCleanup(runtime.prepare.cache_clear)
+    def test_busy_backend_can_be_retried(self):
         with (
             tempfile.TemporaryDirectory() as folder,
             patch.object(runtime.hardware, "gpu_vendors", return_value={"nvidia"}),
@@ -242,6 +240,37 @@ class HardwareTests(unittest.TestCase):
         ):
             with self.assertRaises(BlockingIOError):
                 runtime.prepare(Path(folder))
+            self.assertEqual(runtime.prepare(Path(folder)), "cuda")
+
+    def test_runtime_preparation_reuses_working_vulkan_instead_of_downloading_cuda(
+        self,
+    ):
+        vulkan = Path("cached-vulkan/llama-server")
+        with (
+            patch.object(runtime.hardware, "gpu_vendors", return_value={"nvidia"}),
+            patch.object(runtime, "builds", return_value={"cuda": [], "vulkan": []}),
+            patch.object(runtime, "executable", side_effect=[None, vulkan]),
+            patch.object(runtime, "device", return_value="Vulkan0") as probe,
+            patch.object(runtime, "install") as install,
+        ):
+            self.assertEqual(runtime.prepare(Path("fixture")), "vulkan")
+        probe.assert_called_once_with(vulkan, "vulkan")
+        install.assert_not_called()
+
+    def test_runtime_preparation_retries_after_a_download_failure(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(runtime.hardware, "gpu_vendors", return_value={"nvidia"}),
+            patch.object(runtime, "builds", return_value={"cuda": []}),
+            patch.object(runtime, "executable", return_value=None),
+            patch.object(
+                runtime,
+                "install",
+                side_effect=[OSError("temporarily unavailable"), Path("llama-server")],
+            ),
+            patch.object(runtime, "device", return_value="CUDA0"),
+        ):
+            self.assertIsNone(runtime.prepare(Path(folder)))
             self.assertEqual(runtime.prepare(Path(folder)), "cuda")
 
     def test_stop_interrupts_model_startup_and_terminates_candidate(self):
