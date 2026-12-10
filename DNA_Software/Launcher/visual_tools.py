@@ -561,18 +561,29 @@ def records(path, chrom, start, end, limit=20000):
                         raise ValueError("VCF with less than eight columns.")
                     pos = int(c[1])
                     stop = pos + max(1, len(c[3]))
-                    if any(alt.startswith("<") for alt in c[4].split(",")):
+                    if "<" in c[4] and any(
+                        alt.startswith("<") for alt in c[4].split(",")
+                    ):
                         span = re.search(r"(?:^|;)END=(\d+)(?:;|$)", c[7])
                         if span:
                             stop = int(span[1]) + 1
+                elif fmt == "gff":
+                    pos = int(c[3])
+                    stop = int(c[4]) + 1
+                else:
+                    pos = int(c[1]) + 1
+                    stop = int(c[2]) + 1
+                if pos < 1 or stop < pos or (stop == pos and fmt != "bed"):
+                    raise ValueError("Invalid interval coordinates.")
+                if pos > end or max(stop, pos + 1) <= start:
+                    continue
+                if fmt == "vcf":
                     label = c[2] if c[2] != "." else c[3] + ">" + c[4]
                     quality = float(c[5]) if c[5] != "." else None
                     if quality is not None and not math.isfinite(quality):
                         quality = None
                     status = c[6]
                 elif fmt == "gff":
-                    pos = int(c[3])
-                    stop = int(c[4]) + 1
                     attrs = dict(x.split("=", 1) for x in c[8].split(";") if "=" in x)
                     label = unquote(
                         attrs.get("Name")
@@ -583,17 +594,11 @@ def records(path, chrom, start, end, limit=20000):
                     quality = None
                     status = "Annotation"
                 else:
-                    pos = int(c[1]) + 1
-                    stop = int(c[2]) + 1
                     label = c[3] if len(c) > 3 else "Intervall"
                     quality = None
                     status = "Intervall"
-                if pos < 1 or stop < pos or (stop == pos and fmt != "bed"):
-                    raise ValueError("Invalid interval coordinates.")
             except (ValueError, IndexError) as e:
-                raise ValueError("Non-readable" + fmt + "-Eintrag: " + str(e))
-            if pos > end or max(stop, pos + 1) <= start:
-                continue
+                raise ValueError(f"Unreadable {fmt.upper()} record: {e}") from e
             rows.append(
                 {
                     "pos": pos,

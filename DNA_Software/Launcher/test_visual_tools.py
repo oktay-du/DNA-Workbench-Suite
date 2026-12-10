@@ -24,6 +24,19 @@ class VisualToolTests(unittest.TestCase):
         self.assertIsNone(rows[0]["quality"])
         self.assertFalse(stats["limited"])
 
+    def test_feature_metadata_is_parsed_only_for_the_selected_window(self):
+        self.p.write_text(
+            "1\t10\tout_of_view\tA\tG\tinvalid\tPASS\t.\n"
+            "1\t20\tin_view\tA\tC\t40\tPASS\t.\n"
+        )
+        rows, stats = vis.records(self.p, "1", 15, 30)
+        self.assertEqual(stats["scanned_records"], 2)
+        self.assertEqual(
+            [(row["label"], row["quality"]) for row in rows], [("in_view", 40)]
+        )
+        with self.assertRaisesRegex(ValueError, "Unreadable VCF record"):
+            vis.records(self.p, "1", 1, 15)
+
     def test_jbrowse_cannot_be_ready_with_a_missing_or_damaged_decoder(self):
         folder = self.root / "jbrowse"
         folder.mkdir()
