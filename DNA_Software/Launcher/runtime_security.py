@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import tempfile
@@ -21,6 +22,7 @@ POLICY = START / "runtime-patches.json"
 TOOLS = {"pharmcat", "gatk", "igv", "nextflow"}
 LOCK = threading.RLock()
 THREAD = None
+METADATA_LIMIT = 256 * 1024
 
 
 def backend():
@@ -49,18 +51,30 @@ def state_path():
     )
 
 
+def read_metadata(path):
+    with path.open("rb") as stream:
+        raw = stream.read(METADATA_LIMIT + 1)
+    if len(raw) > METADATA_LIMIT:
+        raise ValueError("Runtime repair metadata exceeds the supported size.")
+    value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError("Invalid runtime repair metadata.")
+    return value
+
+
 def status():
     try:
-        value = json.loads(state_path().read_bytes())
-        return (
-            value
-            if isinstance(value, dict)
-            and value.get("schema") == 1
-            and isinstance(value.get("tools"), dict)
-            else {"schema": 1, "tools": {}}
-        )
-    except (OSError, ValueError):
-        return {"schema": 1, "tools": {}}
+        value = read_metadata(state_path())
+        if value.get("schema") == 1 and isinstance(value.get("tools"), dict):
+            value["tools"] = {
+                tool: row
+                for tool, row in value["tools"].items()
+                if isinstance(row, dict)
+            }
+            return value
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {"schema": 1, "tools": {}}
 
 
 def record(tool, **values):
@@ -79,15 +93,24 @@ def record(tool, **values):
 
 def cached(tool, *, verify=False):
     recipe = policy()["tools"][tool]
-    relative = "DNA_Software/Tools/Security/" + tool + "/" + identity(tool) + "/"
+    policy_digest = identity(tool)
+    relative = "DNA_Software/Tools/Security/" + tool + "/" + policy_digest + "/"
     output = security_paths.contained(ROOT, relative + recipe["output_name"])
     marker = security_paths.contained(ROOT, relative + "receipt.json")
     if not output.is_file() or not marker.is_file():
         return None
-    receipt = json.loads(marker.read_bytes())
-    if receipt["policy_sha256"] != identity(tool):
+    try:
+        receipt = read_metadata(marker)
+    except (OSError, ValueError, RecursionError):
         return None
-    if verify and backend().sha256(output) != receipt["output_sha256"]:
+    expected = receipt.get("output_sha256")
+    if (
+        receipt.get("policy_sha256") != policy_digest
+        or not isinstance(expected, str)
+        or not re.fullmatch(r"[a-f0-9]{64}", expected)
+    ):
+        return None
+    if verify and backend().sha256(output) != expected:
         raise ValueError("Prepared tool security repair changed on disk")
     return output
 
@@ -202,9 +225,9 @@ def mark_installed(tool):
     if tool not in TOOLS:
         return
     with LOCK:
-        if cached(tool, verify=True) is None:
-            raise ValueError("Tool installation did not activate a reviewed repair")
         output = cached(tool, verify=True)
+        if output is None:
+            raise ValueError("Tool installation did not activate a reviewed repair")
         raw = wrapper_bytes(tool) if tool != "igv" else b""
         if raw is None and tool == "nextflow":
             import system_tools

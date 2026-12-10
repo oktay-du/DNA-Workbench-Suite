@@ -38,6 +38,58 @@ def archive(entries, prefix=b""):
 
 
 class RuntimeRepairTests(unittest.TestCase):
+    def test_bad_runtime_metadata_does_not_hide_healthy_tools_or_mark_a_repair_ready(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            identity = "a" * 64
+            with (
+                patch.object(runtime_security, "ROOT", root),
+                patch.object(runtime_security, "identity", return_value=identity),
+            ):
+                state = runtime_security.state_path()
+                state.parent.mkdir(parents=True)
+                state.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "tools": {"igv": {"active": True}, "nextflow": []},
+                        }
+                    )
+                )
+                self.assertEqual(
+                    runtime_security.status()["tools"], {"igv": {"active": True}}
+                )
+                recipe = runtime_security.policy()["tools"]["nextflow"]
+                folder = root / "DNA_Software/Tools/Security/nextflow" / identity
+                folder.mkdir(parents=True)
+                output = folder / recipe["output_name"]
+                output.write_bytes(b"synthetic nextflow")
+                receipt = folder / "receipt.json"
+                for payload in (
+                    "[]",
+                    "{",
+                    " " * (runtime_security.METADATA_LIMIT + 1),
+                    json.dumps({"policy_sha256": identity}),
+                ):
+                    receipt.write_text(payload)
+                    self.assertIsNone(runtime_security.cached("nextflow", verify=True))
+                receipt.write_text(
+                    json.dumps(
+                        {
+                            "policy_sha256": identity,
+                            "output_sha256": builder.sha256(output),
+                        }
+                    )
+                )
+                self.assertEqual(
+                    runtime_security.cached("nextflow", verify=True), output
+                )
+                output.write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "changed on disk"):
+                    runtime_security.cached("nextflow", verify=True)
+
     def test_jackson_repair_preserves_unrelated_modules_in_both_namespaces(self):
         with tempfile.TemporaryDirectory() as temp:
             path, original, store = self.fixture(Path(temp))
