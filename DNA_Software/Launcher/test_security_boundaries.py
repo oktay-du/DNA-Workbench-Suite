@@ -382,6 +382,19 @@ class ParserAndSqlTests(unittest.TestCase):
 
 
 class NetworkBoundaryTests(unittest.TestCase):
+    def test_public_dns_returns_only_globally_routable_unicast_addresses(self):
+        ips = ["2001:4860:4860::8888", "8.8.8.8", "8.8.8.8"]
+        rows = [(0, 0, 0, "", (ip, 443)) for ip in ips]
+        with patch.object(network_io.socket, "getaddrinfo", return_value=rows):
+            self.assertEqual(network_io.public_addresses("example.org"), ips[:2])
+        for multicast in ("224.0.0.1", "ff02::1"):
+            result = [(0, 0, 0, "", (multicast, 443))]
+            with (
+                patch.object(network_io.socket, "getaddrinfo", return_value=result),
+                self.assertRaises(ValueError),
+            ):
+                network_io.public_addresses("example.org")
+
     def test_download_connections_pin_the_checked_ip_and_keep_hostname_verification(
         self,
     ):

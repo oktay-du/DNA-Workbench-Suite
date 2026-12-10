@@ -28,15 +28,20 @@ def validate_https(url):
 
 
 def public_addresses(host):
-    addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    if not addresses or any(
-        not ipaddress.ip_address(item[4][0].split("%")[0]).is_global
-        for item in addresses
-    ):
-        raise ValueError(
-            "Public downloads cannot access local or private network addresses"
-        )
-    return list(dict.fromkeys(item[4][0] for item in addresses))
+    results = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    addresses = list(dict.fromkeys(item[4][0] for item in results))
+    for text in addresses:
+        address = ipaddress.ip_address(text.split("%", 1)[0])
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        if not address.is_global or address.is_multicast or address.is_reserved:
+            break
+    else:
+        if addresses:
+            return addresses
+    raise ValueError(
+        "Public downloads cannot access local or non-public network addresses"
+    )
 
 
 class PublicHTTPSConnection(http.client.HTTPSConnection):
