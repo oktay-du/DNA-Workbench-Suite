@@ -116,6 +116,36 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(b.read("A", batch["job"], progress_only=True), progress)
         self.assertEqual(b.read("A", batch["job"])["items"], batch["items"])
 
+    def test_scanning_log_keeps_progress_without_rewriting_all_completed_items(self):
+        source = self.file("sequence.fasta", ">fixture\nACGT\n")
+        observed = []
+        original_save = b.atomic
+
+        def watch_save(path, value):
+            if path.name == "batch.json":
+                observed.append(value["phase"])
+            return original_save(path, value)
+
+        def slow_hash(path, log):
+            for index in range(10):
+                log(f"Reading test block {index}")
+            self.assertIn(
+                "Reading test block 9",
+                next(
+                    self.root.glob("Projects/Launcher/A/intake_*/auftrag.log")
+                ).read_text(encoding="utf-8"),
+            )
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+
+        with (
+            patch.object(b, "atomic", side_effect=watch_save),
+            patch.object(b.inspector, "file_sha256", side_effect=slow_hash),
+        ):
+            batch = self.scan([source])
+        self.assertEqual(observed, ["scanning", "scanning", "review"])
+        self.assertEqual(batch["done"], 1)
+        self.assertIn("Reading test block 9", batch["log"][-1])
+
     def test_database_failure_releases_batch_slot_and_records_the_error(self):
         selected = self.file("fixture.txt")
         with patch.object(

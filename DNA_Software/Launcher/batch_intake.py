@@ -78,6 +78,15 @@ def batch_progress(value):
     return {key: value[key] for key in BATCH_PROGRESS if key in value}
 
 
+def write_batch_log(folder, state):
+    try:
+        (folder / "auftrag.log").write_text(
+            "\n".join(state.get("log", [])[-200:]), encoding="utf-8"
+        )
+    except OSError:
+        pass  # The latest structured snapshot remains readable.
+
+
 def save(folder, v):
     atomic(folder / "batch.json", v)
     active = v["phase"] in ("scanning", "processing")
@@ -92,12 +101,7 @@ def save(folder, v):
         if v["phase"] == "failed"
         else "Eingaben erforderlich"
     )
-    try:
-        (folder / "auftrag.log").write_text(
-            "\n".join(v.get("log", [])[-200:]), encoding="utf-8"
-        )
-    except OSError:
-        pass  # Structured progress remains in batch.json.
+    write_batch_log(folder, v)
     if not active:
         atomic(folder / "Results/batch-summary.json", v)
     atomic(
@@ -240,7 +244,7 @@ def scan(folder, v, paths, registered):
 
     def log(s):
         v["log"].append(now() + " " + s)
-        save(folder, v)
+        write_batch_log(folder, v)
 
     try:
         known = {Path(x["path"]).resolve(): x for x in registered}
