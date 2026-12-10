@@ -6,12 +6,12 @@ import family, source_store, suite_api, profile_documents, document_processing, 
 
 class DocumentProcessingTests(unittest.TestCase):
     def test_processing_rejects_links_in_destination(self):
-        profile = source_store.profile_dir("TEST")
-        profile.mkdir(parents=True, exist_ok=True)
+        findings = source_store.profile_dir("TEST") / "Findings"
+        findings.mkdir(parents=True, exist_ok=True)
         outside = self.root / "outside"
         outside.mkdir()
         try:
-            (profile / "Findings").symlink_to(outside, target_is_directory=True)
+            (findings / "Processed").symlink_to(outside, target_is_directory=True)
         except OSError:
             self.skipTest("Symlink creation is unavailable for this account")
         with self.assertRaisesRegex(ValueError, "Linked paths"):
