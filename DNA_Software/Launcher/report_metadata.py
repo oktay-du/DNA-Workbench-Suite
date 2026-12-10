@@ -133,7 +133,7 @@ def _read_job(profile, job):
         raw = raw[3:]
     try:
         payload = json.loads(raw.decode("utf-8"))
-    except (UnicodeError, ValueError):
+    except (ValueError, RecursionError):
         return _file_error(job, "invalid_json", "Report metadata is not valid JSON")
     if not isinstance(payload, dict):
         return _file_error(job, "not_object", "Report metadata must be a JSON object")
@@ -300,7 +300,7 @@ def read(root, person, backend=None):
         rust_doc = json.loads(completed.stdout.decode("utf-8"))
         if not isinstance(rust_doc, dict):
             raise ValueError("Expected a JSON object")
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         if selected == "rust":
             raise ReportMetaError(
                 "rust_failed", "Rust report reader returned invalid JSON"

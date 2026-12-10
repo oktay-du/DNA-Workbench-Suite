@@ -87,6 +87,23 @@ class ReportMetadataTests(unittest.TestCase):
         self.assertEqual(document["reports"], [])
         self.assertEqual(document["errors"], [])
 
+    def test_parser_depth_failure_is_reported_for_only_the_failed_report(self):
+        load = json.loads
+
+        def decode(text):
+            data = load(text)
+            if data.get("job") == "job_c":
+                raise RecursionError("decoder depth limit")
+            return data
+
+        with patch.object(report_metadata.json, "loads", side_effect=decode):
+            document = report_metadata.collect(self.root, "Alex")
+        self.assertEqual(
+            [row["job"] for row in document["reports"]], ["job_a", "job_b"]
+        )
+        self.assertEqual(document["errors"][0]["job"], "job_c")
+        self.assertEqual(document["errors"][0]["code"], "invalid_json")
+
     def test_invalid_person_and_symlink_are_fatal(self):
         with self.assertRaises(report_metadata.ReportMetaError) as raised:
             report_metadata.collect(self.root, "../Alex")
