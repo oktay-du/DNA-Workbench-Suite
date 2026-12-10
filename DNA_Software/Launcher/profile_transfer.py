@@ -417,7 +417,7 @@ def _export_profile(person, destination, log, cancel, cleanup):
     if cancel():
         raise InterruptedError("Profile operation cancelled; originals retained")
     final = parent / name
-    stage.rename(final)
+    durable_store.rename(stage, final)
     return {
         "folder": str(final),
         "profile_uuid": uid,

@@ -51,6 +51,30 @@ class DurableStoreTests(unittest.TestCase):
         self.assertEqual(json.loads(self.path.read_text())["version"], 2)
         self.assertEqual(list(self.path.parent.glob("*.partial")), [])
 
+    def test_completed_directory_publish_retries_a_transient_sharing_error(self):
+        source = self.path.parent / "export.partial"
+        target = self.path.parent / "export"
+        source.mkdir()
+        (source / "manifest.json").write_text("synthetic backup")
+        real_rename = durable_store.os.rename
+        failures = iter((True, False))
+
+        def temporarily_busy(origin, destination):
+            if next(failures):
+                raise PermissionError("Synthetic Windows share violation")
+            return real_rename(origin, destination)
+
+        with (
+            patch.object(
+                durable_store.os, "rename", side_effect=temporarily_busy
+            ) as moved,
+            patch.object(durable_store.time, "sleep"),
+        ):
+            durable_store.rename(source, target)
+        self.assertEqual(moved.call_count, 2)
+        self.assertFalse(source.exists())
+        self.assertEqual((target / "manifest.json").read_text(), "synthetic backup")
+
     def test_persistent_permission_denial_preserves_old_state_and_cleans_temp(self):
         with (
             patch.object(

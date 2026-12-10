@@ -49,18 +49,26 @@ def exclusive_file(path):
 def publish_new(source, destination):
     """Publish a completed file without replacing an existing destination."""
     if os.name == "nt":
-        source.rename(destination)
+        rename(source, destination)
     else:
         os.link(source, destination)
         source.unlink()
 
 
+def rename(source, destination):
+    _retry_move(os.rename, source, destination)
+
+
 def _replace(source, destination):
+    _retry_move(os.replace, source, destination)
+
+
+def _retry_move(operation, source, destination):
     # Windows readers/antivirus can briefly hold a handle without delete sharing.
     # A persistent denial still fails and leaves the live state untouched.
     for attempt in range(7):
         try:
-            os.replace(source, destination)
+            operation(source, destination)
             return
         except PermissionError:
             if attempt == 6:
