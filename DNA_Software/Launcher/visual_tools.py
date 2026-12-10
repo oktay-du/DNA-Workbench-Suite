@@ -1225,12 +1225,7 @@ def serve(handler, head=False):
                 last = min(last, int(match[2])) if match[2] else last
             else:
                 first = max(0, size - int(match[2]))
-            if first >= size or first > last:
-                handler.send_response(416)
-                handler.send_header("Content-Range", "bytes */" + str(size))
-                handler.end_headers()
-                return True
-            code = 206
+            code = 416 if first >= size or first > last else 206
         handler.send_response(code)
         content_type = (
             ASSET_CONTENT_TYPES.get(p.suffix.lower())
@@ -1243,7 +1238,9 @@ def serve(handler, head=False):
             or mimetypes.guess_type(p.name)[0]
             or "application/octet-stream",
         )
-        handler.send_header("Content-Length", str(max(0, last - first + 1)))
+        handler.send_header(
+            "Content-Length", "0" if code == 416 else str(max(0, last - first + 1))
+        )
         handler.send_header("Accept-Ranges", "bytes")
         handler.send_header("Cache-Control", "no-store")
         handler.send_header("X-Content-Type-Options", "nosniff")
@@ -1278,8 +1275,10 @@ def serve(handler, head=False):
             )
         if code == 206:
             handler.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        elif code == 416:
+            handler.send_header("Content-Range", f"bytes */{size}")
         handler.end_headers()
-        if not head:
+        if not head and code != 416:
             serving_body = True
             stream.seek(first)
             remaining = last - first + 1

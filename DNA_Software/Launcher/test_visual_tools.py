@@ -714,6 +714,26 @@ class VisualToolTests(unittest.TestCase):
                 ) as r:
                     self.assertEqual(r.headers["Content-Length"], "10")
                     self.assertEqual(r.read(), b"")
+                with self.assertRaises(urllib.error.HTTPError) as unavailable:
+                    urllib.request.urlopen(
+                        urllib.request.Request(
+                            url,
+                            headers={
+                                "Origin": "https://dna-assets.local",
+                                "Range": "bytes=10-20",
+                            },
+                        ),
+                        timeout=10,
+                    )
+                with unavailable.exception as response:
+                    self.assertEqual(response.code, 416)
+                    self.assertEqual(response.headers["Content-Length"], "0")
+                    self.assertEqual(response.headers["Content-Range"], "bytes */10")
+                    self.assertEqual(
+                        response.headers["Access-Control-Allow-Origin"],
+                        "https://dna-assets.local",
+                    )
+                    self.assertEqual(response.read(), b"")
                 for suffix in ["../manifest.json", "/arbitrary"]:
                     with self.assertRaises(urllib.error.HTTPError):
                         urllib.request.urlopen(url + suffix, timeout=10)
