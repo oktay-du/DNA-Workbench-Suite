@@ -807,7 +807,7 @@
     },
     {
       "path": "DNA_Software/Launcher/durable_store.py",
-      "sha256": "5bc99800139d7b242b361f27915e31da2270d000ab641f850797fa5d90006579"
+      "sha256": "5a015c4dbec92fe3cea2a49d4d9a11273192140eedd8fb4fbf27a34d9d8001cd"
     },
     {
       "path": "DNA_Software/Launcher/test_research_explorer.py",
@@ -815,7 +815,7 @@
     },
     {
       "path": "DNA_Software/Launcher/test_durable_store.py",
-      "sha256": "ae018004eb5998ab84b983b143a48567e467c917892a5b813b95ecc4340ef877"
+      "sha256": "261ca7b5332be833d34e58f92f35f693f3a98f8586a298be64838a354096787e"
     },
     {
       "path": "DNA_Software/Launcher/research-projects.json",
@@ -843,7 +843,7 @@
     },
     {
       "path": "DNA_Software/Launcher/profile_transfer.py",
-      "sha256": "42d3ad1ae84e5ed7e33e8af0ee969e8cb6bf37e70d0effd864fcad9a0bc8aedd"
+      "sha256": "c29f1270b707bb5c996c2324a758aefc10bfcbaac5be4c5344aa984fb367f050"
     },
     {
       "path": "DNA_Software/Launcher/profile_documents.py",
