@@ -1659,11 +1659,12 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "9d39b76171cca14238dddfc11a26d7cb58d8bd64e6881ff7884a44749f21e460",
-      "file_sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed",
-      "reason": "Rebasing compares remembered root prefixes on path boundaries and maps only known suite directories. It rejects parent segments and returns a string; these locations do not open a file from the rebased value.",
+      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "reason": "The metadata filename is fixed under the workspace and read with a byte limit. A symbolic-link metadata file is ignored. The record supplies only old drive aliases and does not choose file reads.",
       "tests": [
-        "test_security_boundaries",
-        "test_suite_api"
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
       ]
     },
     {
@@ -1682,11 +1683,12 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "658c427964382d720cbdd00f069b67c47257a99a0f1d04d312165ed6f719463c",
-      "file_sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed",
-      "reason": "Rebasing compares remembered root prefixes on path boundaries and maps only known suite directories. It rejects parent segments and returns a string; these locations do not open a file from the rebased value.",
+      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "reason": "Portable rebasing maps a previous workspace prefix into a finite set of existing managed directory names and refuses parent segments. This produces a path string without opening any resource.",
       "tests": [
-        "test_security_boundaries",
-        "test_suite_api"
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
       ]
     },
     {
@@ -5296,11 +5298,12 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0c2051824e2f8fcff7f7d1bcca3e0615673296ad1daf521fe6f43fadfd1cfd3b",
-      "file_sha256": "7763f3c24f482a3038d92b2d675fba7127b3eb5522515be8ad73816af84026ed",
-      "reason": "Rebasing compares remembered root prefixes on path boundaries and maps only known suite directories. It rejects parent segments and returns a string; these locations do not open a file from the rebased value.",
+      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "reason": "The caller-supplied workspace root is used to compute a lexical prefix. This expression does not open a file; current and remembered roots are handled on path component boundaries.",
       "tests": [
-        "test_security_boundaries",
-        "test_suite_api"
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
       ]
     },
     {
@@ -6745,6 +6748,19 @@
       "reason": "The explicit Linux installation starts the system Bash executable, or the OS-resolved WSL wrapper with /bin/bash. The recipe is emitted to a new exclusive file from the registered installation steps before invocation.",
       "tests": [
         "test_on_demand"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/portable_paths.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2f859c80af111e1f658bd3d800ccca0ec0b7afc8a08db44dc7f8cb2a77070bc4",
+      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "reason": "A former reference prefix must use the exact same directory suffix as the current store. The remainder rejects empty, dot, parent and colon segments, and is rebased only to the managed References folder. Content access still uses the normal storage boundary.",
+      "tests": [
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
       ]
     }
   ]
