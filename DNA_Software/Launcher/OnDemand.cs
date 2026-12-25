@@ -13,19 +13,7 @@ namespace DnaWorkbench
     {
         async Task<Dictionary<string, object>> DemandAction(string action, params string[] values)
         {
-            var si = new ProcessStartInfo(python, Quote(Path.Combine(appdir, "on_demand.py")) + " " + action + " " + String.Join(" ", values.Select(Quote))) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
-            si.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-            using (var p = Process.Start(si))
-            {
-                var output = p.StandardOutput.ReadToEndAsync();
-                var error = p.StandardError.ReadToEndAsync();
-                await Task.Run(() => p.WaitForExit());
-                string text = await output;
-                string err = await error;
-                if (p.ExitCode != 0)
-                    throw new InvalidOperationException(text + err);
-                return json.Deserialize<Dictionary<string, object>>(text);
-            }
+            return await RunPythonJson("on_demand.py", action, values);
         }
         async Task<bool> EnsureRequirements(TaskInfo task, bool force)
         {

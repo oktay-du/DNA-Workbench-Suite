@@ -803,10 +803,12 @@ def _write_variant_index(db, path, fid, build, log, cancel):
     if batch:
         db.executemany("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", batch)
     current = path.stat()
-    if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+    before_ctime = before.st_ctime_ns if os.name == "nt" else 0
+    current_ctime = current.st_ctime_ns if os.name == "nt" else 0
+    if (before.st_size, before.st_mtime_ns, before_ctime) != (
         current.st_size,
         current.st_mtime_ns,
-        current.st_ctime_ns,
+        current_ctime,
     ):
         raise ValueError(
             "VCF changed while indexing; restart after the file is stable."

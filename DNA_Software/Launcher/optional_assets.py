@@ -142,7 +142,8 @@ def stage(args):
 
 
 def _file_state(info):
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    ctime_ns = info.st_ctime_ns if os.name == "nt" else 0
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, ctime_ns
 
 
 def _stage_file(mode, row, src, before, digest, dest):

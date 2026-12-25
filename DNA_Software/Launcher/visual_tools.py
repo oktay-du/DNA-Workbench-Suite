@@ -319,7 +319,8 @@ def _visual_archive(item, tool):
 
     def identity(path):
         info = path.stat()
-        return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+        ctime_ns = info.st_ctime_ns if os.name == "nt" else 0
+        return info.st_ino, info.st_size, info.st_mtime_ns, ctime_ns
 
     with archive_lock(destination):
         previous = None

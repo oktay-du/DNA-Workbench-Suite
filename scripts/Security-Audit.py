@@ -3,6 +3,7 @@
 from pathlib import Path
 import argparse
 import collections
+import datetime
 import hashlib
 import importlib.metadata
 import json
@@ -15,6 +16,68 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def write(path, value):
     path.write_text(json.dumps(value, indent=2), encoding="utf-8")
+
+
+def vulnerability_exception(package, version, vulnerability, exceptions, today=None):
+    """Return the reviewed exception covering this exact advisory pin, if any.
+
+    An exception covers one advisory, package and pinned version and must
+    carry a reason, supporting tests and an expiry date. A matching but
+    expired or incomplete exception is an error, never a silent pass.
+    """
+    today = today or datetime.date.today()
+    identifiers = {vulnerability["id"], *vulnerability.get("aliases", [])}
+    for row in exceptions:
+        if row.get("package", "").lower() != package.lower():
+            continue
+        if version not in row.get("versions", []):
+            continue
+        if not identifiers.intersection({row.get("id"), *row.get("aliases", [])}):
+            continue
+        if not row.get("reason") or not row.get("tests") or not row.get("expires"):
+            raise ValueError(
+                "Incomplete vulnerability exception for " + vulnerability["id"]
+            )
+        if datetime.date.fromisoformat(row["expires"]) < today:
+            raise ValueError(
+                "Expired vulnerability exception for "
+                + vulnerability["id"]
+                + " (expired "
+                + row["expires"]
+                + "); update the pin or re-review the exception"
+            )
+        return row
+    return None
+
+
+def load_vulnerability_exceptions(today=None):
+    """Load reviewed exceptions, rejecting expired or incomplete entries."""
+    today = today or datetime.date.today()
+    ledger = ROOT / "security/ReviewedVulnerabilities.json"
+    if not ledger.is_file():
+        return []
+    exceptions = json.loads(ledger.read_text(encoding="utf-8"))["exceptions"]
+    for row in exceptions:
+        if (
+            not row.get("id")
+            or not row.get("package")
+            or not row.get("versions")
+            or not row.get("reason")
+            or not row.get("tests")
+            or not row.get("expires")
+        ):
+            raise ValueError(
+                "Incomplete vulnerability exception: " + str(row.get("id"))
+            )
+        if datetime.date.fromisoformat(row["expires"]) < today:
+            raise ValueError(
+                "Expired vulnerability exception for "
+                + row["id"]
+                + " (expired "
+                + row["expires"]
+                + "); update the pin or re-review the exception"
+            )
+    return exceptions
 
 
 def review_identity(issue):
@@ -274,6 +337,12 @@ def main():
             row["tool"] + "/" + row["review"] for row in pending_reviews
         )
     )
+    try:
+        vulnerability_exceptions = load_vulnerability_exceptions()
+    except ValueError as error:
+        summary["errors"].append(str(error))
+        vulnerability_exceptions = []
+    summary["reviewed_vulnerabilities"] = []
     requirements = [
         ROOT / "requirements-dev.txt",
         ROOT / "requirements-desktop.txt",
@@ -314,13 +383,41 @@ def main():
             "Unaudited package: " + item["name"] + " / " + item["skip_reason"]
             for item in skipped
         )
+        unreviewed = 0
+        reviewed_here = []
+        for item in data["dependencies"]:
+            for vulnerability in item.get("vulns", []):
+                try:
+                    exception = vulnerability_exception(
+                        item["name"],
+                        item["version"],
+                        vulnerability,
+                        vulnerability_exceptions,
+                    )
+                except ValueError as error:
+                    summary["errors"].append(str(error))
+                    exception = None
+                if exception:
+                    reviewed_here.append(
+                        {
+                            "id": vulnerability["id"],
+                            "package": item["name"],
+                            "version": item["version"],
+                            "expires": exception["expires"],
+                        }
+                    )
+                else:
+                    unreviewed += 1
+        summary["reviewed_vulnerabilities"].extend(
+            {**row, "requirements": requirement.relative_to(ROOT).as_posix()}
+            for row in reviewed_here
+        )
         summary["dependency_reports"].append(
             {
                 "requirements": requirement.relative_to(ROOT).as_posix(),
                 "report": target.name,
-                "vulnerabilities": sum(
-                    len(item.get("vulns", [])) for item in data["dependencies"]
-                ),
+                "vulnerabilities": unreviewed,
+                "reviewed_vulnerabilities": len(reviewed_here),
                 "packages": len(data["dependencies"]),
             }
         )

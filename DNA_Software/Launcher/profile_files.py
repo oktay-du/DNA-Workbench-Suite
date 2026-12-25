@@ -58,9 +58,13 @@ def stat(path):
         "available": True,
         "bytes": s.st_size,
         "mtime_ns": s.st_mtime_ns,
-        "file_created": datetime.datetime.fromtimestamp(
-            getattr(s, "st_birthtime", s.st_ctime), datetime.timezone.utc
-        ).isoformat(),
+        "file_created": (
+            datetime.datetime.fromtimestamp(
+                getattr(s, "st_birthtime", s.st_ctime), datetime.timezone.utc
+            ).isoformat()
+            if os.name == "nt" or hasattr(s, "st_birthtime")
+            else ""
+        ),
     }
 
 

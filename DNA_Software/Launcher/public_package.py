@@ -663,6 +663,7 @@ def package():
         "scripts/Security-Audit.py",
         "scripts/Check-Upstream.py",
         "security/ReviewedFindings.json",
+        "security/ReviewedVulnerabilities.json",
         "security/runtime-audit-1.0.10.json",
         "security/runtime-audit-1.0.11.json",
         "security/upstream-audit-1.0.11.json",

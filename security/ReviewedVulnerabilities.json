@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "policy": "Time-limited, reviewed dependency vulnerability exceptions. An exception covers exactly one advisory, package and pinned version, requires a reason and supporting tests, and fails the audit once expired. Remove the exception and update the pin as soon as a fixed release is available.",
+  "exceptions": [
+    {
+      "id": "CVE-2026-137940",
+      "aliases": [
+        "GHSA-rr9w-vmjp-9cg9"
+      ],
+      "package": "pillow",
+      "versions": [
+        "13.0.0"
+      ],
+      "reason": "ImageMath integer divide/modulo can crash on INT32_MIN / -1 in a crafted mode-I image. No fixed Pillow release is published yet (fix announced for 13.1.0); the suite's own code imports PIL.Image only and never uses ImageMath, so the vulnerable operation is not reachable from suite code. Optional third-party tools that bundle Pillow keep their own exposure and are not certified by this exception.",
+      "tests": [
+        "test_security_boundaries.VulnerabilityExceptionTests.test_suite_code_does_not_use_imagemath",
+        "test_security_boundaries.VulnerabilityExceptionTests.test_exception_matches_exact_advisory_package_and_version",
+        "test_security_boundaries.VulnerabilityExceptionTests.test_exception_expires"
+      ],
+      "expires": "2027-02-01"
+    }
+  ]
+}
