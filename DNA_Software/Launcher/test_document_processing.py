@@ -1,4 +1,4 @@
-import unittest, tempfile, contextlib
+import os, unittest, tempfile, contextlib
 from pathlib import Path
 from unittest.mock import patch
 import family, source_store, suite_api, profile_documents, document_processing, command_bus
@@ -335,6 +335,42 @@ class DocumentProcessingTests(unittest.TestCase):
             }
             <= ids
         )
+
+
+class FileStampTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "POSIX inode change time semantics")
+    def test_access_time_update_is_not_a_document_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic.txt"
+            path.write_text("synthetic", encoding="utf-8")
+            before = profile_documents.file_stamp(path)
+            state = path.stat()
+            # Touching only the access time bumps the POSIX inode change
+            # time without changing size, content or modification time.
+            os.utime(path, ns=(state.st_atime_ns + 1_000_000_000, state.st_mtime_ns))
+            self.assertEqual(profile_documents.file_stamp(path), before)
+
+    @unittest.skipIf(os.name == "nt", "POSIX inode change time semantics")
+    def test_other_module_stamps_ignore_access_time_updates(self):
+        import cram_reference, local_ai, optional_assets, result_cache
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic.bin"
+            path.write_bytes(b"synthetic" * 200_000)
+            helpers = (
+                cram_reference._stamp,
+                local_ai._revision,
+                optional_assets._file_state,
+                result_cache._stamp,
+            )
+            before = [helper(path.stat()) for helper in helpers]
+            revision_before = result_cache._file_state(path)["revision"]
+            state = path.stat()
+            os.utime(path, ns=(state.st_atime_ns + 1_000_000_000, state.st_mtime_ns))
+            self.assertEqual([helper(path.stat()) for helper in helpers], before)
+            self.assertEqual(
+                result_cache._file_state(path)["revision"], revision_before
+            )
 
 
 if __name__ == "__main__":

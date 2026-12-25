@@ -27,7 +27,8 @@ def eligible(task):
 
 
 def _stamp(metadata):
-    return metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns, metadata.st_ino
+    ctime_ns = metadata.st_ctime_ns if os.name == "nt" else 0
+    return metadata.st_size, metadata.st_mtime_ns, ctime_ns, metadata.st_ino
 
 
 def _file_state(path, hashes=None):
@@ -50,7 +51,8 @@ def _file_state(path, hashes=None):
         if hashes is not None and identity is not None:
             hashes[identity] = data["sha256"]
     else:
-        data["revision"] = [before.st_dev, before.st_ino, before.st_ctime_ns]
+        ctime_ns = before.st_ctime_ns if os.name == "nt" else 0
+        data["revision"] = [before.st_dev, before.st_ino, ctime_ns]
     return data
 
 

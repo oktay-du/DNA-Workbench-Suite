@@ -111,7 +111,8 @@ def remembered_roots(root=ROOT):
     def stamp(path):
         try:
             info = path.stat()
-            return (info.st_mtime_ns, info.st_ctime_ns, info.st_size, info.st_ino)
+            ctime_ns = info.st_ctime_ns if os.name == "nt" else 0
+            return (info.st_mtime_ns, ctime_ns, info.st_size, info.st_ino)
         except OSError:
             return None
 
@@ -191,7 +192,8 @@ def rebase(value, root=ROOT, aliases=None):
             settings = root / "DNA_Software/UserData/Launcher/reference-location.json"
             try:
                 info = settings.stat(follow_symlinks=False)
-                stamp = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                ctime_ns = info.st_ctime_ns if os.name == "nt" else 0
+                stamp = (info.st_ino, info.st_size, info.st_mtime_ns, ctime_ns)
                 previous_references = (
                     () if settings.is_symlink() else _reference_targets(settings, stamp)
                 )

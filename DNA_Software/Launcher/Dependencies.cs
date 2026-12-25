@@ -11,9 +11,9 @@ namespace DnaWorkbench
 {
     public partial class Workbench
     {
-        async Task<Dictionary<string, object>> DependencyAction(string action, IEnumerable<string> ids)
+        async Task<Dictionary<string, object>> RunPythonJson(string script, string action, IEnumerable<string> values)
         {
-            var args = Quote(Path.Combine(appdir, "dependency_manager.py")) + " " + action + " " + String.Join(" ", ids.Select(Quote));
+            var args = Quote(Path.Combine(appdir, script)) + " " + action + " " + String.Join(" ", values.Select(Quote));
             var si = new ProcessStartInfo(python, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
             si.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
             using (var p = Process.Start(si))
@@ -25,12 +25,16 @@ namespace DnaWorkbench
                 string err = await error;
                 if (p.ExitCode != 0)
                     throw new InvalidOperationException(text + err);
-                var result = json.Deserialize<Dictionary<string, object>>(text);
-                object errorValue;
-                if (result.TryGetValue("error", out errorValue))
-                    throw new InvalidOperationException(Convert.ToString(errorValue, System.Globalization.CultureInfo.InvariantCulture));
-                return result;
+                return json.Deserialize<Dictionary<string, object>>(text);
             }
+        }
+        async Task<Dictionary<string, object>> DependencyAction(string action, IEnumerable<string> ids)
+        {
+            var result = await RunPythonJson("dependency_manager.py", action, ids);
+            object errorValue;
+            if (result.TryGetValue("error", out errorValue))
+                throw new InvalidOperationException(Convert.ToString(errorValue, System.Globalization.CultureInfo.InvariantCulture));
+            return result;
         }
         void ShowDependencies()
         {

@@ -2,7 +2,7 @@ import security_paths
 
 """Local, page-cited document retrieval. Extracted reports are unreviewed evidence."""
 from pathlib import Path
-import contextlib, hashlib, re, shutil, uuid, datetime, collections, heapq, stat
+import contextlib, hashlib, os, re, shutil, uuid, datetime, collections, heapq, stat
 import family, source_store, profile_identity, portable_paths
 import portable_json as json
 
@@ -144,7 +144,12 @@ def file_stamp(path):
     state = path.stat(follow_symlinks=False)
     if not stat.S_ISREG(state.st_mode):
         raise ValueError("Document file not found or not a regular file")
-    return state.st_size, state.st_mtime_ns, state.st_ctime_ns, state.st_ino
+    # On POSIX, st_ctime is the inode change time: merely reading a fresh
+    # file can update its access time and thereby bump st_ctime, which must
+    # not look like a content change. On Windows it is the creation time and
+    # stays stable, so keep it there as an identity signal.
+    ctime_ns = state.st_ctime_ns if os.name == "nt" else 0
+    return state.st_size, state.st_mtime_ns, ctime_ns, state.st_ino
 
 
 def _extract_pages(dest):

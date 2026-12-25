@@ -1,7 +1,7 @@
 """Connect to the existing local suite, without proxies, redirects or tokens in output."""
 
 from pathlib import Path
-import http.client, urllib.parse
+import http.client, os, urllib.parse
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -171,7 +171,7 @@ class SessionClient:
                 state.st_ino,
                 state.st_size,
                 state.st_mtime_ns,
-                state.st_ctime_ns,
+                state.st_ctime_ns if os.name == "nt" else 0,
             )
         except OSError:
             stamp = None

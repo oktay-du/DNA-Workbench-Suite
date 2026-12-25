@@ -506,7 +506,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "B608",
       "code_sha256": "932694034666366ab9a12d1bcffec7b327b82ef6b7c7db16dd7c59a1927949cb",
-      "file_sha256": "6270e6b6da8e2699e2a9a4205c0b85aa3148716c694de490a334b642f078a7c9",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "SQL values are parameter-bound. Dynamic identifiers pass security_sql.identifier or come from a fixed local table/suffix list, not supplied SQL. Backup databases are copied into an expected schema with triggers excluded.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_sql_identifiers_cannot_insert_clauses",
@@ -519,7 +519,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "B608",
       "code_sha256": "1156aa0beb1eed06592a430a21d8e56c9116f842aa5d7372deb2c14d122eaccd",
-      "file_sha256": "6270e6b6da8e2699e2a9a4205c0b85aa3148716c694de490a334b642f078a7c9",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "SQL values are parameter-bound. Dynamic identifiers pass security_sql.identifier or come from a fixed local table/suffix list, not supplied SQL. Backup databases are copied into an expected schema with triggers excluded.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_sql_identifiers_cannot_insert_clauses",
@@ -532,7 +532,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "B608",
       "code_sha256": "e57222f23c966f982097dd46b18bef134d88595433796f8a57174d3e4f631463",
-      "file_sha256": "6270e6b6da8e2699e2a9a4205c0b85aa3148716c694de490a334b642f078a7c9",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "SQL values are parameter-bound. Dynamic identifiers pass security_sql.identifier or come from a fixed local table/suffix list, not supplied SQL. Backup databases are copied into an expected schema with triggers excluded.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_sql_identifiers_cannot_insert_clauses",
@@ -684,7 +684,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "B603",
       "code_sha256": "915def17b756a84cd7a9d7bf938818eefb4ac4d339aec106cf58066b83a767df",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -709,7 +709,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "B603",
       "code_sha256": "6530abfd3bfcbda54c4125c70f9bf2c52c6e81023ae87fbe4a55c6ad63b440e7",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -734,7 +734,7 @@
       "path": "scripts/Security-Audit.py",
       "rule": "B404",
       "code_sha256": "455625c54d4f926809e4ee340dba3cec39563d4ff276160394dc7ba4feba727f",
-      "file_sha256": "357b2b74e32c4b78f1401c6e6d37e0366b29688411f2c184a8aac42b15ddfe9d",
+      "file_sha256": "51fee30008071449823c962ac5793867d1fb1b1a7e042ac41875ec84cb6beb1e",
       "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
       "tests": [
         "scripts/Security-Audit.py"
@@ -774,7 +774,7 @@
       "path": "scripts/Security-Audit.py",
       "rule": "B603",
       "code_sha256": "3abd31089406041e07d05220ddd60053c4468891e044cc7672a29ecd5457de6c",
-      "file_sha256": "357b2b74e32c4b78f1401c6e6d37e0366b29688411f2c184a8aac42b15ddfe9d",
+      "file_sha256": "51fee30008071449823c962ac5793867d1fb1b1a7e042ac41875ec84cb6beb1e",
       "reason": "The operator supplies the scanner executable; CI verifies its package pin. Calls use fixed scanner flags and file arguments selected by the audit, with no shell.",
       "tests": [
         "scripts/Security-Audit.py"
@@ -915,7 +915,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "3b5fc06faff76d9533eb64b3a2bc7cd32c3e6442dcaed9b76c593cff0d1c8026",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -939,7 +939,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "b3dbc07de3b53352a0c6620b7634d4a49b384e1c5f090c5c3cb17dd01a968b77",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -1659,7 +1659,7 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "9d39b76171cca14238dddfc11a26d7cb58d8bd64e6881ff7884a44749f21e460",
-      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "file_sha256": "eda71d8e31b03c75b0f41e9fb757fe438b8cf25c3b099699529ee57daf57d504",
       "reason": "The metadata filename is fixed under the workspace and read with a byte limit. A symbolic-link metadata file is ignored. The record supplies only old drive aliases and does not choose file reads.",
       "tests": [
         "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
@@ -1683,7 +1683,7 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "658c427964382d720cbdd00f069b67c47257a99a0f1d04d312165ed6f719463c",
-      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "file_sha256": "eda71d8e31b03c75b0f41e9fb757fe438b8cf25c3b099699529ee57daf57d504",
       "reason": "Portable rebasing maps a previous workspace prefix into a finite set of existing managed directory names and refuses parent segments. This produces a path string without opening any resource.",
       "tests": [
         "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
@@ -1696,7 +1696,7 @@
       "path": "DNA_Software/Launcher/profile_documents.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "5ff7d83fad0c351611f7595db11e7bd4a9e1833f83e73baf8a78528fcb1013e0",
-      "file_sha256": "c810d1c205c23fb5d6d040b9466237482679188900c9a64668c1807a41a2349b",
+      "file_sha256": "0563e6d2427988e41484287909fb72c87a9247560054e14235cdb0eb99b0e59c",
       "reason": "The helper calculates SHA-256 from the selected or indexed document. Importers validate a regular local path and restore checks document references against the backup manifest.",
       "tests": [
         "test_document_processing"
@@ -1718,7 +1718,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "18629e206806c9bc1eb7205a14315d7f48fbe8d017649f8ee4631bc9780565e0",
-      "file_sha256": "da67e69ec0a4cb3d4c0a942a2a2eac69f993dda4cc9a7e4a67dd2a29e4a96e5a",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "The explicitly confirmed profile mutation scopes source paths to profile-owned files and validates generated move destinations. Rollback restores exact pre-move JSON bytes using the paths recorded by the operation.",
       "tests": [
         "test_profile_files"
@@ -1729,7 +1729,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0966007d568cb8f484d2680a57bd7cd24fd81cc1296b7ac889880bfeef324386",
-      "file_sha256": "da67e69ec0a4cb3d4c0a942a2a2eac69f993dda4cc9a7e4a67dd2a29e4a96e5a",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "The explicitly confirmed profile mutation scopes source paths to profile-owned files and validates generated move destinations. Rollback restores exact pre-move JSON bytes using the paths recorded by the operation.",
       "tests": [
         "test_profile_files"
@@ -2392,7 +2392,7 @@
       "path": "DNA_Software/Launcher/source_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "cfc9645d8f7f022911e8ca2ab92a76423da77dc408fd72eaa13fa79953e25ee5",
-      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "file_sha256": "dd3fcc69229206b43a621ef371ceb410a25bafb771f12db26fd245a2477a7614",
       "reason": "The selected source is validated as a local file. Its basename is numbered within a unique import directory under the selected profile, with a containment check on the provider and batch path. Temporary copies use exclusive creation and are checked against the source SHA-256.",
       "tests": [
         "test_security_boundaries",
@@ -2405,7 +2405,7 @@
       "path": "DNA_Software/Launcher/source_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "f0d1ab72ace57994d9f8d901f5b7f3f4e4a6bf7451a4861bfc14cf29f1a17ed0",
-      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "file_sha256": "dd3fcc69229206b43a621ef371ceb410a25bafb771f12db26fd245a2477a7614",
       "reason": "The selected source is validated as a local file. Its basename is numbered within a unique import directory under the selected profile, with a containment check on the provider and batch path. Temporary copies use exclusive creation and are checked against the source SHA-256.",
       "tests": [
         "test_security_boundaries",
@@ -2429,7 +2429,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "10153b6921720a122e11cf34c1f7f18833e067a3d4c317910b30649b6573a434",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The viewer package or interpreter configuration is contained under the managed installation. Download publication follows digest validation and config repair uses an exclusive sibling temporary file.",
       "tests": [
         "test_visual_tools"
@@ -2545,7 +2545,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_using_user_input",
       "code_sha256": "b702278cd6ea6860a9afce815158e0a203e51d93076b86ad8220bed383e0dd03",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "This is the local maintenance CLI. Its explicit preparation input is JSON, while install resolves the tool through the finite catalog.",
       "tests": [
         "test_visual_tools"
@@ -2954,7 +2954,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "372fd4d7a69569ddc56a4d7fda66de11f2161a1c1fd66dfc9aae66515b31831f",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The directory is either the parent of the contained registry cache path or the asset-specific staging folder already resolved by plan. A download URL or response cannot supply a destination.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -2966,7 +2966,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "fec44dd5e569f4ebadb8772cba0ce49751538e14a7c99281d4acb4f17df29233",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The download temporary file has an internally generated UUID name under the resolved cache/staging folder. Exclusive creation avoids overwriting an existing entry.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -2990,7 +2990,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "49d86893f5ee26c9555b88bb78a955c3de2671f50492dc9bf5d4b82677f8746f",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The destination was selected only from contained catalog paths. If another writer already published it, the read compares bytes by SHA-256 and leaves a different file in place.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -3002,7 +3002,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "95ed07ded4efd91ae174cf0462fd133508335505735ad58cc33d9fd04186736b",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The finally block cleans up the unique UUID-named temporary file in the resolved managed directory. No request argument is passed to unlink.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -3014,7 +3014,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "e056cda6bca54d3c1448ff1c16ebff2bd21e9674233dfe67f5f91bce44f781c2",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "MD5 is enabled only for legacy transfer checks declared by the registry and is explicitly marked usedforsecurity=False. A pinned SHA-256 is required for the active cache. Other downloads stay in manual staging.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -3026,7 +3026,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "43c5bb7d7c59e1f8cd9b8ca92b97b433c7cf22e502889af4816e812924a35f06",
-      "file_sha256": "871b00f755d5d2ebbb44675a1378136a7bafc503bbd6c6eef0b75550950630ad",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "Updating the optional publisher MD5 is a legacy transfer check only. SHA-256 is computed independently for every download. Files without a pinned SHA-256 are stored for manual review.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -3073,7 +3073,7 @@
       "path": "DNA_Software/Launcher/local_ai.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "318baa18f4a6dc927a9aa1de5622f9e7217cb3c5da04c3820ee2068ad22a5d34",
-      "file_sha256": "1d4466c243598875e4073bfeb8f9b63bccb93912f8e754d84fd8cde65d8e2868",
+      "file_sha256": "1fc246f0bf4c232dee2ab26ccc661e2ce916321d5822177879cb1fbfffbb9448",
       "reason": "Start uses the installed local inference executable, pinned model and internal runtime/device settings. Prompts are sent later to the loopback API and never enter the process command.",
       "tests": [
         "test_hardware"
@@ -3264,7 +3264,7 @@
       "path": "DNA_Software/Launcher/local_ai.py",
       "rule": "B603",
       "code_sha256": "2b1d0d80ad9afd90f7f8c93f35cee9f9494d14dd693de89b47005218d99f5ed1",
-      "file_sha256": "1d4466c243598875e4073bfeb8f9b63bccb93912f8e754d84fd8cde65d8e2868",
+      "file_sha256": "1fc246f0bf4c232dee2ab26ccc661e2ce916321d5822177879cb1fbfffbb9448",
       "reason": "Start uses the installed local inference executable, pinned model and internal runtime/device settings. Prompts are sent later to the loopback API and never enter the process command.",
       "tests": [
         "test_hardware"
@@ -3725,7 +3725,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "372fd4d7a69569ddc56a4d7fda66de11f2161a1c1fd66dfc9aae66515b31831f",
-      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The catalog plan confines the staging/cache folder and expected filename. Temporary data uses an exclusive UUID filename; competing publications are compared by SHA-256. Cleanup targets the generated temporary file.",
       "tests": [
         "test_optional_assets"
@@ -3736,7 +3736,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "fec44dd5e569f4ebadb8772cba0ce49751538e14a7c99281d4acb4f17df29233",
-      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The catalog plan confines the staging/cache folder and expected filename. Temporary data uses an exclusive UUID filename; competing publications are compared by SHA-256. Cleanup targets the generated temporary file.",
       "tests": [
         "test_optional_assets"
@@ -3760,7 +3760,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "49d86893f5ee26c9555b88bb78a955c3de2671f50492dc9bf5d4b82677f8746f",
-      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The catalog plan confines the staging/cache folder and expected filename. Temporary data uses an exclusive UUID filename; competing publications are compared by SHA-256. Cleanup targets the generated temporary file.",
       "tests": [
         "test_optional_assets"
@@ -3771,7 +3771,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "95ed07ded4efd91ae174cf0462fd133508335505735ad58cc33d9fd04186736b",
-      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "The catalog plan confines the staging/cache folder and expected filename. Temporary data uses an exclusive UUID filename; competing publications are compared by SHA-256. Cleanup targets the generated temporary file.",
       "tests": [
         "test_optional_assets"
@@ -3804,7 +3804,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "e056cda6bca54d3c1448ff1c16ebff2bd21e9674233dfe67f5f91bce44f781c2",
-      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "An upstream MD5 is an additional transfer check for a provider asset without pinned SHA-256. That path writes a manual staging receipt and records a SHA-256 of the bytes. It neither installs nor executes the asset.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -3815,7 +3815,7 @@
       "path": "DNA_Software/Launcher/optional_assets.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "43c5bb7d7c59e1f8cd9b8ca92b97b433c7cf22e502889af4816e812924a35f06",
-      "file_sha256": "534137220bb629cb946966ac822d0482f1c334bf326ad5611e21cb3f6db50942",
+      "file_sha256": "03f59972cd5c3e51bcd11e85a7b02add743d9898e3905599410468369881d258",
       "reason": "An upstream MD5 is an additional transfer check for a provider asset without pinned SHA-256. That path writes a manual staging receipt and records a SHA-256 of the bytes. It neither installs nor executes the asset.",
       "tests": [
         "test_optional_assets.AssetTests.test_download_checks_hash_and_routes_unpinned_bytes_to_manual_staging"
@@ -4522,7 +4522,7 @@
       "path": "scripts/Security-Audit.py",
       "rule": "B603",
       "code_sha256": "839c456ed8e1091f7dd013352fed98abe436e0504bc9d714fb324b7747b72621",
-      "file_sha256": "357b2b74e32c4b78f1401c6e6d37e0366b29688411f2c184a8aac42b15ddfe9d",
+      "file_sha256": "51fee30008071449823c962ac5793867d1fb1b1a7e042ac41875ec84cb6beb1e",
       "reason": "The operator supplies the scanner executable; CI verifies its package pin. Calls use fixed scanner flags and file arguments selected by the audit, with no shell.",
       "tests": [
         "scripts/Security-Audit.py"
@@ -5176,7 +5176,7 @@
       "path": "scripts/Security-Audit.py",
       "rule": "B603",
       "code_sha256": "8872a53f7d62ebd267520571a0b0cf7323e3f9ecff6a4ea63518ef058636621e",
-      "file_sha256": "357b2b74e32c4b78f1401c6e6d37e0366b29688411f2c184a8aac42b15ddfe9d",
+      "file_sha256": "51fee30008071449823c962ac5793867d1fb1b1a7e042ac41875ec84cb6beb1e",
       "reason": "The operator supplies the scanner executable; CI verifies its package pin. Calls use fixed scanner flags and file arguments selected by the audit, with no shell.",
       "tests": [
         "scripts/Security-Audit.py"
@@ -5298,7 +5298,7 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "0c2051824e2f8fcff7f7d1bcca3e0615673296ad1daf521fe6f43fadfd1cfd3b",
-      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "file_sha256": "eda71d8e31b03c75b0f41e9fb757fe438b8cf25c3b099699529ee57daf57d504",
       "reason": "The caller-supplied workspace root is used to compute a lexical prefix. This expression does not open a file; current and remembered roots are handled on path component boundaries.",
       "tests": [
         "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
@@ -5533,7 +5533,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "B608",
       "code_sha256": "1156aa0beb1eed06592a430a21d8e56c9116f842aa5d7372deb2c14d122eaccd",
-      "file_sha256": "da67e69ec0a4cb3d4c0a942a2a2eac69f993dda4cc9a7e4a67dd2a29e4a96e5a",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "The query fragment is chosen between fixed literals or a fixed list of table identifiers validated and quoted by security_sql.identifier. Profile values are bound or the database is already selected by a managed profile path.",
       "tests": [
         "test_profile_files",
@@ -5546,7 +5546,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "B608",
       "code_sha256": "932694034666366ab9a12d1bcffec7b327b82ef6b7c7db16dd7c59a1927949cb",
-      "file_sha256": "da67e69ec0a4cb3d4c0a942a2a2eac69f993dda4cc9a7e4a67dd2a29e4a96e5a",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "The query fragment is chosen between fixed literals or a fixed list of table identifiers validated and quoted by security_sql.identifier. Profile values are bound or the database is already selected by a managed profile path.",
       "tests": [
         "test_profile_files",
@@ -5559,7 +5559,7 @@
       "path": "DNA_Software/Launcher/profile_files.py",
       "rule": "B608",
       "code_sha256": "e57222f23c966f982097dd46b18bef134d88595433796f8a57174d3e4f631463",
-      "file_sha256": "da67e69ec0a4cb3d4c0a942a2a2eac69f993dda4cc9a7e4a67dd2a29e4a96e5a",
+      "file_sha256": "9dac44edf124027bfbd58e3d2ee614f046ce13bfc09eb08dc17f671889331636",
       "reason": "The query fragment is chosen between fixed literals or a fixed list of table identifiers validated and quoted by security_sql.identifier. Profile values are bound or the database is already selected by a managed profile path.",
       "tests": [
         "test_profile_files",
@@ -5726,7 +5726,7 @@
       "path": "DNA_Software/Launcher/source_store.py",
       "rule": "B608",
       "code_sha256": "60bdbc3470c4723d8759d7e0402b94e66e446774c29e83590fef6745832f15ca",
-      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "file_sha256": "dd3fcc69229206b43a621ef371ceb410a25bafb771f12db26fd245a2477a7614",
       "reason": "The query only concatenates one of two fixed SQL fragments. Selected file IDs are serialized as a bound JSON parameter and are never inserted into SQL syntax.",
       "tests": [
         "test_source_listing.SourceListingTests.test_selected_sources_use_the_same_metadata_and_exclude_tombstones"
@@ -5784,7 +5784,7 @@
       "path": "DNA_Software/Launcher/cram_reference.py",
       "rule": "python_lang_weak_hash_crc32",
       "code_sha256": "c1956cd0dcb42e0c0ded78f1bb1fbbb4a2ae24dc414e0e7f8855552b9e420648",
-      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "file_sha256": "38a0de93733ce40f5001c7e742a40cea73ea4a66dfe029905ab4a9f6d21d5691",
       "reason": "The checksum is required by the CRAM/SAM format for header corruption detection or matching an explicitly selected FASTA to its contig. It is not artifact or publisher authentication.",
       "tests": [
         "test_cram_reference",
@@ -5796,7 +5796,7 @@
       "path": "DNA_Software/Launcher/cram_reference.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "cf4f8d11eb40c1b9ba4a6106cccab5d05f97ed9af61227b642ce89eca676ece1",
-      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "file_sha256": "38a0de93733ce40f5001c7e742a40cea73ea4a66dfe029905ab4a9f6d21d5691",
       "reason": "The checksum is required by the CRAM/SAM format for header corruption detection or matching an explicitly selected FASTA to its contig. It is not artifact or publisher authentication.",
       "tests": [
         "test_cram_reference",
@@ -5808,7 +5808,7 @@
       "path": "DNA_Software/Launcher/cram_reference.py",
       "rule": "python_lang_weak_hash_md5",
       "code_sha256": "f9833aa84446188b31863689103bd11d536fea2c4832c3ecff161fa5490c588b",
-      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "file_sha256": "38a0de93733ce40f5001c7e742a40cea73ea4a66dfe029905ab4a9f6d21d5691",
       "reason": "The checksum is required by the CRAM/SAM format for header corruption detection or matching an explicitly selected FASTA to its contig. It is not artifact or publisher authentication.",
       "tests": [
         "test_cram_reference",
@@ -5890,7 +5890,7 @@
       "path": "DNA_Software/Launcher/source_store.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "12a9e70d4b200dde4740660220dad75cc5ced7d75e2647cd9838dd4854b28991",
-      "file_sha256": "d1de9ef1f19c4404cc55e9901785cc056d33c65a5ff5ee28e8e06fd40403dc4e",
+      "file_sha256": "dd3fcc69229206b43a621ef371ceb410a25bafb771f12db26fd245a2477a7614",
       "reason": "The registry directory uses the strict profile identifier and managed Databases root. The database and each SQLite sidecar are validated by security_paths.contained.",
       "tests": [
         "test_security_boundaries",
@@ -6047,7 +6047,7 @@
       "path": "DNA_Software/Launcher/public_package.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "20f38676a40d2a4aa0d31acc878138e8a1a376854f2d13d6d26f2080745e261c",
-      "file_sha256": "5b4a5d3b16bc1615347589fd647d7e9ca089cd7b0ee2907bd9231f843d3759e6",
+      "file_sha256": "2b6a64201460a5596ec305a0db337cc65b8d92af90d53e0fd3b5af3351f2dd99",
       "reason": "The package destination is fixed under the workspace root. Each output name passes security_paths.contained against that directory before any parent creation or file copy.",
       "tests": [
         "test_dependencies.PackageTests"
@@ -6227,7 +6227,7 @@
       "path": "DNA_Software/Launcher/local_ai.py",
       "rule": "B404",
       "code_sha256": "4637f83894fd5ecc09b0af5794797ea8b4fe619967555ffeb578656f5046b430",
-      "file_sha256": "1d4466c243598875e4073bfeb8f9b63bccb93912f8e754d84fd8cde65d8e2868",
+      "file_sha256": "1fc246f0bf4c232dee2ab26ccc661e2ce916321d5822177879cb1fbfffbb9448",
       "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
       "tests": [
         "test_hardware"
@@ -6370,7 +6370,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "B404",
       "code_sha256": "cd6cf21177fd8d3fb3c09e23ce5ce2946523b6243eefcd93efe33644ff27175e",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
       "tests": [
         "test_visual_tools"
@@ -6381,7 +6381,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "B603",
       "code_sha256": "f0f826835869aabd0c4a81519d5e79cf32d5dac8ce993b3252a25c232b629ad4",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -6392,7 +6392,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "B603",
       "code_sha256": "991c9055965170435d851adfedadb88595881629d25af9fae35f579555f87d90",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -6458,7 +6458,7 @@
       "path": "DNA_Software/Launcher/cram_reference.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "06f73ce6dc4a3b512be7deb0d9b8a01c819cf9f71202f9abe1c08a7e5a04b1c7",
-      "file_sha256": "cfd33210582c84c47694c6af38dbb85a73d7383b2ab2c028232bd12add8ab296",
+      "file_sha256": "38a0de93733ce40f5001c7e742a40cea73ea4a66dfe029905ab4a9f6d21d5691",
       "reason": "The parser opens the already-selected regular local CRAM source for header inspection only. A record cannot select a destination.",
       "tests": [
         "test_visual_tools"
@@ -6623,7 +6623,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "e06a065e804bf2eef4375b697d7e5a74630e0abb31cffe51872693ea4e8078b1",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The viewer package or interpreter configuration is contained under the managed installation. Download publication follows digest validation and config repair uses an exclusive sibling temporary file.",
       "tests": [
         "test_visual_tools"
@@ -6634,7 +6634,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "37eba7c88552333cdb051815baf3f78bd77f410286d36584a930200843b1b097",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The viewer package or interpreter configuration is contained under the managed installation. Download publication follows digest validation and config repair uses an exclusive sibling temporary file.",
       "tests": [
         "test_visual_tools"
@@ -6645,7 +6645,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "8483f4fbd9a7eb2898c3fcf8552467a3a169f55f45bdf0d976bc4bebe28a2884",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The viewer package or interpreter configuration is contained under the managed installation. Download publication follows digest validation and config repair uses an exclusive sibling temporary file.",
       "tests": [
         "test_visual_tools"
@@ -6656,7 +6656,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "1d91521dac5b71467d13a1a4131fdfc56234c50abca623664feee4939ffd625e",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -6667,7 +6667,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "6d932ce206858b8d94bdd5550ac199ea8f1b820495c1cab76a8a22145e510318",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "These helpers read explicitly selected regular local tracks or reference sidecars. The served run must resolve to a checked file and is validated against its recorded revision before the response body.",
       "tests": [
         "test_visual_tools"
@@ -6678,7 +6678,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "f1fdbe76a84029d2f73d11dbf7476166b722d438c276facec3336d448d20534b",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "These helpers read explicitly selected regular local tracks or reference sidecars. The served run must resolve to a checked file and is validated against its recorded revision before the response body.",
       "tests": [
         "test_visual_tools"
@@ -6689,7 +6689,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "c2950336e3e810ed42e3ed38dd839c1c481bec2f6a14847b1b162925ba97e542",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "These helpers read explicitly selected regular local tracks or reference sidecars. The served run must resolve to a checked file and is validated against its recorded revision before the response body.",
       "tests": [
         "test_visual_tools"
@@ -6700,7 +6700,7 @@
       "path": "DNA_Software/Launcher/visual_tools.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "a05ff3c3e9a346932ec4830c5ddd7c3a050e60bf3a53b42dd98fe859161dab3a",
-      "file_sha256": "978d9f6aaf408ecb291c5a9b0b7d21ef196750e9afffcf94a5df234f6879f85c",
+      "file_sha256": "90634d7f950107b3ae11a7fe9a9ae3de5f1e93944c1aeac81ddaebad1246b1ed",
       "reason": "The tools come from the registry. The processes use the current or managed Python executable with explicit venv, pip, fixed package probe or fixed plot worker arguments. The plot specification is JSON.",
       "tests": [
         "test_visual_tools"
@@ -6755,7 +6755,7 @@
       "path": "DNA_Software/Launcher/portable_paths.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "2f859c80af111e1f658bd3d800ccca0ec0b7afc8a08db44dc7f8cb2a77070bc4",
-      "file_sha256": "7606d6c8ff59027eaf0d66bb54870a5c11d01839e523e14cd992813a178cc4e1",
+      "file_sha256": "eda71d8e31b03c75b0f41e9fb757fe438b8cf25c3b099699529ee57daf57d504",
       "reason": "A former reference prefix must use the exact same directory suffix as the current store. The remainder rejects empty, dot, parent and colon segments, and is rebased only to the managed References folder. Content access still uses the normal storage boundary.",
       "tests": [
         "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",

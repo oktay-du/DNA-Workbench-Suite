@@ -134,8 +134,8 @@
     },
     {
       "path": "docs/SECURITY_CHECKS.md",
-      "sha256": "0a2333889cd2b8a66f83881d9b8c3e3f7fe1f889fc855e83575779c160ad8a56",
-      "bytes": 3882
+      "sha256": "b7d4daa4ca1784667ecca36a0fa574701607ccb1679cd530f28a877e50f34bad",
+      "bytes": 4425
     },
     {
       "path": "docs/SOURCE_GROUPS.md",
@@ -159,7 +159,7 @@
     },
     {
       "path": "docs/VERSIONS.md",
-      "sha256": "c27a4a568f07efb92a6e4e7a6c3fcff213c482073f385c5ac9b9a5694b990d85",
+      "sha256": "54249097556563eaee1f85d95254bd685b8a9f92ec7ba3a7ecb6276ee41ad1ab",
       "bytes": 28366
     },
     {
@@ -544,7 +544,7 @@
     },
     {
       "path": "docs/software-data-catalog.json",
-      "sha256": "531b5897b67a10ca6498e30be0f25f064d55cfb00bb8944d1d734accba39e558",
+      "sha256": "65e13ed280909a0ae7d0d3bab243d40bb7372e382fb4e609d7be7f418d935973",
       "bytes": 123826
     },
     {
@@ -724,7 +724,7 @@
     },
     {
       "path": "site/index.html",
-      "sha256": "224a38767774f15cdc9869358dee351eeecd06f332178505fcd08ef36a2abec1",
+      "sha256": "99e08d2a41cbe799a9736f42ff2407b8a1cafa473197d9b8077422af05ef3ed1",
       "bytes": 18588
     },
     {

@@ -396,6 +396,76 @@ class ParserAndSqlTests(unittest.TestCase):
                 self.assertFalse(audit.reviewed(issue, [record]))
 
 
+class VulnerabilityExceptionTests(unittest.TestCase):
+    def load_audit(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "security_audit_exception_test",
+            Path(__file__).resolve().parents[2] / "scripts/Security-Audit.py",
+        )
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        return audit
+
+    def exception(self, expires="2027-02-01"):
+        return {
+            "id": "CVE-2026-137940",
+            "aliases": ["GHSA-rr9w-vmjp-9cg9"],
+            "package": "pillow",
+            "versions": ["13.0.0"],
+            "reason": "Reviewed and not reachable from suite code",
+            "tests": ["test_suite_code_does_not_use_imagemath"],
+            "expires": expires,
+        }
+
+    def test_exception_matches_exact_advisory_package_and_version(self):
+        import datetime
+
+        audit = self.load_audit()
+        vulnerability = {"id": "CVE-2026-137940", "aliases": ["GHSA-rr9w-vmjp-9cg9"]}
+        today = datetime.date(2026, 12, 25)
+        self.assertIsNotNone(
+            audit.vulnerability_exception(
+                "Pillow", "13.0.0", vulnerability, [self.exception()], today
+            )
+        )
+        for package, version, advisory in (
+            ("pillow", "12.0.0", vulnerability),
+            ("requests", "13.0.0", vulnerability),
+            ("pillow", "13.0.0", {"id": "CVE-0000-0000", "aliases": []}),
+        ):
+            self.assertIsNone(
+                audit.vulnerability_exception(
+                    package, version, advisory, [self.exception()], today
+                )
+            )
+
+    def test_exception_expires(self):
+        import datetime
+
+        audit = self.load_audit()
+        vulnerability = {"id": "CVE-2026-137940", "aliases": []}
+        with self.assertRaisesRegex(ValueError, "Expired vulnerability exception"):
+            audit.vulnerability_exception(
+                "pillow",
+                "13.0.0",
+                vulnerability,
+                [self.exception(expires="2026-12-24")],
+                datetime.date(2026, 12, 25),
+            )
+
+    def test_suite_code_does_not_use_imagemath(self):
+        root = Path(__file__).resolve().parent
+        offenders = [
+            path.name
+            for path in root.glob("*.py")
+            if not path.name.startswith("test_")
+            and "ImageMath" in path.read_text(encoding="utf-8", errors="ignore")
+        ]
+        self.assertEqual(offenders, [])
+
+
 class NetworkBoundaryTests(unittest.TestCase):
     def test_public_dns_returns_only_globally_routable_unicast_addresses(self):
         ips = ["2001:4860:4860::8888", "8.8.8.8", "8.8.8.8"]

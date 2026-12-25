@@ -8,6 +8,8 @@ All raw Bandit and Bearer findings remain in the uploaded report. Reviewed non-v
 
 One Bearer disable comment applies only to the `subprocess.run` call in `report_metadata.read`. That call starts the workspace binary `dna-report-meta` or `dna-report-meta.exe` with a fixed argument vector, `--root` and `--person`, and does not use a shell. `--person` is accepted only when it is a managed identifier. Bearer treats any variable passed to `subprocess` as command injection, including this reviewed vector, so the comment is attached to that single call. It does not cover other process launches, tool installers, or a future reader that accepts a command string. Those stay in the normal scan.
 
+Dependency vulnerability exceptions are recorded in `security/ReviewedVulnerabilities.json`. Each exception covers exactly one advisory, package and pinned version, requires a reason and supporting tests, and expires on a fixed date; an expired or incomplete exception fails the audit. Exceptions exist only while no fixed release is available and the vulnerable code path is not reachable from suite code, and they do not certify optional third-party tools. Remove the exception and update the pin as soon as a fixed release is published.
+
 Dependency checks cover declared pins and the NuGet project; they do not certify external services, scientific models or every installed optional tool. A successful scan is not a guarantee of security.
 
 ## Source quality
