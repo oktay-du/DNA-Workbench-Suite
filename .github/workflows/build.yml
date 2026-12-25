@@ -17,7 +17,7 @@ jobs:
           python-version: '3.12'
       - name: Install synthetic-test dependencies
         run: python -m pip install -r requirements-dev.txt
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.92.0
       - name: Compare dna-report-meta.exe with the Python reader
@@ -101,7 +101,7 @@ jobs:
         run: |
           bun install --cwd apps/web --frozen-lockfile
           bun run --cwd apps/web build
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.92.0
       - name: Build native headless binaries
@@ -152,7 +152,7 @@ jobs:
         run: |
           bun install --cwd apps/web --frozen-lockfile
           bun run --cwd apps/web build
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.92.0
       - name: Build native headless binaries
@@ -187,7 +187,7 @@ jobs:
         run: |
           bun install --cwd apps/web --frozen-lockfile
           bun run --cwd apps/web build
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.92.0
       - name: Build native headless binaries
@@ -367,7 +367,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Install locked development tools
@@ -438,7 +438,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.92.0
           components: rustfmt, clippy
@@ -484,7 +484,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.5'
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           # tauri-plugin-dialog 2.9 / tauri-plugin-fs 2.8 require rustc >= 1.94
           toolchain: 1.100.1
@@ -510,7 +510,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.5'
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           # tauri-plugin-dialog 2.9 / tauri-plugin-fs 2.8 require rustc >= 1.94
           toolchain: 1.100.1
