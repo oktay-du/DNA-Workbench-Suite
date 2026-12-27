@@ -8,3 +8,18 @@ select = ["F"]
 
 [tool.ruff.format]
 line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+follow_imports = "skip"
+warn_unused_ignores = true
+files = "DNA_Software/Launcher/security_paths.py,DNA_Software/Launcher/security_sql.py,DNA_Software/Launcher/network_io.py"
+
+[tool.coverage.run]
+source = ["DNA_Software/Launcher"]
+omit = ["*/test_*.py"]
+
+[tool.coverage.report]
+fail_under = 65
+show_missing = false
+skip_covered = true

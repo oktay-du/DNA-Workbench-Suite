@@ -1,0 +1,23 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.5.0
+    hooks:
+      - id: mypy
+        files: ^DNA_Software/Launcher/(security_paths|security_sql|network_io)\.py$
+        args: [--config-file=pyproject.toml]
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.3
+    hooks:
+      - id: codespell
+        args: [--ignore-words-list=aktion,aktive,als,archiv,australien,burnin,diagramm,fo,funktion,imput,indien,intervall,lokale,lokales,manuell,modell,oder,polygone,qualit,referenz,segmente,vor]
+        files: ^(DNA_Software/Launcher/[^/]+\.py|scripts/[^/]+\.py|README\.md|SECURITY\.md|pyproject\.toml)$
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks

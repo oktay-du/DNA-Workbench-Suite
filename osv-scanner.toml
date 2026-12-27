@@ -1,0 +1,12 @@
+# Reviewed ignores. Pillow is covered by the time-limited exception in
+# security/ReviewedVulnerabilities.json (expires 2027-02-01). Chrono has no
+# fixed release yet. Remove entries as soon as fixes are published.
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-02-01T00:00:00Z
+reason = "Pillow ImageMath advisory; reviewed exception, suite code does not use ImageMath"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-02-01T00:00:00Z
+reason = "chrono advisory without a fixed release yet"

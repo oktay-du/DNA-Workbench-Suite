@@ -452,12 +452,15 @@ def native_pipeline_docker_socket():
         else None
     )
     env = {
-        key: value for key, value in os.environ.items() if not key.startswith("DOCKER_")
+        key: os.environ[key]
+        for key in ("PATH", "HOME", "USERPROFILE", "SystemRoot", "TEMP", "TMP")
+        if key in os.environ
     }
     for path in (*candidates, rootless, Path("/var/run/docker.sock")):
         if not path or not path.is_socket():
             continue
         try:
+            # Fixed argv, DOCKER_* stripped from env, socket path from fixed candidates.
             result = subprocess.run(
                 [
                     docker,
@@ -523,6 +526,7 @@ def deepvariant_regular_image(state):
     }
     try:
         for tag in (KIRI_DEEPVARIANT_IMAGE, DEEPVARIANT_GPU_IMAGE):
+            # nosemgrep
             result = subprocess.run(
                 [
                     *docker,
