@@ -20,7 +20,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "B405",
       "code_sha256": "a47bb3ede13323306b13560f589a3188668b6d4451fcc02499e64962379ead19",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "Element, SubElement and tostring construct the 3MF XML from in-process data. This export does not parse a supplied XML document.",
       "tests": [
         "test_profile_experience"
@@ -343,7 +343,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "e5b531ad75560f59051965f4a1f4024d44a5b72756a8e2fa230429a84ac9ec9c",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Importing subprocess does not execute a command. Calls in this file were reviewed separately; the suite intentionally launches local analysis tools.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters"
@@ -355,7 +355,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "e46e1dcacdd843e2ac1a7fee15e65e86d621b9780f57280018723ab6a4bb0ca9",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -371,7 +371,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1968bdaa0ddb61024c3b504202b0e27074fbaf6578c5f2494f9afd33e25ae0da",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -387,7 +387,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "23b5069108606010825219017e0404968639e6220f9e0de63c7d5b29d58ec7e6",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -402,7 +402,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "8481db053172b2dea656e272c3e31689268143d9f7022d57b6bc42c483892290",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -418,7 +418,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1b76ca3750f0f1f4afdaf895c5524e71b1130cf03d1febc5ffcca7f119c084fc",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -434,7 +434,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "43973cac3b888177eda85807006a63dd34f0e2d0534eaa3b7de0c7fb25503e39",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -1169,7 +1169,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "b532f2e0a7956f32388a97157e44e4f1aa1135e819d79e747c06dedc69fd92e2",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1180,7 +1180,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "2d411e1643652ece2177e5237723e361f2b02f59175370328d8dd153297b1307",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1191,7 +1191,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "cfbcd13caf95cfbc734157306f919dc2c17a30ab043bc36145cc0a74cf1f0369",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1202,7 +1202,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "e27d6d6491c49482c4716a9a37d0d372a191023ef8faea0ada93aafafe7ff832",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1213,7 +1213,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "62ab8bbbb2caa16f59be448c6d4345ad210fdbcc6084b7977302a20704cd5bf7",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1224,7 +1224,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "5ef3e26df71bb3830819bc9fe7f57fa1350fa6fbdbe3953e2bb9ebb806c696c8",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1235,7 +1235,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "5a454d3f7eba6171440f1ae8198f624092c0babfeb6940ad0f301a97ac743d99",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1246,7 +1246,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "2ad80efd68ca52bd89f334e9e9b5c88f37e8f7f3a1cc5c6fb88ff4f4ba9d69a0",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -1257,7 +1257,7 @@
       "path": "DNA_Software/Launcher/creative_exports.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "4f98bdad98611196843d6a588efd239882e84251d120c47de294b9d4e6a01545",
-      "file_sha256": "92563f25bdba3d4828b8e2d316d45bdb0a00f7848bd09d6c3e92291dbfadf562",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
       "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
       "tests": [
         "test_profile_experience"
@@ -2682,7 +2682,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "9a6fa86273c8ea101776c2b7a5b2e6a8bd5481e01ea873c8aa857d6cce3526b1",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Read-only dependency probe uses the System32 WSL executable and an argument vector with shell=False. Module IDs come from the fixed catalog mapping; repr serializes that list into Python code, not shell text. No arbitrary command is accepted.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -2729,7 +2729,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "c1e4ea2b2bc0f461bff96971aa5e0ee06bdea616c4bf4e7c2abe1fdd1f8b0d00",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Importing subprocess does not execute a command. Calls in this file start declared local tools or a script this installer just wrote.",
       "tests": [
         "test_on_demand",
@@ -2741,7 +2741,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a22a1fed863800caf61ab1653079699b7f41d3d2f8887c0c5d66e43fab316486",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The installer runs a script it just wrote. On Windows the vector is wsl.exe with a fixed distro and user. On Linux the vector is bash and that script path. shell=True is not used.",
       "tests": [
         "test_on_demand",
@@ -2755,7 +2755,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "3de990f439d70968f16cb412f77120955c64743505bbe8ba4c51839691eacdd8",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The argument vector is the current interpreter, pip, a fixed option list, the suite package folder, and requirement pins from the tool table. The tool id must already be a declared recipe.",
       "tests": [
         "test_on_demand.OnDemandTests.test_linux_pip_install_uses_the_suite_folder",
@@ -2769,7 +2769,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "58f0281661db32415d457aad4031a46426934b1155f2c5ec2693baf5c85429c3",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "pip receives the current interpreter and pins from the declared tool table. The tool id is checked against TOOLS before this call. Nothing in the vector is a shell string.",
       "tests": [
         "test_on_demand.OnDemandTests.test_linux_pip_install_uses_the_suite_folder"
@@ -2780,7 +2780,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "python_lang_file_permissions",
       "code_sha256": "9569e9505d586516af77446522ec8ff0a3cc141e7766fa47a7957881b18a0190",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The downloaded program keeps its existing mode and gains only the execute bit so the wrapper can start it. The wrapper itself is written as mode 0755.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_linux_file_is_installed_without_wsl"
@@ -2825,7 +2825,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "python_lang_path_traversal",
       "code_sha256": "e7ca1248653269045b65cdc4b4ce7046af9a3a4c1e573844d145d2512652f059",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Each archive member is resolved under the destination and rejected when it escapes that directory. Directories are created and file bytes are written only after that check.",
       "tests": [
         "test_tool_hosts.ToolHostTests.test_place_archive_rejects_parent_paths"
@@ -3298,7 +3298,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "fc454775f3d94964a07abf909886b6f29578cb311ae8ff1bee8ae01e0097b368",
-      "file_sha256": "6bccb43eaa4c3cb9246431fd62b24e68a3786702ed063e3c144c86bed5b0e9aa",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites.",
       "tests": [
         "test_tool_hosts"
@@ -4006,7 +4006,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "fc454775f3d94964a07abf909886b6f29578cb311ae8ff1bee8ae01e0097b368",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Importing subprocess does not execute commands. The module's flagged process calls are reviewed separately at their call sites. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_tool_hosts",
@@ -4021,7 +4021,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "e46e1dcacdd843e2ac1a7fee15e65e86d621b9780f57280018723ab6a4bb0ca9",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4038,7 +4038,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1968bdaa0ddb61024c3b504202b0e27074fbaf6578c5f2494f9afd33e25ae0da",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
@@ -4055,7 +4055,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a22a1fed863800caf61ab1653079699b7f41d3d2f8887c0c5d66e43fab316486",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The installer runs a script it just wrote. On Windows the vector is wsl.exe with a fixed distro and user. On Linux the vector is bash and that script path. shell=True is not used. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
@@ -4070,7 +4070,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "8481db053172b2dea656e272c3e31689268143d9f7022d57b6bc42c483892290",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The installation starts the OS-resolved PowerShell/WSL programs using the fixed bootstrap script and selected suite distro; paths and options are separate arguments.",
       "tests": [
         "test_on_demand"
@@ -4081,7 +4081,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1b76ca3750f0f1f4afdaf895c5524e71b1130cf03d1febc5ffcca7f119c084fc",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The installation starts the OS-resolved PowerShell/WSL programs using the fixed bootstrap script and selected suite distro; paths and options are separate arguments.",
       "tests": [
         "test_on_demand"
@@ -4092,7 +4092,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "3de990f439d70968f16cb412f77120955c64743505bbe8ba4c51839691eacdd8",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The current interpreter installs from the fixed managed package locks using argv and known package destinations.",
       "tests": [
         "test_on_demand"
@@ -4103,7 +4103,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "43973cac3b888177eda85807006a63dd34f0e2d0534eaa3b7de0c7fb25503e39",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The current interpreter installs from the fixed managed package locks using argv and known package destinations.",
       "tests": [
         "test_on_demand"
@@ -4230,7 +4230,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "fc32e8e5b2cb24b77d945ec68050daf3bd0d8ecd219b6d92fc45089d6352a679",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "This is a fixed runtime probe against a local Docker endpoint. Image tags and the optional GPU test command come from finite constants.",
       "tests": [
         "test_on_demand"
@@ -4241,7 +4241,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "c7f74028b82e8b66250cf0bf16897b4775c9fdccd72e1b105f7cba1c72179127",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The resolved runtime inspects local images from a fixed list of DeepVariant tags; this inspection does not run or pull images. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
@@ -4255,7 +4255,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "b3c51ab1c9410dbb90a496803920b25b03e6248495c03b3b028cb51dd0ceb002",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The local GPU probe runs fixed Python source in the selected DeepVariant image with no host files and networking disabled. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
@@ -4269,7 +4269,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "64f5b16aa837ca58489133f05eb7950bfd68f9046c89cca953b5041f192df38d",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The selected Homebrew formula is an allowlisted managed tool name and is a separate argument to the resolved Homebrew command.",
       "tests": [
         "test_on_demand"
@@ -4280,7 +4280,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "af6c90080e9c8f90e28b083e7be14fc6211597227e5035eaea67eb770e308e29",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The installed HaploGrep JAR is invoked with the fixed trees readiness operation in its managed tool directory.",
       "tests": [
         "test_on_demand"
@@ -4291,7 +4291,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "cf130096bc29e6dffa94fbe370c9abd6fc36a528d5639c7a1fe24b646fa2de95",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Build uses a packaged recipe and a private temporary archive path. The runtime command is an argument vector.",
       "tests": [
         "test_on_demand",
@@ -4303,7 +4303,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "d8b140bd83669655d7586609d9b28927c244726c0aff58c087f31f651b726f3c",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Loads only the archive produced above by the managed container build into the selected local runtime.",
       "tests": [
         "test_on_demand",
@@ -4315,7 +4315,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "1a0c3e9ade4f38256a7f71a7a88f190c71a5e72cdf0dd028e2bf5a0650b7ca8a",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Installs only curated OpenCRAVAT modules using a fixed container recipe and registry values in the generated shell commands. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_on_demand",
@@ -4330,7 +4330,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "0971b6e584d068e5803adfc5386ef858e9f3982afc2efc7a4737d3c46bc6ceca",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "Pulls only the pinned VEP image from the known registry using the managed local runtime and separate arguments.",
       "tests": [
         "test_on_demand",
@@ -4387,7 +4387,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "4cec25ad2956391705bc7ebcb686310acbacccec83348150a5600546b5509a06",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
@@ -4404,7 +4404,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "28f8e705485c0fc97da2e9ef696d42a1305931494fc0f7f46e7679a34a232704",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
@@ -4421,7 +4421,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "a022ee4cbdc5fea29ee60a846a8836d08afc9e6b751945605f50e17d3151aabc",
-      "file_sha256": "4f72f6c6c0bbc5ea91f3b2d7d8e0b3a82fc0bbf62b14abaf92df9bf14e8cd381",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector starts the local Docker engine selected by kiri_docker. The recipe path, image tag and build context are installer arguments. shell=True is not used. When the builder rejects the docker exporter, the same recipe is built with docker build -t and the tag is loaded into that engine. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_rfmix_runtime.RfmixImageBuildTests.test_unsupported_docker_exporter_builds_the_tag_directly",
@@ -4438,7 +4438,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "89122e17932724485d6b084abdf103d8fbae6ac3d6af963a63395f790b5e1ef1",
-      "file_sha256": "f32d459ad77f5bede92817ead1506ec4de5b75b6e60fc17e8132459ecd30b42e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "An explicit argument vector pulls the pinned Ensembl VEP index into the local Kiri engine. The image reference is a constant. shell=True is not used. The GRCh38 cache download is a separate installer. Shared-reference change re-reviewed: subprocess argument vectors, fixed container recipes and shell quoting are unchanged; cache/module destinations now pass security_paths.contained. No reference contents become executable commands.",
       "tests": [
         "test_vep_runtime.VepImageTests.test_prepare_pulls_the_pinned_index_without_the_cache",
@@ -4478,7 +4478,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "c16b497a66111ff5cc87fd65e8c70e6fe8bd2c5219a4c8072044bde12aa8cd0f",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "This is a fixed runtime probe against a local Docker endpoint. Image tags and the optional GPU test command come from finite constants.",
       "tests": [
         "test_on_demand"
@@ -4489,7 +4489,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "ad716e36ca7e6f22f869b6a0b4c3dff1ff9d3d50fe0b5f08b418636721c867bf",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "This is a fixed runtime probe against a local Docker endpoint. Image tags and the optional GPU test command come from finite constants.",
       "tests": [
         "test_on_demand"
@@ -5401,7 +5401,7 @@
       "path": "DNA_Software/Launcher/network_io.py",
       "rule": "B404",
       "code_sha256": "31b6323e3e9a32d80bc1c1da9c8e0308147c0eea5f8d898a9f61cd1e7de0a8b1",
-      "file_sha256": "28af8eb8cb3436a5d7fbbd8c822e47d9ca9900b2d1268f99439999b3db1fb263",
+      "file_sha256": "e03bb3c09209bb32cde1e543746e4f3eb4f633ca0a2b032ee5e8b2fb4dc2c938",
       "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
       "tests": [
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
@@ -5413,7 +5413,7 @@
       "path": "DNA_Software/Launcher/network_io.py",
       "rule": "B603",
       "code_sha256": "890162dd83c8548fea83b31242a74aab213fdf1b4a8982646c8d7db101e16e53",
-      "file_sha256": "28af8eb8cb3436a5d7fbbd8c822e47d9ca9900b2d1268f99439999b3db1fb263",
+      "file_sha256": "e03bb3c09209bb32cde1e543746e4f3eb4f633ca0a2b032ee5e8b2fb4dc2c938",
       "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
       "tests": [
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
@@ -5471,7 +5471,7 @@
       "path": "DNA_Software/Launcher/network_io.py",
       "rule": "python_lang_os_command_injection",
       "code_sha256": "69ea8b694b93c3e1c0648103146721735a2429240743c52651a327ce52b8c281",
-      "file_sha256": "28af8eb8cb3436a5d7fbbd8c822e47d9ca9900b2d1268f99439999b3db1fb263",
+      "file_sha256": "e03bb3c09209bb32cde1e543746e4f3eb4f633ca0a2b032ee5e8b2fb4dc2c938",
       "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
       "tests": [
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
@@ -6249,7 +6249,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B404",
       "code_sha256": "b8a6535507d9e16030f00763b1aa897c05e68441007923798549a124858ef1de",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
       "tests": [
         "test_on_demand"
@@ -6260,7 +6260,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "c191059eb71feb830deb9e740e373ccd5d2240bea044c47b6c2bc77496f129b0",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The OS-resolved WSL command either lists running distributions or starts the managed Python interpreter with a fixed readiness expression. The required tool names are inserted as Python literals.",
       "tests": [
         "test_on_demand"
@@ -6271,7 +6271,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "76721eb86de07488d65685edb62cb26c0b18c53c3cc37b98fcdaa301b24d58a1",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The OS-resolved WSL command either lists running distributions or starts the managed Python interpreter with a fixed readiness expression. The required tool names are inserted as Python literals.",
       "tests": [
         "test_on_demand"
@@ -6282,7 +6282,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "88ecabb24ed3d2ad25f9de5f3a3d772d394800697f6e9635f9c114a7d6ce71de",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The resolved local builder receives a fixed build command, the chosen registered recipe and image, and a managed build context. These are separate arguments.",
       "tests": [
         "test_on_demand"
@@ -6293,7 +6293,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "d03064c4a3fa09b72497f543ab0ad96cb9c9eeded641204a04a20c0c93a1a3a3",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The resolved local builder receives a fixed build command, the chosen registered recipe and image, and a managed build context. These are separate arguments.",
       "tests": [
         "test_on_demand"
@@ -6304,7 +6304,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "3d963379663746050cc7c6c91288a1df35c0df934c19397bdca32d3e173e1722",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "OpenCRAVAT module installation runs in the selected container. The shell text is generated from fixed, shell-quoted module and version declarations.",
       "tests": [
         "test_on_demand"
@@ -6744,7 +6744,7 @@
       "path": "DNA_Software/Launcher/on_demand.py",
       "rule": "B603",
       "code_sha256": "10455b3d3f7a8c2bed99c89a255937444b90d2cac770be6a331b07c0c7de1fa1",
-      "file_sha256": "2154e7e464446735895bd87508839ddf48cbc3d8fb3ab7f30f0de3855b961b9c",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
       "reason": "The explicit Linux installation starts the system Bash executable, or the OS-resolved WSL wrapper with /bin/bash. The recipe is emitted to a new exclusive file from the registered installation steps before invocation.",
       "tests": [
         "test_on_demand"
@@ -6762,6 +6762,72 @@
         "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
         "test_security_boundaries"
       ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "B405",
+      "code_sha256": "e1ed8d9e07096e48c08e3f1b3045e8d30999b9db5b6a1da8edd8ce370157bef3",
+      "file_sha256": "07bfafc7684a5ff8b3475b650708b6ad53388a1e9906bef9dbe2a62a3618c8fe",
+      "reason": "ElementTree is imported only to generate a 3MF model document; no XML is parsed anywhere in this module, so entity-expansion and external-entity attacks do not apply.",
+      "tests": [
+        "test_security_boundaries"
+      ],
+      "review_date": "2026-12-27"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/network_io.py",
+      "rule": "B603",
+      "code_sha256": "6d010d33a9627907c60d8d293fe0fa3e0c87c201e3efcf98df087c0e0b5d330b",
+      "file_sha256": "e03bb3c09209bb32cde1e543746e4f3eb4f633ca0a2b032ee5e8b2fb4dc2c938",
+      "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
+      "tests": [
+        "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
+      ],
+      "review_date": "2026-12-27"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/on_demand.py",
+      "rule": "B603",
+      "code_sha256": "a874879600d92f26862a87c9bc9c4be87f68d8321beb65e586303942ae9a6377",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "tests": [
+        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
+        "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
+        "test_agent_control",
+        "test_on_demand"
+      ],
+      "review_date": "2026-12-27"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/on_demand.py",
+      "rule": "B603",
+      "code_sha256": "debb03d7bf15c7f253cd735e546383f0cc61fa576400f7d2e762231227d2458e",
+      "file_sha256": "f6bdce4c98257dd94901e808829bfffd65adabb55ecfb2d630f1ef83ec2f39ff",
+      "reason": "An explicit argument vector starts a known suite worker, audited tool or OS executable; shell=True is not used. Registry-selected names are checked before lookup, user paths are data arguments, and generated Bash values are quoted with shlex.quote. This is intentional local tool execution, not an arbitrary shell command API.",
+      "tests": [
+        "test_security_boundaries.ParserAndSqlTests.test_argument_vector_does_not_interpret_shell_metacharacters",
+        "test_security_boundaries.SecurityPathTests.test_host_tools_do_not_accept_an_arbitrary_executable",
+        "test_agent_control",
+        "test_on_demand"
+      ],
+      "review_date": "2026-12-27"
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/network_io.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "0fb09b4837c12b2c1b89dadf7454a5c692c036d65db9290ee0424c549ff7bc95",
+      "file_sha256": "e03bb3c09209bb32cde1e543746e4f3eb4f633ca0a2b032ee5e8b2fb4dc2c938",
+      "reason": "The Windows system curl executable is resolved from the OS directory. Each redirect is checked against the GitHub host list and public HTTPS policy. The process uses fixed options and passes the validated URL as the single --url argument without invoking a shell or accepting curl configuration.",
+      "tests": [
+        "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
+      ],
+      "review_date": "2026-12-27"
     }
   ]
 }

@@ -29,7 +29,7 @@ def validate_https(url):
 
 def public_addresses(host):
     results = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    addresses = list(dict.fromkeys(item[4][0] for item in results))
+    addresses = list(dict.fromkeys(str(item[4][0]) for item in results))
     for text in addresses:
         address = ipaddress.ip_address(text.split("%", 1)[0])
         if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
@@ -49,13 +49,15 @@ class PublicHTTPSConnection(http.client.HTTPSConnection):
         addresses = public_addresses(self.host)
 
         def connect_address(
-            target, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None
+            target,
+            timeout=getattr(socket, "_GLOBAL_DEFAULT_TIMEOUT", None),
+            source_address=None,
         ):
             error = None
             for address in addresses:
                 try:
                     return socket.create_connection(
-                        (address, target[1]), timeout, source_address
+                        (str(address), int(target[1])), timeout, source_address
                     )
                 except OSError as current:
                     error = current
@@ -67,18 +69,20 @@ class PublicHTTPSConnection(http.client.HTTPSConnection):
 
 
 class PublicHTTPSHandler(urllib.request.HTTPSHandler):
-    def https_open(self, request):
-        return self.do_open(PublicHTTPSConnection, request, context=self._context)
+    def https_open(self, req):
+        return self.do_open(
+            PublicHTTPSConnection, req, context=getattr(self, "_context", None)
+        )
 
 
 class PublicRedirects(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, fp, code, message, headers, newurl):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         validate_https(newurl)
-        return super().redirect_request(request, fp, code, message, headers, newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 class NoLocalRedirects(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, fp, code, message, headers, newurl):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise ValueError("Local service redirects are not accepted")
 
 
@@ -107,7 +111,9 @@ def open_windows_release(url):
             raise ValueError("Unexpected release download host")
         validate_https(url)
         addresses = public_addresses(host)
-        resolved = ",".join(f"[{ip}]" if ":" in ip else ip for ip in addresses)
+        resolved = ",".join(
+            f"[{ip}]" if ":" in str(ip) else str(ip) for ip in addresses
+        )
         command = [
             windows_executable("curl.exe"),
             "-q",
@@ -139,9 +145,11 @@ def open_windows_release(url):
             command,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         ) as process:
             try:
+                if process.stdout is None or process.stderr is None:
+                    raise OSError("No HTTPS response from the release server")
                 status = process.stdout.readline(2048).split()
                 if len(status) < 2 or not status[0].startswith(b"HTTP/"):
                     error = process.stderr.read(4096).decode("utf-8", "replace").strip()
