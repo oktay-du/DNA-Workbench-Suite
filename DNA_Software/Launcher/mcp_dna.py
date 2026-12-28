@@ -26,7 +26,11 @@ def common(client=None):
 
     return Control(
         "DNA-Workbench-Suite",
-        json.loads((command_bus.suite_api.APP / "install-lock.json").read_text(encoding="utf-8"))["app_version"],
+        json.loads(
+            (command_bus.suite_api.APP / "install-lock.json").read_text(
+                encoding="utf-8"
+            )
+        )["app_version"],
         "dna",
         command_bus.ROUTES,
         navigate,

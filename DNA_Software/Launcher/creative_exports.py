@@ -700,11 +700,11 @@ def helix(person, inputs, out, log=print):
             f.write(struct.pack("<12fH", *normal, *points.flatten(), 0))
     # 3MF uses separate colored solid objects. STL is the fused watertight print mesh.
     # Generation only: this builds a 3MF model document, nothing is parsed.
-    from xml.etree.ElementTree import (
+    from xml.etree.ElementTree import (  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
         Element,
         SubElement,
         tostring,
-    )  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
+    )
 
     ns = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
     model = Element("model", xmlns=ns, unit="millimeter")

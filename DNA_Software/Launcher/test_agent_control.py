@@ -245,11 +245,18 @@ class AgentControlTests(unittest.TestCase):
         pending = control.execute("ui-navigate", {"route": "dashboard"})["result"]
         self.assertEqual(pending["status"], "queued")
         self.assertIsNone(pending["route"])
-        self.client.post("/agent/ui/poll", {"client": "fixture", "view": {"route": "dashboard"}})
-        self.client.post("/agent/ui/ack", {"client": "fixture", "event_id": pending["eventId"], "ok": True})
+        self.client.post(
+            "/agent/ui/poll", {"client": "fixture", "view": {"route": "dashboard"}}
+        )
+        self.client.post(
+            "/agent/ui/ack",
+            {"client": "fixture", "event_id": pending["eventId"], "ok": True},
+        )
         current = control.execute("ui-current", {})["result"]
         self.assertEqual(current["route"], "dashboard")
-        self.assertEqual(current["events"], [{"eventId": pending["eventId"], "status": "applied"}])
+        self.assertEqual(
+            current["events"], [{"eventId": pending["eventId"], "status": "applied"}]
+        )
         self.assertNotIn("payload", current)
         with patch.object(agent_control, "GUI", False):
             self.assertEqual(control.execute("ui-back", {})["errorCode"], "NO_GUI")

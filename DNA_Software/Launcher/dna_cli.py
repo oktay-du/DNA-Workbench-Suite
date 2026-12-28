@@ -28,14 +28,19 @@ def rpc(message, client=None):
     params = message.get("params", {})
     if not isinstance(params, dict):
         raise ValueError("JSON-RPC params must be an object")
-    if method in ("command.execute", "commands.schema") and params.get("command") in ACTIONS:
+    if (
+        method in ("command.execute", "commands.schema")
+        and params.get("command") in ACTIONS
+    ):
         if "id" not in message:
             return None
         control = common(client)
         if method == "commands.schema":
             result = control.schema(params["command"])
         else:
-            result = control.execute(params["command"], params.get("arguments", {}), remote=True)
+            result = control.execute(
+                params["command"], params.get("arguments", {}), remote=True
+            )
     elif method == "commands.list":
         result = command_bus.manifest()
     elif method == "commands.schema":
@@ -97,7 +102,9 @@ def main(argv=None):
     try:
         if args.action in ACTIONS:
             return common(SessionClient(args.control)).cli([args.action, *args.values])
-        if args.action == "schema" and (args.command is None or args.command in ACTIONS):
+        if args.action == "schema" and (
+            args.command is None or args.command in ACTIONS
+        ):
             return common().cli(["schema"] + ([args.command] if args.command else []))
         if args.action == "commands":
             result = command_bus.manifest()

@@ -22,6 +22,32 @@ jobs:
         run: |
           mkdir -p site/images
           cp docs/images/workspace-preview.webp docs/images/workspace-languages.webp docs/images/workspace-files.webp docs/images/workspace-demo.gif docs/images/workspace-demo.webm docs/images/support-qr.jpg site/images/
+      - name: Include the reviewed LLM Autotune Bot website
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: oktay-du/llm-autotune-bot
+          ref: b70af4161d1d05d86fd2d56f63d1cb98eafba9b6
+          persist-credentials: false
+          path: websites/llm
+          sparse-checkout: docs
+      - name: Copy only LLM Autotune Bot public web assets
+        run: |
+          mkdir -p site/llm-autotune-bot/images
+          cp websites/llm/docs/index.html websites/llm/docs/style.css site/llm-autotune-bot/
+          cp websites/llm/docs/images/llm-*.png websites/llm/docs/images/llm-tour.gif site/llm-autotune-bot/images/
+      - name: Include the reviewed Phi Silica RTX website
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: oktay-du/phi-silica-rtx-app
+          ref: 5a8ca3ff9805fbbb2b402a099245f9ec1a8c303d
+          persist-credentials: false
+          path: websites/phi
+          sparse-checkout: docs
+      - name: Copy only Phi Silica RTX public web assets
+        run: |
+          mkdir -p site/phi-silica-rtx-app/images
+          cp websites/phi/docs/index.html websites/phi/docs/style.css site/phi-silica-rtx-app/
+          cp websites/phi/docs/images/phi-*.png websites/phi/docs/images/phi-tour.gif site/phi-silica-rtx-app/images/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: site
