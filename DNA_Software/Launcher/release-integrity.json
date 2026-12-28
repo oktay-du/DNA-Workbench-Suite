@@ -867,7 +867,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "fed89fd830b0b18aa47350f8b9cc5e7737e729a2422b37811689d1ab8c00dccc"
+      "sha256": "d7e8ae77ede65ac0c02803e17967cfcb59b10959cdc1d641fe3917cfacb0400c"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -875,7 +875,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/README.md",
-      "sha256": "ed3b6acfe28de5f2d402449040f4bc034eb71c8cda3e3915675676ece82edff1"
+      "sha256": "aaa833f4e753fe76360f897831acdd74b5499ea0ec282c518b22b07674572f5a"
     },
     {
       "path": "DNA_Software/Launcher/Public/LICENSE",

@@ -35,3 +35,9 @@ Start with FEATURES.md. Use `python scripts/Build-FeatureInventory.py --search T
 For interface changes, update the owning registry and run `python scripts/Build-FeatureInventory.py --write-docs` followed by `--check`.
 A listed action still requires its runtime permissions. Keep personal data out of schemas and fixtures.
 Check for overlapping PRs, preserve unique work and verify failing jobs against the current base before closing obsolete proposals.
+
+## Windows release downloads
+
+Publish one Windows x64 EXE for both installation and updates. Name it `dna-<version>-Updater-<version>-win-x64.exe`. Both version fields must match the app's release tag without its leading `v`. Never retain an obsolete version in a filename to preserve a URL.
+
+Use the exact release asset URL for every Windows download button in the README, project website and release notes. Refresh SHA256SUMS.txt and any affected manifests. Verify the live buttons by downloading the EXE and comparing its SHA-256 with the approved build. When publishing the shared GitHub Pages site, pin both companion websites to commits containing the current download URLs.
