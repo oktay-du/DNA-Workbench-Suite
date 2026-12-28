@@ -2,7 +2,7 @@
 
 **Your genome. Your workspace.** Organize DNA files and family records, compare evidence and trace results back to the original sources.
 
-[Download for Windows x64 · v2.1.7](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/dna-2.1.7-Updater-2.1.7-win-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.7) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/SHA256SUMS.txt)
+[Download for Windows x64 · v2.1.7](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/dna-workbench-suite-2.1.7-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.7) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/SHA256SUMS.txt)
 
 ![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
