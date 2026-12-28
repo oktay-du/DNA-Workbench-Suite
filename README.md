@@ -6,9 +6,9 @@
 
 ![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
-[Still screenshots](#desktop-gallery) · [Feature inventory](FEATURES.md) · [CLI and MCP](APP_CONTROL.md) · [License](LICENSE)
+[Get started](#get-started) · [Desktop gallery](#desktop-gallery) · [Feature inventory](FEATURES.md) · [CLI and MCP](APP_CONTROL.md) · [License](LICENSE)
 
-## Install or update
+## Get started
 
 1. Download the **Windows x64 updater** above. It supports a new installation and an update. Python is included for setup.
 2. Close the running app, review the destination and choose whether to create desktop and Start menu shortcuts. The standalone installer uses German prompts.
@@ -17,15 +17,6 @@
 Use **Settings → Update** to check for a newer release online. The Matrix effect, reduced motion, contrast and text size are configurable. Technical logs and system dialogs can use their original language.
 
 The public examples contain synthetic data. Keep real profiles and credentials outside the repository. Review permissions before using optional online services.
-
-## What's new in 2.1.7
-
-- **Explore synthetic data.** Start with Alex, Robin, Sam and Taylor Example. Learn the tools without importing personal data.
-- **Organize evidence.** Inspect file types and reference builds, check sample quality and keep measured values distinct from imputed ones.
-- **Connect family records.** Review GEDCOM, manage people and documents and compare compatible profiles. Keep hypotheses separate from confirmed relationships.
-- **Plan a workflow.** Review prerequisites, select compatible inputs and follow queued jobs. Some scientific tools and data require additional installation.
-- **Trace results.** Link findings, reports and exports to their input files and review the recorded limitations. Research results are not medical diagnoses.
-- **Control optional services.** Manage the local assistant, provider permissions and integrations. Check what leaves the computer before approving an external request.
 
 ## Desktop gallery
 
@@ -38,6 +29,18 @@ Profile file manager | Settings
 [![Profile file manager](docs/images/dna-file-manager.png)](docs/images/dna-file-manager.png) | [![Settings](docs/images/dna-settings.png)](docs/images/dna-settings.png)
 
 [Animated tour and platform downloads](https://oktay-du.github.io/DNA-Workbench-Suite/#tour) · [Installation guide](docs/GETTING_STARTED.md) · [Translations](#translations)
+
+<details>
+<summary><strong>What's new in 2.1.7</strong></summary>
+
+- **Explore synthetic data.** Start with Alex, Robin, Sam and Taylor Example. Learn the tools without importing personal data.
+- **Organize evidence.** Inspect file types and reference builds, check sample quality and keep measured values distinct from imputed ones.
+- **Connect family records.** Review GEDCOM, manage people and documents and compare compatible profiles. Keep hypotheses separate from confirmed relationships.
+- **Plan a workflow.** Review prerequisites, select compatible inputs and follow queued jobs. Some scientific tools and data require additional installation.
+- **Trace results.** Link findings, reports and exports to their input files and review the recorded limitations. Research results are not medical diagnoses.
+- **Control optional services.** Manage the local assistant, provider permissions and integrations. Check what leaves the computer before approving an external request.
+
+</details>
 
 ## What you can do
 
@@ -77,7 +80,7 @@ These are selected tools the suite integrates or can launch. Availability varies
 
 [Tool versions and prerequisites](docs/VERSIONS.md)
 
-## Get started
+## Alternative installation options
 
 **Windows x64 (AMD64, AMD and Intel CPUs) is the primary desktop target.** Linux, macOS and ARM packages remain compatibility previews. Package builds, command-help checks and executed workflows are reported separately in the [validation record](docs/RELEASE_VALIDATION.md).
 
