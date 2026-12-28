@@ -46,7 +46,7 @@ def _location(path):
     if not isinstance(aliases, list):
         aliases = []
     return {
-        "root": data["root"],
+        **data,
         "previous_roots": [path for path in aliases if _stored_path(path)],
     }
 
@@ -92,7 +92,7 @@ def configure(root=ROOT):
             for path in aliases
             if _path_key(path) != _path_key(location)
         }
-        value = {"root": location, "previous_roots": list(previous.values())}
+        value = {**saved, "root": location, "previous_roots": list(previous.values())}
         if current != value:
             durable_store.write(state, value, backup=current is not None)
             _ROOTS.pop(location, None)

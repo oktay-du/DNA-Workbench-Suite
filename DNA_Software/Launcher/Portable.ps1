@@ -19,6 +19,21 @@ function Get-DnaDistroName([string]$AppRoot){
  try{$hash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($canonical))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
  return 'DNA-WB-'+$hash.Substring(0,12)
 }
+function Get-DnaRunningDistributions {
+ $lines = @(& wsl.exe --list --running --quiet)
+ if ($LASTEXITCODE -ne 0) { throw "Cannot determine running WSL distributions (exit $LASTEXITCODE). WSL shutdown skipped." }
+ # Windows PowerShell may decode the UTF-16 output with embedded NULs.
+ foreach ($line in $lines) {
+  $name = $line.Replace([string][char]0, '').Trim()
+  if ($name) { $name }
+ }
+}
+function Stop-DnaIdleWsl {
+ $running = @(Get-DnaRunningDistributions)
+ if ($running.Count) { return $running }
+ & wsl.exe --shutdown | Out-Host
+ if ($LASTEXITCODE -ne 0) { throw "WSL shutdown failed (exit $LASTEXITCODE)." }
+}
 function Set-DnaSwapFile([string]$AppRoot,[string]$HostConfig=(Join-Path $env:USERPROFILE '.wslconfig')){
  $target=Join-Path ([IO.Path]::GetFullPath($AppRoot)) 'DNA_Linux/WSL_Swap/dna-swap.vhdx';New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force|Out-Null
  $old=if(Test-Path -LiteralPath $HostConfig){[IO.File]::ReadAllText($HostConfig)}else{''};$escaped=$target.Replace('\','\\');$lines=New-Object 'Collections.Generic.List[string]';$inside=$false;$found=$false;$section=$false

@@ -366,7 +366,15 @@ def triangulation(focus, items, limit=1000):
     others = sorted({p for key in indexed if focus in key for p in key if p != focus})
     out = []
     examined = 0
+    missing = []
     for b, c in itertools.combinations(others, 2):
+        examined += 1
+        if examined > 200000:
+            return {"candidates": out, "limited": True, "missing_pairs": missing}
+        if not indexed.get(pair(b, c)):
+            if len(missing) < limit:
+                missing.append({"b": b, "c": c})
+            continue
         for ab in indexed[pair(focus, b)]:
             for ac in indexed[pair(focus, c)]:
                 if ab["chrom"] != ac["chrom"]:
@@ -374,7 +382,11 @@ def triangulation(focus, items, limit=1000):
                 for bc in indexed[pair(b, c)]:
                     examined += 1
                     if examined > 200000:
-                        return {"candidates": out, "limited": True}
+                        return {
+                            "candidates": out,
+                            "limited": True,
+                            "missing_pairs": missing,
+                        }
                     if bc["chrom"] != ab["chrom"]:
                         continue
                     start = max(ab["start"], ac["start"], bc["start"])
@@ -410,8 +422,16 @@ def triangulation(focus, items, limit=1000):
                         }
                     )
                     if len(out) >= limit:
-                        return {"candidates": out, "limited": True}
-    return {"candidates": out, "limited": False}
+                        return {
+                            "candidates": out,
+                            "limited": True,
+                            "missing_pairs": missing,
+                        }
+    return {
+        "candidates": out,
+        "limited": len(missing) >= limit,
+        "missing_pairs": missing,
+    }
 
 
 def graph_clusters(items):

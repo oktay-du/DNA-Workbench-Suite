@@ -59,5 +59,7 @@
   "t60": "Verfügbare Oberflächensprachen",
   "t61": "Buy Me a Coffee Spenden-QR-Code",
   "t62": "Führe Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT und weitere optionale Workflows lokal aus. Unter Windows x64 kann DeepVariant NVIDIA CUDA über Docker Desktop nutzen.",
-  "platformPriority": "Windows x64 (AMD64, AMD- und Intel-Prozessoren) ist die Hauptplattform. Linux, macOS und ARM bleiben Kompatibilitätsvorschauen. Durchgeführte Prüfungen stehen in den Release-Hinweisen."
+  "platformPriority": "Windows x64 (AMD64, AMD- und Intel-Prozessoren) ist die Hauptplattform. Linux, macOS und ARM bleiben Kompatibilitätsvorschauen. Durchgeführte Prüfungen stehen in den Release-Hinweisen.",
+  "t63": "Windows x64 mit einer Datei installieren oder aktualisieren. Ordner und Verknüpfungen wählen, dann DNA_Launcher.exe öffnen. Das Installationsprogramm ist auf Deutsch.",
+  "t64": "Unter Einstellungen eine von 36 Sprachen wählen und Textgröße, Kontrast und Animation anpassen. Online-Updates und optionale KI-Verbindungen direkt im Arbeitsbereich prüfen."
 }

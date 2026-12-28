@@ -191,11 +191,13 @@ function EnsureLinux{
  if($swapState.changed){State 'WSL-Swap' "Path is in the app folder. Change applies Windows-wide; current distributions are not terminated."}
  $pending=Join-Path $Root 'DNA_Software/UserData/Launcher/swap-restart.json'
  if($swapState.changed -or (Test-Path -LiteralPath $pending)){
-  $active=(@(& wsl.exe --list --running --quiet)-join "`n").Replace([string][char]0,'').Trim()
-  if($active){New-Item -ItemType Directory -Force -Path (Split-Path -Parent $pending)|Out-Null;@{swap=$swapState.path;reason='Windows-wide WSL restart pending'}|ConvertTo-Json|Set-Content -LiteralPath $pending;throw "WSL swap path has been prepared. Please quit ongoing WSL work and restart WSL; third-party distributions are not automatically stopped."}
-  & wsl.exe --shutdown
-  if($LASTEXITCODE-ne 0){throw "WSL configuration could not be reloaded."}
-  if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending}
+  # Keep the restart pending even if querying WSL or shutting it down fails.
+  if($swapState.changed){
+   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $pending)|Out-Null
+   @{swap=$swapState.path;reason='Windows-wide WSL restart pending'}|ConvertTo-Json|Set-Content -LiteralPath $pending
+  }
+  if(Stop-DnaIdleWsl){throw "WSL swap path has been prepared. Please quit ongoing WSL work and restart WSL; third-party distributions are not automatically stopped."}
+  Remove-Item -LiteralPath $pending
  }
  $target=Target 'DNA_Linux/DNA-SSD';$disk=Join-Path $target 'ext4.vhdx'
  $existing=@();$reg='HKCU:/Software/Microsoft/Windows/CurrentVersion/Lxss'

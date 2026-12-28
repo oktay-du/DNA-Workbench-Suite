@@ -42,3 +42,4 @@ updates:
     groups:
       cargo:
         patterns: ['*']
+        exclude-patterns: ['ureq']

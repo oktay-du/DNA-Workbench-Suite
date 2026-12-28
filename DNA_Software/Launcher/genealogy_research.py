@@ -263,10 +263,13 @@ def compute_mrca(r):
     }
 
 
-def compute_mini_export():
+def compute_mini_export(include_names=True, include_notes=False):
     with family.connect() as db:
         db.execute("BEGIN")
         people = [dict(r) for r in db.execute("SELECT * FROM people ORDER BY id")]
+        all_links = db.execute(
+            "SELECT a,b,kind,note FROM links ORDER BY a,b,kind"
+        ).fetchall()
         links = db.execute(
             "SELECT a, b, kind FROM links WHERE kind IN ('mother', 'father') "
             "ORDER BY b, kind, a"
@@ -296,12 +299,27 @@ def compute_mini_export():
         for parent in dict.fromkeys(key):
             if parent:
                 parent_families[parent].append(fid)
+    annotations = collections.defaultdict(list)
+    for source, other, kind, comment in all_links:
+        if source in ids and other in ids and re.fullmatch(r"[a-zA-Z_-]+", kind):
+            annotations[source].append((other, kind, comment))
     for p in people:
         person = p["id"]
         name = re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", p["label"]).replace(
             "@", "@@"
         )
+        if not include_names:
+            name = "Private " + ids[person].strip("@")
         text += ["0 " + ids[person] + " INDI", "1 NAME " + name]
+        for other, kind, comment in annotations[person]:
+            text.append(f"1 NOTE {kind} {ids[other]}")
+            if include_names and include_notes and comment:
+                text.append(
+                    "1 SOUR "
+                    + re.sub(
+                        r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", comment[:190]
+                    ).replace("@", "@@")
+                )
         if p["synthetic"]:
             text += ["1 NOTE Empty or hypothetical profile; no measured DNA implies."]
         if person in child_family:
@@ -315,7 +333,27 @@ def compute_mini_export():
             text += ["1 WIFE " + ids[mother]]
         text += ["1 CHIL " + ids[k] for k in kids]
     text += ["0 TRLR"]
+    check_people, check_edges, warnings = parse("\n".join(text))
+    expected = {
+        (ids[a], ids[b], "HUSB" if role == "father" else "WIFE")
+        for a, b, role in links
+        if a in ids and b in ids
+    }
+    if len(check_people) != len(people) or set(check_edges) != expected:
+        raise ValueError("GEDCOM round-trip lost a person or parent relation.")
     return {
+        "review": {
+            "people": len(check_people),
+            "parent_links": len(check_edges),
+            "notes_only": sum(
+                kind not in ("mother", "father") for _, _, kind, _ in all_links
+            ),
+            "hidden_names": 0 if include_names else len(people),
+            "omitted_notes": sum(bool(row[3]) for row in all_links)
+            if not (include_notes and include_names)
+            else 0,
+            "warnings": warnings,
+        },
         "text": "\n".join(text) + "\n",
         "filename": "DNAWorkbench-lokaler-Stammbaum.ged",
         "note": "Minimal export of explicitly registered mother/father links. step roles and unresolved siblings are not invented as biological parenting.",
@@ -332,5 +370,10 @@ def mini_export(r=None):
     import execution_journal
 
     return execution_journal.execute(
-        "research.gedcom-export", r or {}, lambda _: compute_mini_export()
+        "research.gedcom-export",
+        r or {},
+        lambda _: compute_mini_export(
+            (r or {}).get("include_names") is True,
+            (r or {}).get("include_notes") is True,
+        ),
     )

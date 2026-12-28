@@ -65,6 +65,37 @@ function bestSelectionCard() {
     )
   );
   const actions = el("div", "", "actions");
+  const previous = current.previous_selection;
+  if (previous) {
+    card.append(
+      el(
+        "h3",
+        window.DnaI18n.text("Compared with previous selection") + " · " + (previous.created || "")
+      ),
+      el(
+        "p",
+        "Δ SNPs " +
+          previous.included_delta +
+          " · Δ " +
+          t("Conflicts") +
+          " " +
+          previous.conflict_delta
+      )
+    );
+    for (const [name, count] of Object.entries(previous.primary_delta || {}))
+      card.append(el("p", name + " · Δ " + count));
+    if (previous.folder)
+      actions.append(
+        button(
+          t("Review previous selection"),
+          () => {
+            openTask("profile_activate", currentPerson());
+            fieldNodes.folder.value = previous.folder;
+          },
+          "secondary"
+        )
+      );
+  }
   actions.append(
     button(t("Renew BestDataset"), () => openTask("best_dataset"), "primary"),
     button(
@@ -883,6 +914,7 @@ document.addEventListener("pointerdown", (event) => {
     if (!picker.contains(event.target)) picker.open = false;
   }
 });
+const showMatrix = matrixRain(document.getElementById("matrix-rain"));
 function applySettings() {
   window.DnaI18n?.apply(state.settings);
   const actual =
@@ -892,6 +924,16 @@ function applySettings() {
         : "light"
       : state.settings.theme;
   document.documentElement.dataset.theme = actual;
+  document.documentElement.classList.toggle("av-contrast", !!state.settings.contrast);
+  document.documentElement.classList.toggle("av-reduce", !!state.settings.reduce);
+  document.documentElement.dataset.avZoom = state.settings.zoom || "100";
+  showMatrix(
+    actual === "dark" &&
+      state.settings.matrix !== false &&
+      !state.settings.reduce &&
+      !state.settings.contrast &&
+      !matchMedia("(forced-colors:active)").matches
+  );
   document.documentElement.dataset.design = state.settings.design || "studio";
   const language = $("language");
   if (language.dataset.locale !== state.settings.language) {
@@ -923,11 +965,86 @@ function applySettings() {
       location.origin
     );
 }
+// Fixed-size cells, independent of the document's scroll height.
+function matrixRain(canvas) {
+  const ctx = canvas.getContext("2d");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const glyphs = "0123456789ABCDEF<>+=*:{}";
+  const dx = 21,
+    dy = 18;
+  let cols,
+    rows,
+    timer,
+    active,
+    tick = 0;
+  // Stateless per-column timing keeps existing streams in place during resize.
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const period = 55;
+    for (let col = 0; col < cols; col++) {
+      const seed = (col * col * 37 + col * 131 + 417) % 997;
+      const shift = Math.floor(tick / (1 + (seed % 3))) + seed;
+      const length = 9 + (seed % 13);
+      for (let head = shift % period; head < rows + length; head += period) {
+        for (let i = Math.max(0, head - rows + 1); i < length && i <= head; i++) {
+          const row = head - i;
+          const code =
+            (seed * 23 + row * row * 19 + row * 73 + Math.floor((tick + seed + row) / 13) * 7) %
+            glyphs.length;
+          ctx.fillStyle = i === 0 ? "#72ffc0" : "#16ed73";
+          ctx.globalAlpha = i === 0 ? 0.74 : 0.51 * (1 - i / length);
+          ctx.fillText(glyphs[code], col * dx + dx / 2, row * dy + dy / 2);
+        }
+      }
+    }
+  }
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    cols = Math.floor(w / dx);
+    rows = Math.floor(h / dy);
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    ctx.scale(scale, scale);
+    ctx.font = "bold 14px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    draw();
+  }
+  function sync() {
+    clearInterval(timer);
+    window.removeEventListener("resize", resize);
+    canvas.hidden = !active || document.hidden;
+    if (canvas.hidden || !ctx) return;
+    window.addEventListener("resize", resize);
+    resize();
+    if (!motion.matches)
+      timer = setInterval(() => {
+        tick++;
+        draw();
+      }, 90);
+  }
+  document.addEventListener("visibilitychange", sync);
+  motion.addEventListener("change", sync);
+  return (enabled) => {
+    active = enabled;
+    sync();
+  };
+}
 async function saveSettings(change) {
   const settings = await api("/suite/settings", { ...state.settings, ...change });
   refreshEpoch++;
   state.settings = settings;
   applySettings();
+  if (!change.language && $("matrix-enabled")) {
+    for (const b of document.querySelectorAll("[data-theme-option]")) {
+      const active = b.dataset.themeOption === settings.theme;
+      b.classList.toggle("selected", active);
+      b.setAttribute("aria-pressed", String(active));
+    }
+    return;
+  }
   renderNavigation();
   render();
 }
@@ -2036,26 +2153,29 @@ async function jobsPageDetail(id, pid) {
   $("main").append(c);
 }
 function renderLocalSettings() {
-  header("Your workspace", "Your workspace", t("Language, appearance and local services."));
+  header("Settings", "Settings", t("Language, appearance and local services."));
   const card = el("section", "", "card");
-  card.append(el("h2", t("Settings")));
+  card.append(el("h2", "General"));
+
   settingRow(
     card,
     t("Language"),
     t("Menus and controls. Provider reports retain their original language."),
     languagePicker()
   );
+  card.append(el("h2", "Appearance"));
   const modes = el("div", "", "theme-options");
-  for (const [id, de, en] of [
-    ["light", "☀ Light", "☀ Light"],
-    ["dark", "◐ Dark", "◐ Dark"],
-    ["system", "▣ System", "▣ System"],
+  for (const [id, title] of [
+    ["light", "☀ Light"],
+    ["dark", "◐ Dark"],
+    ["system", "▣ System"],
   ]) {
     const b = el(
       "button",
-      t(de, en),
+      t(title),
       "theme-option" + (state.settings.theme === id ? " selected" : "")
     );
+    b.dataset.themeOption = id;
     b.onclick = () => run(() => saveSettings({ theme: id }));
     modes.append(b);
   }
@@ -2071,18 +2191,73 @@ function renderLocalSettings() {
     design
   );
   settingRow(card, t("Appearance"), t("Saved for this workspace."), modes);
+  const matrix = el("input");
+  matrix.id = "matrix-enabled";
+  matrix.type = "checkbox";
+  matrix.checked = state.settings.matrix !== false;
+  const label = t("Matrix effect");
+  matrix.setAttribute("aria-label", label);
+  matrix.onchange = () => run(() => saveSettings({ matrix: matrix.checked }));
+  settingRow(card, label, t("◐ Dark"), matrix);
+  card.append(el("h2", "Accessibility"));
+  for (const [key, caption] of [
+    ["reduce", "Reduce motion"],
+    ["contrast", "High contrast"],
+  ]) {
+    const control = el("input");
+    control.type = "checkbox";
+    control.checked = !!state.settings[key];
+    control.setAttribute("aria-label", t(caption));
+    control.onchange = () => run(() => saveSettings({ [key]: control.checked }));
+    settingRow(card, caption, "Pauses the Matrix background.", control);
+  }
+  const zoom = el("select");
+  for (const level of [100, 125, 150, 175, 200]) zoom.add(new Option(level + " %", level));
+  zoom.value = state.settings.zoom || "100";
+  zoom.setAttribute("aria-label", t("Text size"));
+  zoom.onchange = () => run(() => saveSettings({ zoom: zoom.value }));
+  settingRow(card, "Text size", "100–200 %", zoom);
+  card.append(el("h2", "AI & models"));
+  const local = el("div"),
+    tools = el("div");
   settingRow(
     card,
     t("AI model & runtime"),
     t("Optional and local. Load only when you need the chat."),
-    button(t("Open AI setup"), () => go("ai"))
+    button(t("Open AI setup"), async () => {
+      if (local.childElementCount) {
+        local.hidden = !local.hidden;
+        return;
+      }
+      const status = await api("/ai/status");
+      local.replaceChildren(el("p", status.model));
+      modelControls(local, status);
+    })
   );
+  card.append(local, el("h2", "Integrations"));
   settingRow(
     card,
     t("Tools & data versions"),
     t("Review versions, sources and installations."),
-    button(t("Open plugins"), () => go("plugins"))
+    button(t("Open plugins"), () => {
+      if (tools.childElementCount) {
+        tools.hidden = !tools.hidden;
+        return;
+      }
+      const frame = el("iframe");
+      frame.title = t("Plugins & sources");
+      frame.src = "/plugins#person=" + encodeURIComponent(currentPerson());
+      pluginFrame = frame;
+      frame.onload = () =>
+        frame.contentWindow.postMessage(
+          { action: "dna-appearance", ...state.settings },
+          location.origin
+        );
+      tools.className = "embed-card";
+      tools.append(frame);
+    })
   );
+  card.append(tools, el("h2", "Workspace"));
   settingRow(
     card,
     t("Storage location"),
@@ -2104,6 +2279,76 @@ function renderLocalSettings() {
 function settingsPage() {
   renderLocalSettings();
   window.renderCloudSettings?.($("main"));
+  const card = el("section", "", "card"),
+    line = el("p", "", "muted");
+  line.setAttribute("role", "status");
+  let offer = null;
+  const check = button("Check for updates", async () => {
+    install.disabled = check.disabled = true;
+    offer = null;
+    approval.checked = false;
+    approval.disabled = true;
+    line.textContent = "Checking online …";
+    try {
+      offer = await profileCommand("app.update.check", { include_preview: false });
+      line.textContent =
+        offer.status +
+        " · " +
+        offer.installed +
+        " → " +
+        offer.latest +
+        (offer.size ? " · " + (offer.size / 1048576).toFixed(1) + " MiB" : "");
+      approval.disabled = !offer.available;
+    } catch (e) {
+      line.textContent = e.message;
+    } finally {
+      check.disabled = false;
+    }
+  });
+  const install = button("Install update", async () => {
+    if (!offer?.available || !approval.checked) return;
+    install.disabled = check.disabled = true;
+    try {
+      await profileCommand("app.update.install", {
+        target: offer.latest,
+        review_id: offer.review_id,
+        confirmed: true,
+        include_preview: false,
+      });
+      approval.checked = false;
+      offer = null;
+      await refreshUpdate();
+    } catch (e) {
+      line.textContent = e.message;
+      check.disabled = false;
+    }
+  });
+  async function refreshUpdate() {
+    const r = await profileCommand("app.update.status", {});
+    line.textContent =
+      (r.installed || state.version) +
+      " · " +
+      window.DnaI18n.text(r.blocked || r.job?.message || r.job?.phase || "GitHub Releases");
+    check.disabled = !!r.blocked || r.job?.phase === "running";
+    if (r.job?.phase === "running" && card.isConnected) setTimeout(() => run(refreshUpdate), 1500);
+  }
+  install.disabled = check.disabled = true;
+  const approval = el("input"),
+    label = el("label");
+  approval.type = "checkbox";
+  label.append(approval, " Install the reviewed version");
+  approval.onchange = () => (install.disabled = !offer?.available || !approval.checked);
+  card.append(
+    el("h2", "Update"),
+    line,
+    check,
+    label,
+    install,
+    el("h2", "About"),
+    el("p", "DNA Workbench Suite · " + state.version)
+  );
+  $("main").append(card);
+  refreshUpdate().catch((e) => (line.textContent = e.message));
 }
 function settingRow(card, title, description, control) {
   const row = el("div", "", "settings-row"),
@@ -2111,6 +2356,39 @@ function settingRow(card, title, description, control) {
   copy.append(el("h3", title), el("p", description));
   row.append(copy, control);
   card.append(row);
+}
+function modelControls(side, status) {
+  if (!status.installed)
+    side.append(
+      button(
+        t("Install model · ~664 MB"),
+        async () => {
+          await api("/ai/install");
+          const line = el("p", t("Download started …"), "muted");
+          side.append(line);
+          async function poll() {
+            const r = await api("/ai/status");
+            line.textContent =
+              r.installation.detail +
+              " · " +
+              Math.round((r.installation.bytes || 0) / 1048576) +
+              " MB";
+            if (!line.isConnected) return;
+            if (r.installation.state === "running") setTimeout(() => run(poll), 2500);
+            else if (r.installed) render();
+          }
+          await poll();
+        },
+        "primary"
+      )
+    );
+  else
+    side.append(
+      button(t("Unload model"), async () => {
+        await api("/ai/stop");
+        render();
+      })
+    );
 }
 async function aiPage() {
   header(
@@ -2129,36 +2407,7 @@ async function aiPage() {
     el("h2", cloud.assistant === "api" && cloud.enabled ? cloud.chat_model : status.model),
     el("span", status.installed ? t("Installed") : t("Optional download"), "pill")
   );
-  if (!status.installed)
-    side.append(
-      button(
-        t("Install model · ~664 MB"),
-        async () => {
-          await api("/ai/install");
-          const line = el("p", t("Download started …"), "muted");
-          side.append(line);
-          async function poll() {
-            const r = await api("/ai/status");
-            line.textContent =
-              r.installation.detail +
-              " · " +
-              Math.round((r.installation.bytes || 0) / 1048576) +
-              " MB";
-            if (r.installation.state === "running") setTimeout(() => run(poll), 2500);
-            else if (r.installed) render();
-          }
-          await poll();
-        },
-        "primary"
-      )
-    );
-  else
-    side.append(
-      button(t("Unload model"), async () => {
-        await api("/ai/stop");
-        render();
-      })
-    );
+  modelControls(side, status);
   side.append(
     notice(
       cloud.assistant === "api" && cloud.enabled

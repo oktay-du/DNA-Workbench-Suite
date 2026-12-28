@@ -1,14 +1,43 @@
 # DNA Workbench Suite
 
-**DNA files, family records and research workflows in one local workspace.**
+**Your genome. Your workspace.** Organize DNA files and family records, compare evidence and trace results back to the original sources.
 
-[Download](https://github.com/oktay-du/DNA-Workbench-Suite/releases/latest) · [Website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Installation guide](docs/GETTING_STARTED.md) · [Translations](#translations)
+[Download for Windows x64 · v2.1.7](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/dna-2.1.7-c66e6b6-Updater-1.2.0-win-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.7) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/SHA256SUMS.txt)
 
-Organize your sources by person and provider, compare compatible files, and keep the inputs and results behind every analysis.
+![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
-![App tour with light and dark mode, the language picker and synthetic profile files](docs/images/workspace-demo.gif)
+[Still screenshots](#desktop-gallery) · [Feature inventory](FEATURES.md) · [CLI and MCP](APP_CONTROL.md) · [License](LICENSE)
 
-[Watch the app tour](https://oktay-du.github.io/DNA-Workbench-Suite/#tour) · [Screenshot gallery](docs/GALLERY.md)
+## Install or update
+
+1. Download the **Windows x64 updater** above. It supports a new installation and an update. Python is included for setup.
+2. Close the running app, review the destination and choose whether to create desktop and Start menu shortcuts. The standalone installer uses German prompts.
+3. Open **DNA_Launcher.exe**. Under **Settings → General → Language**, choose English, Deutsch, Türkçe or العربية. Arabic uses a right-to-left layout. The language is saved locally.
+
+Use **Settings → Update** to check for a newer release online. The Matrix effect, reduced motion, contrast and text size are configurable. Technical logs and system dialogs can use their original language.
+
+The public examples contain synthetic data. Keep real profiles and credentials outside the repository. Review permissions before using optional online services.
+
+## What's new in 2.1.7
+
+- **Explore synthetic data.** Start with Alex, Robin, Sam and Taylor Example. Learn the tools without importing personal data.
+- **Organize evidence.** Inspect file types and reference builds, check sample quality and keep measured values distinct from imputed ones.
+- **Connect family records.** Review GEDCOM, manage people and documents and compare compatible profiles. Keep hypotheses separate from confirmed relationships.
+- **Plan a workflow.** Review prerequisites, select compatible inputs and follow queued jobs. Some scientific tools and data require additional installation.
+- **Trace results.** Link findings, reports and exports to their input files and review the recorded limitations. Research results are not medical diagnoses.
+- **Control optional services.** Manage the local assistant, provider permissions and integrations. Check what leaves the computer before approving an external request.
+
+## Desktop gallery
+
+Four synthetic sample profiles | Research workflows
+--- | ---
+[![Four synthetic sample profiles](docs/images/dna-dashboard.png)](docs/images/dna-dashboard.png) | [![Research workflows](docs/images/dna-workflows.png)](docs/images/dna-workflows.png)
+
+Profile file manager | Settings
+--- | ---
+[![Profile file manager](docs/images/dna-file-manager.png)](docs/images/dna-file-manager.png) | [![Settings](docs/images/dna-settings.png)](docs/images/dna-settings.png)
+
+[Animated tour and platform downloads](https://oktay-du.github.io/DNA-Workbench-Suite/#tour) · [Installation guide](docs/GETTING_STARTED.md) · [Translations](#translations)
 
 ## What you can do
 
@@ -52,7 +81,7 @@ These are selected tools the suite integrates or can launch. Availability varies
 
 **Windows x64 (AMD64, AMD and Intel CPUs) is the primary desktop target.** Linux, macOS and ARM packages remain compatibility previews. Package builds, command-help checks and executed workflows are reported separately in the [validation record](docs/RELEASE_VALIDATION.md).
 
-1. On Windows, extract the archive and run the launcher. Complete Core setup when prompted.
+1. For the alternative Windows ZIP, extract it and run the launcher. Complete Core setup when prompted.
 2. On Linux, start the included shell launcher with Python, GTK and WebKitGTK installed.
 3. On macOS, keep the app beside the extracted workspace files. The preview requires macOS 13 or later and Python 3.12 or later.
 4. Start with the included synthetic samples to try the workflows without using personal files.
@@ -87,3 +116,9 @@ Support the project · [Buy Me a Coffee](https://buymeacoffee.com/okioki) · [NO
 The app includes 36 offline interface languages. Choose a translation of this project page below.
 
 [Deutsch](README.de.md) · [English](README.md) · [Türkçe](docs/readme/README.tr.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Português](docs/readme/README.pt.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Svenska](docs/readme/README.sv.md) · [Ελληνικά](docs/readme/README.el.md) · [Čeština](docs/readme/README.cs.md) · [Română](docs/readme/README.ro.md) · [Magyar](docs/readme/README.hu.md) · [Polski](docs/readme/README.pl.md) · [Українська](docs/readme/README.uk.md) · [Русский](docs/readme/README.ru.md) · [العربية](docs/readme/README.ar.md) · [فارسی](docs/readme/README.fa.md) · [اردو](docs/readme/README.ur.md) · [हिन्दी](docs/readme/README.hi.md) · [नेपाली](docs/readme/README.ne.md) · [ქართული](docs/readme/README.ka.md) · [Հայերեն](docs/readme/README.hy.md) · [Монгол](docs/readme/README.mn.md) · [简体中文](docs/readme/README.zh-Hans.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Bahasa Indonesia](docs/readme/README.id.md) · [Bahasa Melayu](docs/readme/README.ms.md) · [Tiếng Việt](docs/readme/README.vi.md) · [ไทย](docs/readme/README.th.md) · [Filipino](docs/readme/README.fil.md) · [አማርኛ](docs/readme/README.am.md) · [Kiswahili](docs/readme/README.sw.md) · [Soomaali](docs/readme/README.so.md) · [Hausa](docs/readme/README.ha.md)
+
+## Common app control v1
+
+Use `capabilities` to discover portable commands and `schema` for their arguments.
+Use `mcp-config --namespaced` when combining several servers in one client.
+[CLI and MCP reference, local model configuration and error codes](APP_CONTROL.md).

@@ -59,5 +59,7 @@
   "t60": "የሚገኙ የበይነገጽ ቋንቋዎች",
   "t61": "Buy Me a Coffee ልገሳ QR ኮድ",
   "t62": "Sarek፣ PGS Catalog Calculator፣ RFMix፣ Ensembl VEP፣ OpenCRAVAT እና ሌሎች አማራጭ የሥራ ሂደቶችን በኮምፒውተርዎ ላይ ያሂዱ። በWindows x64፣ DeepVariant በDocker Desktop በኩል NVIDIA CUDAን መጠቀም ይችላል።",
-  "platformPriority": "Windows x64 (AMD64፣ AMD እና Intel ፕሮሰሰሮች) ዋናው የዴስክቶፕ መድረክ ነው። የLinux፣ macOS እና ARM ጥቅሎች የተኳኋኝነት ቅድመ ስሪቶች ናቸው፤ የተካሄዱትን ሙከራዎች በስሪት ማስታወሻዎች ይመልከቱ።"
+  "platformPriority": "Windows x64 (AMD64፣ AMD እና Intel ፕሮሰሰሮች) ዋናው የዴስክቶፕ መድረክ ነው። የLinux፣ macOS እና ARM ጥቅሎች የተኳኋኝነት ቅድመ ስሪቶች ናቸው፤ የተካሄዱትን ሙከራዎች በስሪት ማስታወሻዎች ይመልከቱ።",
+  "t63": "በጀርመንኛ የሚታየውን መጫኛ ተጠቅመው በWindows x64 ላይ ይጫኑ ወይም ያዘምኑ። ከዚያ DNA_Launcher.exe ይክፈቱ።",
+  "t64": "በቅንብሮች ውስጥ ከ36 ቋንቋዎች ይምረጡ። የጽሑፍ መጠንን፣ ንፅፅርንና እንቅስቃሴን ያስተካክሉ።"
 }

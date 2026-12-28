@@ -240,6 +240,27 @@ class AgentControlTests(unittest.TestCase):
                 "ui.open_workflow", {"task": "pharmcat", "inputs": {"cmd": "anything"}}
             )
 
+    def test_common_navigation_waits_for_desktop_ack(self):
+        control = mcp_dna.common(self.client)
+        pending = control.execute("ui-navigate", {"route": "dashboard"})["result"]
+        self.assertEqual(pending["status"], "queued")
+        self.assertIsNone(pending["route"])
+        self.client.post("/agent/ui/poll", {"client": "fixture", "view": {"route": "dashboard"}})
+        self.client.post("/agent/ui/ack", {"client": "fixture", "event_id": pending["eventId"], "ok": True})
+        current = control.execute("ui-current", {})["result"]
+        self.assertEqual(current["route"], "dashboard")
+        self.assertEqual(current["events"], [{"eventId": pending["eventId"], "status": "applied"}])
+        self.assertNotIn("payload", current)
+        with patch.object(agent_control, "GUI", False):
+            self.assertEqual(control.execute("ui-back", {})["errorCode"], "NO_GUI")
+
+    def test_mcp_back_enqueues_only_a_typed_gui_event(self):
+        result = mcp_dna.call("dna_ui__back", {}, client=self.client)
+        self.assertFalse(result["acknowledged"])
+        self.assertEqual(result["payload"], {"type": "back"})
+        with self.assertRaises(agent_client.ClientError):
+            self.client.call("ui.back", {"route": "external"})
+
     def test_compact_navigation_uses_typed_gui_channel(self):
         result = self.client.call("ui.navigation", {"open": True})["result"]
         self.assertFalse(result["acknowledged"])

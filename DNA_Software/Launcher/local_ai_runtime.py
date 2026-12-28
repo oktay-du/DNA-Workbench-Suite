@@ -14,6 +14,7 @@ import time
 from tempfile import TemporaryDirectory
 import zipfile
 
+from app_control_v1 import managed_gpu
 import hardware
 import network_io
 
@@ -55,6 +56,8 @@ def runtime_path(base, backend):
 
 
 def candidates(vendors, available):
+    if managed_gpu("DNA"):
+        return []
     preferred = [
         backend
         for vendor, backend in PREFERENCE.items()
@@ -221,21 +224,28 @@ def select_device(output, backend):
             re.IGNORECASE,
         ):
             continue
-        free = re.search(r"(\d+)\s*(?:MiB|MB) free", match[2], re.IGNORECASE)
-        total = re.search(r"(\d+)\s*(?:MiB|MB)", match[2], re.IGNORECASE)
-        memory = int((free or total)[1]) if free or total else None
-        if memory is None or memory >= 896:
+        free = re.search(
+            r"(?:^|[(,\s])(\d{1,9})\s*(MiB|MB)\s+free\b", match[2], re.IGNORECASE
+        )
+        if not free:
+            continue
+        memory = int(free[1])
+        if free[2].lower() == "mb":
+            memory = memory * 1_000_000 // (1024**2)
+        if memory >= 896:
             # Integrated GPUs can report shared RAM as VRAM. Prefer a discrete Vulkan card.
             discrete = backend == "vulkan" and bool(
                 re.search(
                     r"NVIDIA|Radeon\s+(RX|PRO)|Arc\s+[AB]\d", match[2], re.IGNORECASE
                 )
             )
-            choices.append((discrete, memory or 0, match[1]))
+            choices.append((discrete, memory, match[1]))
     return max(choices)[2] if choices else None
 
 
 def device(binary, backend, *, cancelled=None):
+    if managed_gpu("DNA"):
+        return None
     if cancelled is not None and cancelled():
         return None
     try:

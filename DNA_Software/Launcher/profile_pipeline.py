@@ -1009,6 +1009,29 @@ def activate(person, folder, cancel=lambda: False):
                         NOW(),
                     ),
                 )
+        if prior:
+            before = json.loads(prior[0])
+
+            def counts(record):
+                return {
+                    p["provider"]: p["primary_snps"]
+                    for p in record.get("provider_contributions", [])
+                    if "provider" in p and "primary_snps" in p
+                }
+
+            old, new = counts(before), counts(r)
+            r["previous_selection"] = {
+                "folder": before.get("folder"),
+                "created": before.get("created"),
+                "included_delta": r["statistics"]["included"]
+                - before["statistics"]["included"],
+                "conflict_delta": r["statistics"].get("conflicts", 0)
+                - before["statistics"].get("conflicts", 0),
+                "primary_delta": {
+                    k: new.get(k, 0) - old.get(k, 0)
+                    for k in sorted(old.keys() | new.keys())
+                },
+            }
         r["folder"] = str(folder)
         r["preferred_for"] = ["vcf_qc", "roh", "beagle", "pgs"]
         r["auto_refresh"] = False

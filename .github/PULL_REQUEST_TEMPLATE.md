@@ -17,3 +17,8 @@ List the relevant checks actually run and their results. For UI or performance c
 - [ ] Applicable component notices and documentation are preserved.
 
 AI assistance, if used: <!-- Brief disclosure; no private conversations or prompts required. -->
+
+## Maintenance checks
+
+- [ ] Interface changes include a regenerated FEATURES.md and passing inventory checks.
+- [ ] Dependency updates include related locks, integrity pins and compatibility checks where applicable.

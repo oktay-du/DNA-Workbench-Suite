@@ -27,6 +27,33 @@ class SuiteTests(unittest.TestCase):
             p.stop()
         self.tmp.cleanup()
 
+    def test_matrix_preference_survives_other_changes(self):
+        initial = suite_api.settings()
+        self.assertTrue(initial["matrix"])
+        suite_api.settings({**initial, "matrix": False})
+        self.assertFalse(
+            suite_api.settings({"theme": "light", "language": "en"})["matrix"]
+        )
+        with self.assertRaises(ValueError):
+            suite_api.settings({**initial, "matrix": "false"})
+
+    def test_display_change_preserves_app_preferences(self):
+        suite_api.settings(
+            dict(
+                language="de",
+                theme="system",
+                design="archive",
+                matrix=False,
+                zoom="150",
+            )
+        )
+        result = suite_api.settings(dict(language="de", theme="system", contrast=True))
+        self.assertEqual(
+            (result["design"], result["matrix"], result["zoom"]),
+            ("archive", False, "150"),
+        )
+        self.assertTrue(result["contrast"])
+
     def test_settings_persist_and_validate(self):
         suite_api.settings({"language": "en", "theme": "dark"})
         self.assertEqual(suite_api.settings()["theme"], "dark")

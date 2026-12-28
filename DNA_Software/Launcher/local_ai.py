@@ -962,7 +962,39 @@ def chat(r):
     }
 
 
+def local_prompt(text, confirm):
+    """Optional text-only loopback adapter, isolated from the owned model and profiles."""
+    port = os.environ.get("DNA_LOCAL_CHAT_PORT", "")
+    if not port.isascii() or not port.isdecimal() or not 1024 <= int(port) <= 65535:
+        raise ValueError(
+            "Configure DNA_LOCAL_CHAT_PORT for a trusted local server first."
+        )
+    if confirm is not True or not text.strip() or len(text) > 12000:
+        raise ValueError("Explicit confirmation and prompt required.")
+    payload = {
+        "model": os.environ.get("DNA_LOCAL_CHAT_MODEL", "autotune"),
+        "messages": [{"role": "user", "content": text}],
+        "max_tokens": 512,
+        "stream": False,
+    }
+    req = urllib.request.Request(
+        "http://127.0.0.1:" + port + "/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with network_io.open_loopback(req, timeout=120) as response:
+        raw = response.read(262145)
+    if len(raw) > 262144:
+        raise ValueError("Local model response exceeded 256 KiB.")
+    content = json.loads(raw)["choices"][0]["message"]["content"]
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Invalid local model response.")
+    return {"answer": content[:12000], "actions": [], "mode": "local-prompt"}
+
+
 def dispatch(action, r):
+    if action == "local_prompt":
+        return local_prompt(r["text"], r["confirm"])
     if action == "status":
         return status()
     if action == "install":

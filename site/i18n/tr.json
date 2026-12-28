@@ -59,5 +59,7 @@
   "t60": "Mevcut arayüz dilleri",
   "t61": "Buy Me a Coffee bağış QR kodu",
   "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT ve diğer isteğe bağlı iş akışlarını yerel olarak çalıştırın. Windows x64'te DeepVariant, Docker Desktop üzerinden NVIDIA CUDA kullanabilir.",
-  "platformPriority": "Windows x64 (AMD64, AMD ve Intel işlemciler) ana masaüstü platformudur. Linux, macOS ve ARM paketleri uyumluluk önizlemeleridir. Yapılan testler sürüm notlarında listelenir."
+  "platformPriority": "Windows x64 (AMD64, AMD ve Intel işlemciler) ana masaüstü platformudur. Linux, macOS ve ARM paketleri uyumluluk önizlemeleridir. Yapılan testler sürüm notlarında listelenir.",
+  "t63": "Windows x64 için tek dosyayla kurun veya güncelleyin. Klasörü ve kısayolları seçip DNA_Launcher.exe dosyasını açın. Kurulum ekranları Almancadır.",
+  "t64": "Ayarlardan 36 dil arasından seçim yapın. Yazı boyutunu, kontrastı ve animasyonu ayarlayın. Çevrimiçi güncellemeleri ve isteğe bağlı yapay zekâ bağlantılarını inceleyin."
 }

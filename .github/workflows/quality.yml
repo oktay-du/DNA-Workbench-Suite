@@ -19,6 +19,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install mypy pyright vulture radon coverage codespell
+      - name: Check feature inventory
+        run: python scripts/Build-FeatureInventory.py --check
+      - name: Verify matching WebView2 build pins
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          from xml.etree import ElementTree
+          root = Path("DNA_Software/Launcher")
+          doc = ElementTree.parse(root / "DNAWorkbench.csproj")
+          expected = doc.find(".//PackageReference[@Include='Microsoft.Web.WebView2']").attrib["Version"]
+          script = ast.parse((root / "fetch_webview_sdk.py").read_text(encoding="utf-8"))
+          pin = next(ast.literal_eval(x.value) for x in script.body if isinstance(x, ast.Assign) and isinstance(x.targets[0], ast.Name) and x.targets[0].id == "version")
+          if expected != pin:
+              raise SystemExit("Update fetch_webview_sdk.py and its SHA-256 together with the WebView2 reference")
+          PY
       - name: Mypy (scoped security modules)
         run: python -m mypy
       - name: Pyright (scoped security modules)
@@ -28,7 +44,9 @@ jobs:
       - name: Radon complexity report
         run: python -m radon cc DNA_Software/Launcher scripts -s -n C
       - name: Codespell
-        run: codespell --ignore-words-list=aktion,aktive,als,archiv,australien,burnin,diagramm,fo,funktion,imput,indien,intervall,lokale,lokales,manuell,modell,oder,polygone,qualit,referenz,segmente,vor $(find DNA_Software/Launcher scripts -maxdepth 1 -name '*.py' ! -name 'test_*.py') README.md SECURITY.md pyproject.toml
+        run: |
+          find DNA_Software/Launcher scripts -maxdepth 1 -name '*.py' ! -name 'test_*.py' \
+            -exec codespell --ignore-words-list=aktion,aktive,als,archiv,australien,burnin,diagramm,fo,funktion,imput,indien,intervall,lokale,lokales,manuell,modell,oder,polygone,qualit,referenz,segmente,vor README.md SECURITY.md pyproject.toml {} +
       - name: Coverage gate
         run: |
           python -m pip install -r requirements-dev.txt
@@ -55,8 +73,10 @@ jobs:
           python-version: '3.12'
       - name: actionlint
         run: |
-          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-          ./actionlint -color
+          curl --proto '=https' --tlsv1.2 -fLsS https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
       - name: zizmor workflow audit
         run: |
           python -m pip install zizmor

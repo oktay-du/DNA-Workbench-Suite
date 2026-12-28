@@ -1,7 +1,7 @@
 """Explicit shared workflow DAG, built on the existing validated task runner/cache."""
 
 from pathlib import Path
-import contextlib, datetime, json, threading, uuid
+import contextlib, datetime, json, threading, uuid, time, statistics
 import source_store, suite_api, workflow_sources, result_cache, profile_identity, security_paths
 
 GUARD = threading.RLock()
@@ -370,6 +370,16 @@ def plan(person, recipe):
             )
         else:
             steps.append(task_plan(person, task, recipe))
+    elapsed = {}
+    for saved in _recent_runs(person):
+        if saved.get("recipe") != recipe:
+            continue
+        for old in saved.get("steps", []):
+            if old.get("status") == "completed" and old.get("duration_s", 0) > 0:
+                elapsed.setdefault(old["task"], []).append(old["duration_s"])
+    for step in steps:
+        if step["task"] in elapsed and step["status"] != "reusable":
+            step["estimate_s"] = round(statistics.median(elapsed[step["task"]]), 2)
     return {
         "person": person,
         "recipe": recipe,
@@ -514,6 +524,7 @@ def worker(folder, state):
                 if old["task"] != "parent_origin"
                 else old
             )
+            started_step = time.monotonic()
             state["steps"][i] = step
             task = step["task"]
             if any(
@@ -582,6 +593,7 @@ def worker(folder, state):
                     else:
                         step.update(status="needs_attention", error=str(error))
                         log(task + ": " + str(error))
+            step["duration_s"] = round(time.monotonic() - started_step, 3)
             done[task] = step["status"]
             state["completed"] = sum(
                 x.get("status") in ("completed", "reused") for x in state["steps"]

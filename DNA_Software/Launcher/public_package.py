@@ -99,6 +99,8 @@ LAUNCHER += [
     "local_ai_runtime.py",
     "ai-runtimes.json",
     "mcp_dna.py",
+    "app_control_v1.py",
+    "test_app_control_v1.py",
     "ai-packages.json",
     "test_import_mode.py",
     "test_suite_api.py",
@@ -622,6 +624,7 @@ def package():
         include_extra(source, target)
     for name in [
         "AGENTS.md",
+        "APP_CONTROL.md",
         ".editorconfig",
         "pyproject.toml",
         "eslint.config.mjs",

@@ -59,5 +59,7 @@
   "t60": "Tillgängliga gränssnittsspråk",
   "t61": "Buy Me a Coffee donations QR-kod",
   "t62": "Kör Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT och andra valfria arbetsflöden lokalt. På Windows x64 kan DeepVariant använda NVIDIA CUDA via Docker Desktop.",
-  "platformPriority": "Windows x64 (AMD64, AMD- och Intel-processorer) är den primära datorplattformen. Paketen för Linux, macOS och ARM är förhandsversioner för kompatibilitet. Se versionsinformationen för vilka tester som har körts."
+  "platformPriority": "Windows x64 (AMD64, AMD- och Intel-processorer) är den primära datorplattformen. Paketen för Linux, macOS och ARM är förhandsversioner för kompatibilitet. Se versionsinformationen för vilka tester som har körts.",
+  "t63": "Installera eller uppdatera i Windows x64 med det tyskspråkiga installationsprogrammet. Öppna DNA_Launcher.exe.",
+  "t64": "Välj bland 36 språk i inställningarna, justera textstorlek, kontrast och animering och sök efter uppdateringar."
 }

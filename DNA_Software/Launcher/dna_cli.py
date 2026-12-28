@@ -4,6 +4,8 @@ import argparse, sys
 import portable_json as json
 from pathlib import Path
 import command_bus
+from app_control_v1 import ACTIONS
+from mcp_dna import common
 from agent_client import Client, SessionClient, MAX_REQUEST_BYTES, request_frames
 import portable_paths
 
@@ -26,7 +28,15 @@ def rpc(message, client=None):
     params = message.get("params", {})
     if not isinstance(params, dict):
         raise ValueError("JSON-RPC params must be an object")
-    if method == "commands.list":
+    if method in ("command.execute", "commands.schema") and params.get("command") in ACTIONS:
+        if "id" not in message:
+            return None
+        control = common(client)
+        if method == "commands.schema":
+            result = control.schema(params["command"])
+        else:
+            result = control.execute(params["command"], params.get("arguments", {}), remote=True)
+    elif method == "commands.list":
         result = command_bus.manifest()
     elif method == "commands.schema":
         result = next(
@@ -56,10 +66,12 @@ def main(argv=None):
     )
     parser.add_argument("--control", help="Explicit local control.json path")
     sub = parser.add_subparsers(dest="action", required=True)
+    for action, description in ACTIONS.items():
+        sub.add_parser(action, help=description).add_argument("values", nargs="*")
     listing = sub.add_parser("commands", help="List commands without starting services")
     listing.add_argument("--search", default="")
     schema = sub.add_parser("schema")
-    schema.add_argument("command")
+    schema.add_argument("command", nargs="?")
     call = sub.add_parser("call")
     call.add_argument("command")
     group = call.add_mutually_exclusive_group()
@@ -77,11 +89,16 @@ def main(argv=None):
         help="Open the native Linux or macOS workspace window",
     )
     sub.add_parser("openapi")
-    sub.add_parser(
+    config = sub.add_parser(
         "mcp-config", help="Print configuration with this SSD Python and script paths"
     )
+    config.add_argument("--namespaced", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.action in ACTIONS:
+            return common(SessionClient(args.control)).cli([args.action, *args.values])
+        if args.action == "schema" and (args.command is None or args.command in ACTIONS):
+            return common().cli(["schema"] + ([args.command] if args.command else []))
         if args.action == "commands":
             result = command_bus.manifest()
             result["commands"] = [
@@ -114,16 +131,10 @@ def main(argv=None):
                     str(Path(args.control).resolve()),
                     "mcp",
                 ]
-            emit(
-                {
-                    "mcpServers": {
-                        "dna-workbench": {
-                            "command": sys.executable,
-                            "args": command,
-                        }
-                    }
-                }
-            )
+            server = {"command": sys.executable, "args": command}
+            if args.namespaced:
+                server["env"] = {"DNA_V1_NAMESPACED": "1"}
+            emit({"mcpServers": {"dna-workbench": server}})
         elif args.action == "serve":
             import runpy
 
@@ -147,7 +158,9 @@ def main(argv=None):
                     message = json.loads(
                         line.decode("utf-8-sig") if isinstance(line, bytes) else line
                     )
-                    emit(rpc(message, client))
+                    response = rpc(message, client)
+                    if response is not None:
+                        emit(response)
                 except Exception as error:
                     emit(
                         {

@@ -267,5 +267,32 @@ class LocalizationTests(unittest.TestCase):
         )
 
 
+class DesktopLocales(unittest.TestCase):
+    def test_common_settings_and_review_labels(self):
+        for code in ("de", "tr", "ar"):
+            words = localization.dictionary(code)
+            for key in (
+                "Language",
+                "Settings",
+                "General",
+                "☀ Light",
+                "◐ Dark",
+                "Matrix effect",
+                "Accessibility",
+                "Update",
+                "Check for updates",
+                "Install update",
+                "Export reviewed evidence",
+                "Review GEDCOM",
+            ):
+                self.assertTrue(words[key].strip(), (code, key))
+                if (code, key) != ("de", "Update"):
+                    self.assertNotEqual(words[key], key, (code, key))
+            self.assertEqual(
+                localization.languages()[code].get("dir", "ltr"),
+                "rtl" if code == "ar" else "ltr",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

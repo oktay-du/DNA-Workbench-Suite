@@ -18,13 +18,20 @@ Run relevant synthetic tests with `python -m unittest discover -s DNA_Software/L
 
 Version 1.0 is research software. Consult LICENSE and component notices before reusing or distributing code or data.
 
-## Cursor Cloud specific instructions
+## Portable development
 
-Cloud Agent machines are Ubuntu with Python 3.12. The Windows launcher, `DNA_Software/Launcher/build.ps1`, and `scripts/Test-NativeContracts.ps1` run in Windows CI. On this VM, use the Python core.
+Use Python 3.12 on Linux. The Windows launcher, `DNA_Software/Launcher/build.ps1`, and `scripts/Test-NativeContracts.ps1` run in Windows CI. On this VM, use the Python core.
 
-- Bootstrap: `bash scripts/cloud-setup.sh` (also referenced from `.cursor/environment.json`). The script checks free disk space, installs Python/Node quality deps from existing lockfiles, and pins Bun when missing.
-- Login shells resolve `node` to Node 26.13.0 from `~/.local/bin` (the image also ships Node 22 at `/exec-daemon/node`). Ruff 0.17.4 is on `PATH` after install. Quality packages live in `tools/quality/node_modules`.
-- Synthetic tests: `python3 -m unittest discover -s DNA_Software/Launcher -p "test_*.py"`. Most cases run here. Failures that assume a Windows drive letter or a case-insensitive path (`Results` vs `results`) are expected on Linux and are covered by the Windows CI job. API credential encryption runs on Linux with AES-GCM and on Windows with DPAPI.
+- Bootstrap: `bash scripts/cloud-setup.sh`. The script checks free disk space, installs Python/Node quality deps from existing lockfiles, and pins Bun when missing.
+- Use the tool versions pinned in the bootstrap script and lockfiles.
+- Synthetic tests: `python3 -m unittest discover -s DNA_Software/Launcher -p "test_*.py"`. Investigate platform failures and confirm Windows-specific behavior on Windows. API credential encryption runs on Linux with AES-GCM and on Windows with DPAPI.
 - Quality: `ruff check DNA_Software/Launcher scripts fuzz`, `ruff format --check DNA_Software/Launcher scripts fuzz`, and `node tools/quality/run.mjs`.
 - Headless workspace: `python3 DNA_Software/Launcher/dna_cli.py serve`, then open `http://127.0.0.1:<port>/app`. `commands` and `schema` work without the service. `DNA_Software/UserData/Launcher/control.json` holds the loopback credential; do not print, screenshot, or commit it. `sample.create` adds the four synthetic demo profiles (Alex, Robin, Sam, and Taylor Example).
 - Desktop-only actions, including Family tree, report `NO_GUI` until `DNA_Launcher.exe` is attached on Windows or `dna_cli.py desktop` is running on Linux. Leave the headless process running in its own tmux session when you still need the UI.
+
+## Feature discovery and review
+
+Start with FEATURES.md. Use `python scripts/Build-FeatureInventory.py --search TERM` for JSON discovery.
+For interface changes, update the owning registry and run `python scripts/Build-FeatureInventory.py --write-docs` followed by `--check`.
+A listed action still requires its runtime permissions. Keep personal data out of schemas and fixtures.
+Check for overlapping PRs, preserve unique work and verify failing jobs against the current base before closing obsolete proposals.

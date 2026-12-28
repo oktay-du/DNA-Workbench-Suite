@@ -274,11 +274,14 @@ window.renderProfileExtras = async function (pid, p, findings = false) {
     searchRow.append(
       query,
       button(t("Search evidence"), async () => {
+        const queryAtSearch = query.value;
         const r = await profileCommand("profile.documents.search", {
           person: pid,
-          query: query.value,
+          query: queryAtSearch,
         });
+        if (!hits.isConnected || currentPerson() !== pid || queryAtSearch !== query.value) return;
         hits.replaceChildren();
+        const entries = [];
         for (const h of r.passages) {
           const c = el("article", "", "card");
           c.append(
@@ -290,8 +293,53 @@ window.renderProfileExtras = async function (pid, p, findings = false) {
             ),
             el("blockquote", h.quote)
           );
+          const status = el("select");
+          for (const choice of ["Unverified", "Supports", "Contradicts", "Insufficient evidence"])
+            status.add(new Option(t(choice), choice));
+          status.setAttribute(
+            "aria-label",
+            window.DnaI18n.text("Evidence status") + " · " + h.name
+          );
+          const claim = el("textarea");
+          claim.placeholder = window.DnaI18n.text("Statement to check");
+          claim.setAttribute(
+            "aria-label",
+            window.DnaI18n.text("Statement to check") + " · " + h.name
+          );
+          c.append(claim, status);
+          entries.push({ h, status, claim });
           hits.append(c);
         }
+        if (entries.length)
+          hits.append(
+            button(t("Export reviewed evidence"), () => {
+              if (
+                pid !== currentPerson() ||
+                !confirm(window.DnaI18n.text("This export contains personal excerpts. Continue?"))
+              )
+                return;
+              const data = {
+                query: queryAtSearch,
+                passages: entries.map(({ h, status, claim }) => ({
+                  statement: claim.value.trim(),
+                  source_review: h.review,
+                  document: h.name,
+                  page: h.page,
+                  provider: h.provider,
+                  date: h.report_date,
+                  quote: h.quote,
+                  user_assessment: status.value,
+                })),
+              };
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(
+                new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
+              );
+              link.download = "evidence-review.json";
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+            })
+          );
         if (!r.passages.length) hits.append(el("p", t("No matching indexed passage.")));
       })
     );

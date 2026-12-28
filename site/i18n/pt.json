@@ -59,5 +59,7 @@
   "t60": "Idiomas de interface disponíveis",
   "t61": "Código QR de doação Buy Me a Coffee",
   "t62": "Execute localmente Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT e outros fluxos opcionais. No Windows x64, o DeepVariant pode usar NVIDIA CUDA por meio do Docker Desktop.",
-  "platformPriority": "O Windows x64 (AMD64, processadores AMD e Intel) é a plataforma principal para computador. Os pacotes para Linux, macOS e ARM são versões preliminares de compatibilidade. Consulte as notas da versão para ver os testes realizados."
+  "platformPriority": "O Windows x64 (AMD64, processadores AMD e Intel) é a plataforma principal para computador. Os pacotes para Linux, macOS e ARM são versões preliminares de compatibilidade. Consulte as notas da versão para ver os testes realizados.",
+  "t63": "Instale ou atualize o aplicativo no Windows x64 usando o instalador em alemão. Abra DNA_Launcher.exe.",
+  "t64": "Nas configurações, escolha entre 36 idiomas, ajuste o tamanho do texto, o contraste e as animações e verifique se há atualizações."
 }

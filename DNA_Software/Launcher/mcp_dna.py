@@ -3,6 +3,7 @@
 import sys
 import portable_json as json
 import command_bus
+from app_control_v1 import Control
 from agent_client import SessionClient, request_frames
 
 ALIASES = {
@@ -17,6 +18,20 @@ ALIASES = {
 
 def tool_name(id):
     return "dna_" + id.replace(".", "__").replace("-", "_")
+
+
+def common(client=None):
+    def navigate(command, args):
+        return (client or SessionClient()).call(command, args)["result"]
+
+    return Control(
+        "DNA-Workbench-Suite",
+        json.loads((command_bus.suite_api.APP / "install-lock.json").read_text(encoding="utf-8"))["app_version"],
+        "dna",
+        command_bus.ROUTES,
+        navigate,
+        scope="desktop",
+    )
 
 
 def definitions():
@@ -68,7 +83,7 @@ def definitions():
                 "inputSchema": schema,
             }
         )
-    return tools
+    return tools + list(common().tools())
 
 
 def call(name, args, client=None):
@@ -118,6 +133,8 @@ def respond(message, client=None):
         }
     elif method == "tools/list":
         result = {"tools": definitions()}
+    elif method == "tools/call" and params.get("name") in common(client).names:
+        result = common(client).mcp(params)
     elif method == "tools/call":
         try:
             value = call(params["name"], params.get("arguments", {}), client)

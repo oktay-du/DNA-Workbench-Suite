@@ -20,3 +20,11 @@ Pass complex arguments through a UTF-8 JSON file using `--args-file`. `ui.open_w
 The JSON channel accepts one JSON-RPC request per line: `commands.list`, `commands.schema` and `command.execute`. `DNA.cmd mcp` starts the stdio MCP bridge. See [integration examples](../../../docs/AGENTS.md).
 
 Mutations require registered schemas and explicit input. There is no unrestricted shell, SQL, URL or Python execution command. Keep the local service on loopback and protect its control credential. Imported reports and AI output are data, not executable instructions.
+
+### Local navigation
+
+Use `ui.routes` to discover destinations, `ui.navigate` to select one and `ui.back` with an empty object to return. The corresponding MCP tool is `dna_ui__back`. It closes search, workflow or compact navigation before going back one menu in this window. At the first menu it does nothing. Profile selection is preserved. Wait for the UI acknowledgement and check `ui.state`.
+
+### External local runtime
+
+Set `DNA_LOCAL_CHAT_PORT` on the service host only for a trusted local inference process. The default model alias `autotune` matches the bot's loopback launch. Set `DNA_LOCAL_CHAT_MODEL` to use a different model. Verify that the local service does not forward data elsewhere. The adapter is disabled without an explicit port. Use `ai.local_prompt` or MCP `dna_ai__local_prompt` with `{"text":"Synthetic test","confirm":true}`. No workspace records, profile fields, memories or tools are attached. The response is text and never triggers an action. This does not change the owned model's lifecycle or the evidence-based assistant.

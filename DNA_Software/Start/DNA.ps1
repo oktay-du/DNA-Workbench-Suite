@@ -118,18 +118,16 @@ switch($Action){
         & wsl.exe -d $taskDistro -u dna
     }
     'Stop' {
-        $taskInitialRunning=(@(& wsl.exe --list --running --quiet) -join "`n").Replace([string][char]0,'')
-        if(($taskInitialRunning -split "`n") -contains $taskDistro){
-            $taskDrive=([IO.Path]::GetPathRoot($taskSsd)).Substring(0,1).ToLowerInvariant()
+        if(@(Get-DnaRunningDistributions) -contains $taskDistro){
             & wsl.exe -d $taskDistro -u dna -- /usr/bin/docker -H unix:///run/docker-dna.sock compose -f ($taskMount+'/DNA_Software/Start/containers-compose.yaml') stop
+            & wsl.exe --terminate $taskDistro
+            if($LASTEXITCODE -ne 0){throw 'Die WSL-Distribution konnte nicht beendet werden.'}
         }
-        & wsl.exe --terminate $taskDistro
-        $taskRunning=(@(& wsl.exe --list --running --quiet) -join "`n").Replace([string][char]0,'').Trim()
-        if([string]::IsNullOrWhiteSpace($taskRunning)){
-            & wsl.exe --shutdown
+        $taskRunning=@(Stop-DnaIdleWsl)
+        if(!$taskRunning.Count){
             Write-Output 'Linux und die gemeinsame WSL-Auslagerungsdatei wurden geschlossen.'
         } else {
-            Write-Output ('Weitere WSL-Distributionen laufen: '+$taskRunning)
+            Write-Output ('Weitere WSL-Distributionen laufen: '+($taskRunning -join ', '))
             Write-Output 'Die gemeinsame WSL-Auslagerungsdatei liegt auf dieser SSD. Vor dem Abziehen auch diese Distributionen beenden und wsl --shutdown ausfuehren.'
         }
         Write-Output 'Vor dem Abziehen auch Windows-DNA-Programme und Downloads schliessen und die SSD sicher auswerfen.'

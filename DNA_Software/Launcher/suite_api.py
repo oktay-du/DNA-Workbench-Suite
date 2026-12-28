@@ -39,11 +39,27 @@ def settings(r=None):
             raise ValueError("Invalid language or presentation.")
         if r.get("design", "studio") not in ("studio", "archive"):
             raise ValueError("Unknown design theme")
+        previous = settings()
+        matrix = r.get("matrix", previous.get("matrix", True))
+        access = {k: r.get(k, previous.get(k, False)) for k in ("contrast", "reduce")}
+        zoom = r.get("zoom", previous.get("zoom", "100"))
+        if zoom not in ("100", "125", "150", "175", "200") or not all(
+            type(v) is bool for v in access.values()
+        ):
+            raise ValueError("Invalid accessibility options")
+        if not isinstance(matrix, bool):
+            raise ValueError("Invalid matrix setting")
         path.parent.mkdir(parents=True, exist_ok=True)
         durable_store.write(
             path,
-            {k: r[k] for k in ("language", "theme")}
-            | {"design": r.get("design", "studio")},
+            previous
+            | {k: r[k] for k in ("language", "theme")}
+            | {
+                "design": r.get("design", previous.get("design", "studio")),
+                "matrix": matrix,
+                "zoom": zoom,
+                **access,
+            },
             backup=True,
         )
     try:
@@ -55,7 +71,7 @@ def settings(r=None):
             value["language"] = "en"
         return value
     except (OSError, ValueError):
-        return {"language": "en", "theme": "light"}
+        return {"language": "en", "theme": "dark", "matrix": True}
 
 
 def profiles():

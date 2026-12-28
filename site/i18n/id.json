@@ -59,5 +59,7 @@
   "t60": "Bahasa antarmuka yang tersedia",
   "t61": "Kode QR donasi Buy Me a Coffee",
   "t62": "Jalankan Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT, dan alur kerja opsional lainnya secara lokal. Di Windows x64, DeepVariant dapat menggunakan NVIDIA CUDA melalui Docker Desktop.",
-  "platformPriority": "Windows x64 (AMD64, prosesor AMD dan Intel) adalah platform desktop utama. Paket Linux, macOS, dan ARM adalah versi pratinjau kompatibilitas. Lihat catatan rilis untuk pengujian yang telah dilakukan."
+  "platformPriority": "Windows x64 (AMD64, prosesor AMD dan Intel) adalah platform desktop utama. Paket Linux, macOS, dan ARM adalah versi pratinjau kompatibilitas. Lihat catatan rilis untuk pengujian yang telah dilakukan.",
+  "t63": "Gunakan penginstal berbahasa Jerman untuk memasang atau memperbarui aplikasi di Windows x64. Buka DNA_Launcher.exe.",
+  "t64": "Di pengaturan, pilih dari 36 bahasa, sesuaikan ukuran teks, kontras dan animasi, lalu periksa pembaruan."
 }

@@ -59,5 +59,7 @@
   "t60": "Luqadaha is-dhexgalka ee la heli karo",
   "t61": "Buy Me a Coffee deeqda QR code",
   "t62": "Sarek, PGS Catalog Calculator, RFMix, Ensembl VEP, OpenCRAVAT iyo hababka kale ee ikhtiyaariga ah ku socodsii kombiyuutarkaaga. Windows x64, DeepVariant wuxuu NVIDIA CUDA ku adeegsan karaa Docker Desktop.",
-  "platformPriority": "Windows x64 (AMD64, farsameeyayaasha AMD iyo Intel) waa madasha ugu weyn ee kombiyuutarka. Xirmooyinka Linux, macOS iyo ARM waa noocyo hordhac ah oo lagu hubinayo iswaafajinta. Eeg qoraallada sii-deynta si aad u aragto tijaabooyinka la sameeyay."
+  "platformPriority": "Windows x64 (AMD64, farsameeyayaasha AMD iyo Intel) waa madasha ugu weyn ee kombiyuutarka. Xirmooyinka Linux, macOS iyo ARM waa noocyo hordhac ah oo lagu hubinayo iswaafajinta. Eeg qoraallada sii-deynta si aad u aragto tijaabooyinka la sameeyay.",
+  "t63": "Si aad ugu rakibto ama ugu cusboonaysiiso Windows x64, isticmaal rakibaha af Jarmalka. Fur DNA_Launcher.exe.",
+  "t64": "Dejinta ka dooro 36 luqadood, hagaaji cabbirka qoraalka, kala duwanaanta midabka iyo dhaqdhaqaaqa, kana hubi cusboonaysiinta."
 }

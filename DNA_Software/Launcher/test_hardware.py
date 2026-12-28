@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import re
 import tarfile
 import tempfile
@@ -118,10 +119,37 @@ class HardwareTests(unittest.TestCase):
         self.assertEqual(
             runtime.candidates({"intel"}, {"sycl", "vulkan"}), ["sycl", "vulkan"]
         )
-        self.assertEqual(
-            runtime.select_device("Available devices:\n  MTL0: Apple", "metal"), "MTL0"
+        self.assertIsNone(
+            runtime.select_device("Available devices:\n  MTL0: Apple", "metal")
         )
         self.assertIsNone(runtime.select_device("  Vulkan0: software device", "vulkan"))
+
+    def test_explicit_free_memory_required(self):
+        row = "Available devices:\n  CUDA0: Test GPU (8192 MiB, "
+        for value in (
+            "unknown",
+            "8192 MiB",
+            "895 MiB free",
+            "896 MB free",
+            "-900 MiB free",
+            "0.900 MiB free",
+        ):
+            with self.subTest(value=value):
+                self.assertIsNone(runtime.select_device(row + value + ")", "cuda"))
+        self.assertEqual(runtime.select_device(row + "896 MiB free)", "cuda"), "CUDA0")
+
+    def test_managed_gpu_uses_no_direct_backend(self):
+        for env in (
+            {"DNA_V1_MODEL_PORT": "8091"},
+            {"APP_CONTROL_GPU_POLICY": "managed"},
+        ):
+            with (
+                patch.dict(os.environ, env),
+                patch.object(runtime.subprocess, "Popen") as start,
+            ):
+                self.assertEqual(runtime.candidates({"nvidia"}, {"cuda", "vulkan"}), [])
+                self.assertIsNone(runtime.device(Path("probe"), "cuda"))
+                start.assert_not_called()
 
     def test_windows_arm64_can_choose_adreno_opencl(self):
         packages = runtime.PACKAGES["platforms"]["Windows-arm64"]

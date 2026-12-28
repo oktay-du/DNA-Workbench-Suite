@@ -12,6 +12,31 @@ from types import SimpleNamespace
 
 
 class LocalAITests(unittest.TestCase):
+    def test_external_loopback_prompt_never_reads_profiles_or_accepts_tools(self):
+        data = {"choices": [{"message": {"content": "example", "tool_calls": [{}]}}]}
+        with (
+            patch.dict(os.environ, DNA_LOCAL_CHAT_PORT="8080"),
+            patch.object(local_ai, "evidence", side_effect=AssertionError),
+            patch.object(local_ai.network_io, "open_loopback") as send,
+        ):
+            with self.assertRaises(ValueError):
+                local_ai.local_prompt("example", False)
+            send.assert_not_called()
+            send.return_value = io.BytesIO(json.dumps(data).encode())
+            result = local_ai.dispatch("local_prompt", {"text": "abc", "confirm": True})
+            sent = send.call_args.args[0]
+            self.assertEqual(sent.full_url, "http://127.0.0.1:8080/v1/chat/completions")
+            self.assertEqual(
+                json.loads(sent.data)["messages"], [{"role": "user", "content": "abc"}]
+            )
+            self.assertEqual(result["actions"], [])
+            self.assertEqual(result["answer"], "example")
+
+    def test_external_prompt_disabled_by_default(self):
+        with patch.dict(os.environ, DNA_LOCAL_CHAT_PORT=""):
+            with self.assertRaises(ValueError):
+                local_ai.local_prompt("example", True)
+
     def test_model_catalog_preserves_order_and_complete_utf8_json_entries(self):
         leading = {"id": "first", "title": "Översikt", "description": 'Quoted "entry"'}
         large = {"id": "long", "title": "日本語" * 100, "description": "Large entry"}

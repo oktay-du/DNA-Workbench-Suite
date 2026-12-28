@@ -59,5 +59,7 @@
   "t60": "Elérhető felületi nyelvek",
   "t61": "Buy Me a Coffee adomány QR-kód",
   "t62": "Futtasd helyben a Sarek, a PGS Catalog Calculator, az RFMix, az Ensembl VEP, az OpenCRAVAT és más választható munkafolyamatokat. Windows x64 alatt a DeepVariant a Docker Desktopon keresztül használhatja az NVIDIA CUDA-t.",
-  "platformPriority": "A Windows x64 (AMD64, AMD és Intel processzorok) az elsődleges asztali platform. A Linux-, macOS- és ARM-csomagok kompatibilitási előzetesek. Az elvégzett teszteket a kiadási megjegyzések tartalmazzák."
+  "platformPriority": "A Windows x64 (AMD64, AMD és Intel processzorok) az elsődleges asztali platform. A Linux-, macOS- és ARM-csomagok kompatibilitási előzetesek. Az elvégzett teszteket a kiadási megjegyzések tartalmazzák.",
+  "t63": "A Windows x64 alkalmazás telepítéséhez vagy frissítéséhez használja a német nyelvű telepítőt. Indítsa el a DNA_Launcher.exe fájlt.",
+  "t64": "A beállításokban 36 nyelv közül választhat, módosíthatja a szövegméretet, a kontrasztot és az animációt, valamint frissítéseket kereshet."
 }

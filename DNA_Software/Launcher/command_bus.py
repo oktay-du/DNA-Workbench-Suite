@@ -589,6 +589,10 @@ def _build_definitions():
                 "language": enum(list(localization.languages())),
                 "theme": enum(["light", "dark", "system"]),
                 "design": enum(["studio", "archive"]),
+                "matrix": B,
+                "contrast": B,
+                "reduce": B,
+                "zoom": enum(["100", "125", "150", "175", "200"]),
             },
             ["language", "theme"],
         ),
@@ -1058,6 +1062,14 @@ def _build_definitions():
         False,
         ["gui"],
     )
+    add(
+        "ui.back",
+        "Close the top workflow, search or drawer, otherwise restore the previous in-app menu without switching profiles.",
+        obj(),
+        "ui:back",
+        False,
+        ["gui"],
+    )
     add("ui.routes", "List the supported classic workspace menus.", obj(), "ui-routes")
     add(
         "ui.open_workflow",
@@ -1258,7 +1270,7 @@ def _build_definitions():
         ),
         "gedcom-import": obj(fields("text label source note"), ["text", "label"]),
         "gedcom-index": obj(),
-        "gedcom-export": obj({"person": S}),
+        "gedcom-export": obj({"person": S, "include_names": B, "include_notes": B}),
         "mrca": obj(fields("person document a b"), ["a", "b"]),
     }
     for action, schema in research.items():
@@ -1365,6 +1377,17 @@ def _build_definitions():
         "Read optional local model installation/runtime status.",
         obj(),
         "ai:status",
+    )
+    add(
+        "ai.local_prompt",
+        "Send only the provided text to the operator-configured local model. No profile lookup, tools or memory.",
+        obj(
+            {"text": {"type": "string", "maxLength": 12000}, "confirm": B},
+            ["text", "confirm"],
+        ),
+        "ai:local_prompt",
+        False,
+        ["local_tools"],
     )
     add("ai.stop", "Unload the owned local model runtime.", obj(), "ai:stop", False)
     add(

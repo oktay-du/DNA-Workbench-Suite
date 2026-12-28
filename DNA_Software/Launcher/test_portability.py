@@ -1,4 +1,4 @@
-import hashlib, json, os, subprocess, tempfile, unittest
+import hashlib, json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import portable_paths, portable_json
@@ -173,6 +173,18 @@ try {
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_move_preserves_unknown_location_metadata(self):
+        portable_paths.configure(self.root)
+        record = self.root / "DNA_Software/UserData/Launcher/portable-location.json"
+        original = json.loads(record.read_bytes())
+        original["local_override"] = {"group": "Ö 1"}
+        record.write_text(json.dumps(original), encoding="utf-8")
+        new = self.base / "Neue Kopie"
+        self.root.rename(new)
+        moved = portable_paths.configure(new)
+        self.assertEqual(moved["local_override"], original["local_override"])
+        self.assertEqual(moved, portable_paths.configure(new))
+
     def test_move_records_old_location(self):
         portable_paths.configure(self.root)
         new = self.base / "Renamed suite"
@@ -274,7 +286,7 @@ try {
     def powershell(self, script, **env):
         p = subprocess.run(
             [
-                "powershell.exe",
+                "powershell.exe" if os.name == "nt" else "pwsh",
                 "-NoProfile",
                 "-ExecutionPolicy",
                 "Bypass",
@@ -292,6 +304,54 @@ try {
         )
         self.assertEqual(p.returncode, 0, p.stderr.decode(errors="replace"))
         return p.stdout.decode("utf-8-sig", errors="replace").strip()
+
+    @unittest.skipUnless(os.name == "nt" or shutil.which("pwsh"), "PowerShell")
+    def test_automatic_wsl_shutdown_requires_confirmed_idle_state(self):
+        result = self.powershell(
+            r"""
+$ErrorActionPreference = 'Stop'
+. $env:TEST_PS
+$script:shutdowns = 0
+function wsl.exe {
+    switch ($args -join ' ') {
+        '--list --running --quiet' {
+            $global:LASTEXITCODE = $listCode
+            if ($active) { "U`0b`0u`0n`0t`0u`0`r"; 'Other distro' }
+            "`0`r"
+        }
+        '--shutdown' {
+            $script:shutdowns++
+            $global:LASTEXITCODE = $shutdownCode
+        }
+        default { throw 'Unexpected WSL command' }
+    }
+}
+$listCode = 1
+$shutdownCode = 0
+$active = $false
+try { Stop-DnaIdleWsl } catch { "list error: $script:shutdowns" }
+$listCode = 0
+$active = $true
+Stop-DnaIdleWsl
+"busy: $script:shutdowns"
+$active = $false
+Stop-DnaIdleWsl
+"idle: $script:shutdowns"
+$shutdownCode = 1
+try { Stop-DnaIdleWsl } catch { "shutdown error: $script:shutdowns" }
+"""
+        )
+        self.assertEqual(
+            result.splitlines(),
+            [
+                "list error: 0",
+                "Ubuntu",
+                "Other distro",
+                "busy: 0",
+                "idle: 1",
+                "shutdown error: 2",
+            ],
+        )
 
     @unittest.skipUnless(os.name == "nt", "Windows PowerShell")
     def test_mount_retains_nested_folder_and_spaces(self):

@@ -7,13 +7,13 @@ parser.add_argument("--arch", choices=("x64", "arm64"), default="x64")
 arch = parser.parse_args().arch
 
 base = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/"
-version = "1.0.4370.26"
+version = "1.0.4443.33"
 data = network_io.open_https(
     base + version + "/microsoft.web.webview2." + version + ".nupkg", timeout=90
 ).read()
 if (
     hashlib.sha256(data).hexdigest()
-    != "1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4"
+    != "a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b"
 ):
     raise RuntimeError("WebView2 SDK checksum mismatch")
 out = Path(__file__).with_name("WebView2" if arch == "x64" else "WebView2-arm64")

@@ -59,5 +59,7 @@
   "t60": "利用可能なインターフェース言語",
   "t61": "Buy Me a Coffee寄付QRコード",
   "t62": "Sarek、PGS Catalog Calculator、RFMix、Ensembl VEP、OpenCRAVAT などのオプションのワークフローをローカルで実行できます。Windows x64 では、DeepVariant が Docker Desktop 経由で NVIDIA CUDA を利用できます。",
-  "platformPriority": "Windows x64（AMD64、AMD および Intel のプロセッサ）が主なデスクトップ対象です。Linux、macOS、ARM 向けパッケージは互換性確認用のプレビュー版です。実施済みのテストはリリースノートをご確認ください。"
+  "platformPriority": "Windows x64（AMD64、AMD および Intel のプロセッサ）が主なデスクトップ対象です。Linux、macOS、ARM 向けパッケージは互換性確認用のプレビュー版です。実施済みのテストはリリースノートをご確認ください。",
+  "t63": "Windows x64 ではドイツ語のインストーラーでインストールまたは更新し、DNA_Launcher.exe を開きます。",
+  "t64": "設定で 36 言語から選択し、文字サイズ、コントラスト、アニメーションを調整できます。更新の確認もできます。"
 }

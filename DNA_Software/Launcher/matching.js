@@ -527,6 +527,23 @@ function renderSegments(mode) {
 }
 function renderTriangulation() {
   const p = section("Triangulation candidates");
+  const missing = evidence.triangulation.missing_pairs || [];
+  if (missing.length) {
+    p.append(
+      note(
+        "Missing direct pair evidence. No imported segment does not prove an unrelated pair. Check the original comparisons first."
+      )
+    );
+    table(
+      p,
+      [
+        ["Profile B", (r) => label(r.b)],
+        ["Profile C", (r) => label(r.c)],
+      ],
+      missing,
+      "missing-pairs.csv"
+    );
+  }
   table(
     p,
     [
@@ -1040,13 +1057,63 @@ function show() {
   if (action === "gedsearch") return run(renderGedSearch);
   if (action === "mrca") return run(renderMrca);
   if (action === "gedmini") {
-    const p = section("Minimal pedigree export");
+    const p = section("GEDCOM · Export");
+    const names = el("input"),
+      notes = el("input");
+    names.type = notes.type = "checkbox";
+    for (const [input, title] of [
+      [names, "Include personal names"],
+      [notes, "Include relationship notes as sources"],
+    ]) {
+      const label = el("label");
+      label.append(input, document.createTextNode(title));
+      p.append(label);
+    }
+    notes.disabled = true;
+    const preview = el("div");
+    names.onchange = () => {
+      notes.disabled = !names.checked;
+      notes.checked = false;
+      preview.replaceChildren();
+    };
+    notes.onchange = () => preview.replaceChildren();
     p.append(
-      button("Create GEDCOM", async () => {
-        const result = await api("gedcom-export");
-        download(result.filename, result.text);
-        p.append(note(result.note));
-      })
+      note(
+        "All names are hidden by default. Family structure can still identify people. Notes are free text and can contain private information."
+      ),
+      button("Review GEDCOM", async () => {
+        const include_names = names.checked,
+          include_notes = notes.checked;
+        const result = await api("gedcom-export", { include_names, include_notes });
+        if (include_names !== names.checked || include_notes !== notes.checked) return;
+        const r = result.review;
+        preview.replaceChildren(
+          note(
+            r.people +
+              " " +
+              window.DnaI18n.text("people") +
+              " · " +
+              r.hidden_names +
+              " " +
+              window.DnaI18n.text("hidden names") +
+              " · " +
+              r.parent_links +
+              " " +
+              window.DnaI18n.text("verified parent links") +
+              " · " +
+              r.notes_only +
+              " " +
+              window.DnaI18n.text("other roles as notes") +
+              " · " +
+              r.omitted_notes +
+              " " +
+              window.DnaI18n.text("omitted notes")
+          ),
+          note(result.note),
+          button("Save GEDCOM", () => download(result.filename, result.text))
+        );
+      }),
+      preview
     );
     return;
   }

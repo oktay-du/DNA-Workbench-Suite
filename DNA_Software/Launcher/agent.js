@@ -7,6 +7,37 @@
     busy = false,
     webmcp = "not available";
   const handled = new Set();
+  // Keep only menu IDs, never URLs, form values, searches or profile identifiers.
+  const trail = [];
+  function rememberMenu() {
+    const current = location.hash.slice(1).split("?")[0] || "dashboard";
+    if (!nav.some(([, items]) => items.some(([id]) => id === current))) return;
+    if (trail.at(-1) !== current) trail.push(current);
+    if (trail.length > 64) trail.shift();
+  }
+  window.addEventListener("hashchange", rememberMenu);
+  window.addEventListener("DOMContentLoaded", rememberMenu);
+  if (document.readyState !== "loading") rememberMenu();
+  async function back() {
+    for (const id of ["search-dialog", "task-dialog"]) {
+      if ($(id).open) {
+        $(id).close();
+        return;
+      }
+    }
+    if (document.body.dataset.navigation === "open") {
+      WorkbenchUI.setNavigation(false, true);
+      return;
+    }
+    rememberMenu();
+    if (trail.length < 2) return;
+    trail.pop();
+    const target = trail.at(-1);
+    await new Promise((resolve) => {
+      window.addEventListener("hashchange", resolve, { once: true });
+      location.hash = target;
+    });
+  }
   async function post(path, data) {
     const response = await fetch(path, {
       method: "POST",
@@ -40,7 +71,9 @@
           throw Error("Profiles no longer exist");
         $("profile").value = p.person;
       }
-      if (p.type === "navigate") {
+      if (p.type === "back") {
+        await back();
+      } else if (p.type === "navigate") {
         $("task-dialog").close();
         $("search-dialog").close();
         const current = location.hash.slice(1) || "dashboard";
