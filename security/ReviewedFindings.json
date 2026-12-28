@@ -6828,6 +6828,810 @@
         "test_dependencies.DependencyTests.test_windows_release_transport_redirection_uses_one_verified_argv_per_host"
       ],
       "review_date": "2026-12-27"
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "B405",
+      "code_sha256": "7250d29770fe2fa8292fc0d29c245de249a865f7d728bb82a842591489eb5350",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "ElementTree creates the 3MF model using Element and SubElement and serializes it with tostring. No XML input is parsed.",
+      "tests": [
+        "test_story_art",
+        "test_visual_tools"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/local_ai.py",
+      "rule": "B404",
+      "code_sha256": "4637f83894fd5ecc09b0af5794797ea8b4fe619967555ffeb578656f5046b430",
+      "file_sha256": "fc6da79eb6d6c3795a29a31678ed84db0e6205f6a93565f3edd9be47dd8e9f40",
+      "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/local_ai.py",
+      "rule": "B603",
+      "code_sha256": "2b1d0d80ad9afd90f7f8c93f35cee9f9494d14dd693de89b47005218d99f5ed1",
+      "file_sha256": "fc6da79eb6d6c3795a29a31678ed84db0e6205f6a93565f3edd9be47dd8e9f40",
+      "reason": "Start uses the installed local inference executable, pinned model and internal runtime/device settings. Prompts are sent later to the loopback API and never enter the process command.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "B404",
+      "code_sha256": "13e25e9263d62cdc6c0dcf008bd72f28c0bc2d517144f35d8d865500be07af53",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "B603",
+      "code_sha256": "1754a90b581b691bc065aff4c3c5df9495240e039402514ebcf4e99ba1085896",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Only the managed inference executable and the literal list-devices flag are passed to this bounded, cancellable probe.",
+      "tests": [
+        "test_hardware.HardwareTests.test_device_probe_is_terminated_after_cancellation"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/suite_api.py",
+      "rule": "B404",
+      "code_sha256": "cca085269c4a32633887807ddcb62d3597c42be9b165809b1638db1d4217a6d9",
+      "file_sha256": "21d959848a90860427dd5fa3d8c1f9ffb9f22436cfb1feab6a7515cfa8422736",
+      "reason": "The import makes subprocess available and does not launch a child. Each use of subprocess is assessed separately by the audit.",
+      "tests": [
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/suite_api.py",
+      "rule": "B603",
+      "code_sha256": "da41711e57a8eb177767495e956609572cfb6793a80005083f53a6fff3272688",
+      "file_sha256": "21d959848a90860427dd5fa3d8c1f9ffb9f22436cfb1feab6a7515cfa8422736",
+      "reason": "The validated profile job is created before launch. The fixed interpreter and worker receive the managed request path and known flags; user values remain in the JSON file.",
+      "tests": [
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "DNA_Software/Launcher/suite_api.py",
+      "rule": "B603",
+      "code_sha256": "17073877611d6caaeefaf55785d85bebf4965d5fe4af0be3c5ea85b5e48b7b6e",
+      "file_sha256": "21d959848a90860427dd5fa3d8c1f9ffb9f22436cfb1feab6a7515cfa8422736",
+      "reason": "The validated profile job is created before launch. The fixed interpreter and worker receive the managed request path and known flags; user values remain in the JSON file.",
+      "tests": [
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Build-FeatureInventory.py",
+      "rule": "B404",
+      "code_sha256": "f53dfce113459aa84ee3ba1ad7e074760aa8086ecc0448f3f1ab1123267af989",
+      "file_sha256": "54d69ca01f792aeec610fe72912dbbeb18108c465c5c275d6f7fe589a3237f2d",
+      "reason": "Importing subprocess starts no process. The two calls independently use argument vectors with bounded execution times.",
+      "tests": [
+        "python scripts/Build-FeatureInventory.py --check"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Build-FeatureInventory.py",
+      "rule": "B607",
+      "code_sha256": "065ff48988d77137239a4baf3c2ccca4e50366e4a1c1c90bef6d3aeed55598c0",
+      "file_sha256": "54d69ca01f792aeec610fe72912dbbeb18108c465c5c275d6f7fe589a3237f2d",
+      "reason": "The developer tool uses Git on the developer-controlled PATH. rev-parse --verify terminates options before the revision, passed as a single argument with a commit suffix. No shell is invoked and the process has a five-second timeout.",
+      "tests": [
+        "python scripts/Build-FeatureInventory.py --check --base-ref HEAD",
+        "python scripts/Build-FeatureInventory.py --check --base-ref=--help"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Build-FeatureInventory.py",
+      "rule": "B603",
+      "code_sha256": "065ff48988d77137239a4baf3c2ccca4e50366e4a1c1c90bef6d3aeed55598c0",
+      "file_sha256": "54d69ca01f792aeec610fe72912dbbeb18108c465c5c275d6f7fe589a3237f2d",
+      "reason": "The developer tool uses Git on the developer-controlled PATH. rev-parse --verify terminates options before the revision, passed as a single argument with a commit suffix. No shell is invoked and the process has a five-second timeout.",
+      "tests": [
+        "python scripts/Build-FeatureInventory.py --check --base-ref HEAD",
+        "python scripts/Build-FeatureInventory.py --check --base-ref=--help"
+      ]
+    },
+    {
+      "tool": "Bandit",
+      "path": "scripts/Build-FeatureInventory.py",
+      "rule": "B603",
+      "code_sha256": "c90773c33e22638f0eaa97b7972b5da123d329aebd4c2b123c3f61de670a629d",
+      "file_sha256": "54d69ca01f792aeec610fe72912dbbeb18108c465c5c275d6f7fe589a3237f2d",
+      "reason": "The inventory check starts the current interpreter and the fixed repository DNA CLI entry point. Only the literal tools/list request goes to stdin. No caller-supplied executable, arguments or shell are involved.",
+      "tests": [
+        "python scripts/Build-FeatureInventory.py --check",
+        "test_agent_control"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "318baa18f4a6dc927a9aa1de5622f9e7217cb3c5da04c3820ee2068ad22a5d34",
+      "file_sha256": "fc6da79eb6d6c3795a29a31678ed84db0e6205f6a93565f3edd9be47dd8e9f40",
+      "reason": "Start uses the installed local inference executable, pinned model and internal runtime/device settings. Prompts are sent later to the loopback API and never enter the process command.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "99b08a7f1cf7cec285ae814cbecb1396bdb263c542122e5c667af484d832acbd",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Only the managed inference executable and the literal list-devices flag are passed to this bounded, cancellable probe.",
+      "tests": [
+        "test_hardware.HardwareTests.test_device_probe_is_terminated_after_cancellation"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/suite_api.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "8bbf3244524c8e28c708885f7c5a5f44243b5892b87f6cf3ffbb102a55c4cabf",
+      "file_sha256": "21d959848a90860427dd5fa3d8c1f9ffb9f22436cfb1feab6a7515cfa8422736",
+      "reason": "The validated profile job is created before launch. The fixed interpreter and worker receive the managed request path and known flags; user values remain in the JSON file.",
+      "tests": [
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/suite_api.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "aa7a3c61e13bcac81df4729b18a797c01be247f1ff8be31e8c7f19102b4321a5",
+      "file_sha256": "21d959848a90860427dd5fa3d8c1f9ffb9f22436cfb1feab6a7515cfa8422736",
+      "reason": "The validated profile job is created before launch. The fixed interpreter and worker receive the managed request path and known flags; user values remain in the JSON file.",
+      "tests": [
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Build-FeatureInventory.py",
+      "rule": "python_lang_os_command_injection",
+      "code_sha256": "a23c8b8701597941cb3dd86d68b07dccfaeadbff23f00240798ed4f1b67aba8a",
+      "file_sha256": "54d69ca01f792aeec610fe72912dbbeb18108c465c5c275d6f7fe589a3237f2d",
+      "reason": "The developer tool uses Git on the developer-controlled PATH. rev-parse --verify terminates options before the revision, passed as a single argument with a commit suffix. No shell is invoked and the process has a five-second timeout.",
+      "tests": [
+        "python scripts/Build-FeatureInventory.py --check --base-ref HEAD",
+        "python scripts/Build-FeatureInventory.py --check --base-ref=--help"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/workflows-ui.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "e3246f67e74888db180c424be10109acece806cd7071266ea5c6e79bc0f91917",
+      "file_sha256": "71d197035f9c84267fc16c3fb717c6f20acf8988564510f5b6a143a1b4d20d18",
+      "reason": "The reported statements use replaceChildren with constructed DOM nodes and textContent, not innerHTML or executable markup. Profile/report content remains text.",
+      "tests": [
+        "test_security_boundaries",
+        "test_agent_control"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/workflows-ui.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "610c3eab06a7b54d956bcf97521ba06e7c4f01e005d912f517de5c7722934b67",
+      "file_sha256": "71d197035f9c84267fc16c3fb717c6f20acf8988564510f5b6a143a1b4d20d18",
+      "reason": "The reported statements use replaceChildren with constructed DOM nodes and textContent, not innerHTML or executable markup. Profile/report content remains text.",
+      "tests": [
+        "test_security_boundaries",
+        "test_agent_control"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "scripts/Build-FeatureInventory.py",
+      "rule": "python_lang_manual_html_sanitization",
+      "code_sha256": "f9c4227e32a5bd2eaa7fecd9451da9cd023356cd2826f78d86ff8f2970414110",
+      "file_sha256": "54d69ca01f792aeec610fe72912dbbeb18108c465c5c275d6f7fe589a3237f2d",
+      "reason": "This function formats Markdown table cells from repository-owned interface declarations. The replacements preserve Markdown table boundaries. No imported user documents or live results feed the table and the output is never assigned to an HTML sink.",
+      "tests": [
+        "python scripts/Build-FeatureInventory.py --check"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "b532f2e0a7956f32388a97157e44e4f1aa1135e819d79e747c06dedc69fd92e2",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2d411e1643652ece2177e5237723e361f2b02f59175370328d8dd153297b1307",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "cfbcd13caf95cfbc734157306f919dc2c17a30ab043bc36145cc0a74cf1f0369",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "e27d6d6491c49482c4716a9a37d0d372a191023ef8faea0ada93aafafe7ff832",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "62ab8bbbb2caa16f59be448c6d4345ad210fdbcc6084b7977302a20704cd5bf7",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "5ef3e26df71bb3830819bc9fe7f57fa1350fa6fbdbe3953e2bb9ebb806c696c8",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "5a454d3f7eba6171440f1ae8198f624092c0babfeb6940ad0f301a97ac743d99",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2ad80efd68ca52bd89f334e9e9b5c88f37e8f7f3a1cc5c6fb88ff4f4ba9d69a0",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/creative_exports.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "4f98bdad98611196843d6a588efd239882e84251d120c47de294b9d4e6a01545",
+      "file_sha256": "135cc097ae8cca23b42e84f65df1b0a1744b64be3cef9b8628532110928bc040",
+      "reason": "The engine supplies the job Results directory. Exported names are fixed, including the two allowed reference-photo suffixes. Profile labels and input filenames are content, with HTML escaping in the viewer, and cannot choose output paths.",
+      "tests": [
+        "test_profile_experience"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/dna_cli.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "7306ce05c7c0ab204100c1653aa92dda50c4ee83711d25ecf8bc8db490667365",
+      "file_sha256": "9f957a21e2efbb0b2b001c27c03a2f98bc881189e6b0feb7da9146c21ae2bba6",
+      "reason": "The local operator explicitly chooses the CLI request file. The read is bounded and the decoded object then goes through the command registry.",
+      "tests": [
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "343a77ea9cea66e02ee21f86f66521a2a799df4a418e93abb48bccc32a664140",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Install uses an allowlisted backend and pinned archive names, sizes and digests. Extraction occurs in a fresh staging directory with checked ZIP names or the tar data filter, and publishes only beside the managed runtime.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "c7511520312a3612491bfecec379247e67ed7c3d152dc1c7fd867ead1d81033e",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Install uses an allowlisted backend and pinned archive names, sizes and digests. Extraction occurs in a fresh staging directory with checked ZIP names or the tar data filter, and publishes only beside the managed runtime.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "45089a2309d64e998fc98c3e834440eb43d487d5a7b793a1e8d9b87733dbb347",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Install uses an allowlisted backend and pinned archive names, sizes and digests. Extraction occurs in a fresh staging directory with checked ZIP names or the tar data filter, and publishes only beside the managed runtime.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "aaef7e7e20386d7842eaf7947ecad18aef9bf71b848a03ab105116e2bc35f4dd",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Install uses an allowlisted backend and pinned archive names, sizes and digests. Extraction occurs in a fresh staging directory with checked ZIP names or the tar data filter, and publishes only beside the managed runtime.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "d5544c1621c99a6738236a1e9fa391853e47fc70db45faa3cda7c9ff3ed20971",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Install uses an allowlisted backend and pinned archive names, sizes and digests. Extraction occurs in a fresh staging directory with checked ZIP names or the tar data filter, and publishes only beside the managed runtime.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/local_ai_runtime.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "011434f655fb29b8997e42f4181071f26c14c3b35090fc220a17a32a39da6475",
+      "file_sha256": "ee6da2aea225869e31a611595576e183a14c66dc8b9b6028c3a4fac013b38ea5",
+      "reason": "Install uses an allowlisted backend and pinned archive names, sizes and digests. Extraction occurs in a fresh staging directory with checked ZIP names or the tar data filter, and publishes only beside the managed runtime.",
+      "tests": [
+        "test_hardware"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/portable_paths.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "0c2051824e2f8fcff7f7d1bcca3e0615673296ad1daf521fe6f43fadfd1cfd3b",
+      "file_sha256": "c988352106271d16d2ab0bf6156448846ca6a2986975d8be6a463d04fb23984e",
+      "reason": "The caller-supplied workspace root is used to compute a lexical prefix. This expression does not open a file; current and remembered roots are handled on path component boundaries.",
+      "tests": [
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/portable_paths.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "9d39b76171cca14238dddfc11a26d7cb58d8bd64e6881ff7884a44749f21e460",
+      "file_sha256": "c988352106271d16d2ab0bf6156448846ca6a2986975d8be6a463d04fb23984e",
+      "reason": "The metadata filename is fixed under the workspace and read with a byte limit. A symbolic-link metadata file is ignored. The record supplies only old drive aliases and does not choose file reads.",
+      "tests": [
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/portable_paths.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2f859c80af111e1f658bd3d800ccca0ec0b7afc8a08db44dc7f8cb2a77070bc4",
+      "file_sha256": "c988352106271d16d2ab0bf6156448846ca6a2986975d8be6a463d04fb23984e",
+      "reason": "A former reference prefix must use the exact same directory suffix as the current store. The remainder rejects empty, dot, parent and colon segments, and is rebased only to the managed References folder. Content access still uses the normal storage boundary.",
+      "tests": [
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/portable_paths.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "658c427964382d720cbdd00f069b67c47257a99a0f1d04d312165ed6f719463c",
+      "file_sha256": "c988352106271d16d2ab0bf6156448846ca6a2986975d8be6a463d04fb23984e",
+      "reason": "Portable rebasing maps a previous workspace prefix into a finite set of existing managed directory names and refuses parent segments. This produces a path string without opening any resource.",
+      "tests": [
+        "test_portability.PortableTests.test_old_reference_drive_paths_follow_the_managed_store",
+        "test_portability.PortableTests.test_previous_roots_are_reread_when_the_record_changes",
+        "test_security_boundaries"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "06f73ce6dc4a3b512be7deb0d9b8a01c819cf9f71202f9abe1c08a7e5a04b1c7",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "23d45ebb5eeb9d1b8639dbd5300b30f5ad082de35ff158ea2b731c8bd5d6f970",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "b532f2e0a7956f32388a97157e44e4f1aa1135e819d79e747c06dedc69fd92e2",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "82f2906a6aadc0126e0bc7f3c4054d94db252a25a37efbdd9a37a0b6dd9f8e13",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "eef7ebf8e687b524565dd7cfdbe2b4ca54a73786d57f15f005e95df551fb18c2",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "999f95e91c804d9d79986cd90bc3dee44f876acb15f4bfe2f7ed5e12b1722459",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "54c34f46d4d2088378a396a97865de79ef648eb87f22b4ed735640bafd8477da",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "51ba4fd1b9a8d36e5617ca1b0e1a1389a730519e40ee8ae7a11c4a07becab03b",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "ae09a1f89fb48b4f035f5eccc8a69773c7c66c3be56fa8f716effd5c72983cd7",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "931b0bbaff3ba85a2b92f517960fb6de914a501cdf059b4af9daf33acc71960f",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "ba2b0f0696ba6bb4dc33e4c526494e99a219d7d7bc33cd4b76549034596b8432",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "9a7d4cc8350b3d6e819b6e6739f68c0fc72ac2a1d824d7573d45b03111af3c39",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2f4bb4721f8126278c27471befb27deac6585a937af7ef3b551e99cb2dc1f893",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "a4812b0227ef29e35402858717a92c733741f0f1c13c5bf534fe602e3004e3e1",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "2341805f31cbd3e205d06e03ef094f6017d6fc0bc54e2a69b8b9a97b6c233098",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "1f43955e45ebae1ba1e5427fce16c52c99dd699bf631d01ef91ca9a36e00e5ba",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/profile_pipeline.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "f784dcc4a45217dd41e641cb9ad7f65007bfbf3ef137296f643d178be71759ce",
+      "file_sha256": "233d2ecd8c8f8b32a2c76ca522af119e6656d647b14295c57c5c1bb363b07367",
+      "reason": "Profile IDs and source-store roots are validated centrally; indexed reads are from registered local sources and analysis artifacts use managed job roots.",
+      "tests": [
+        "test_profile_pipeline"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/public_package.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "20f38676a40d2a4aa0d31acc878138e8a1a376854f2d13d6d26f2080745e261c",
+      "file_sha256": "ee65b0a047955a09b65787164f6c7e682a5e69e970885a4c971996aec1ee3a45",
+      "reason": "The package destination is fixed under the workspace root. Each output name passes security_paths.contained against that directory before any parent creation or file copy.",
+      "tests": [
+        "test_dependencies.PackageTests"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/workflows.py",
+      "rule": "python_lang_path_traversal",
+      "code_sha256": "365f199712540c2949bf2f793625b1ad65932c918841c34d8cfc256942520ff5",
+      "file_sha256": "77958b47f91ed5950fcccee604f4c0eafa00e245f022f4d3e4ddddefbb883464",
+      "reason": "The history fallback validates the profile and job identifiers, then resolves the fixed inputs.json beneath that job. It accepts a dictionary of inputs and skips invalid history.",
+      "tests": [
+        "test_workflows.WorkflowTests.test_remembered_inputs_only_read_the_managed_job"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/agent.js",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "5bf233945c444794055f8612024616e667e868add0027404b4b34b1c54edfdf6",
+      "file_sha256": "3af6c86953c632b50feccfc6771be1061579ab8326784db9c09e96cef3e11478",
+      "reason": "The navigation entries are public route identifiers. This branch only checks membership in the visible menu before recording a route. No secret or profile value is compared.",
+      "tests": [
+        "test_agent_control",
+        "test_menu_snapshot"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/agent.js",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "af457db6782c6cad7fc7b6676432756d3e434c599f18217e7ed874f768035ddb",
+      "file_sha256": "3af6c86953c632b50feccfc6771be1061579ab8326784db9c09e96cef3e11478",
+      "reason": "History de-duplicates only menu identifiers accepted by the navigation table. The comparison never receives query strings or authentication material.",
+      "tests": [
+        "test_agent_control",
+        "test_menu_snapshot"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/agent.js",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "831bc512226b5a6a83ab661ea221a33810e227ca82c9231d61ba106956071878",
+      "file_sha256": "3af6c86953c632b50feccfc6771be1061579ab8326784db9c09e96cef3e11478",
+      "reason": "This comparison selects navigation behavior using non-secret UI route names. Snapshot loading now precedes hash navigation. It is not a token or credential comparison.",
+      "tests": [
+        "test_agent_control"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "43af1af9d126953d19119d1f835498525f8e61f42887d4abef103ffa3e60a7a9",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "641adae45d2f29596d0ce109dc6434790e2da97588c858b3aa9e7d1609a2a39c",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "29b43636b94fc22ed58d842dd6353401b2a46b3cbdacba62de08f599c9973bb3",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "2d3e6f9d7956a93f4aee221a3828a9b723921f6166660fc7357c9e54adc2bd9d",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "54405b41f3c4ab8d4227ed3dab08922b45c3cee30a858f79fd1fb2bb76183bc7",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The reviewed legacy element, table and report rendering paths assign dynamic text via textContent and replace existing DOM nodes. Report HTML stays in a sandboxed iframe with encoded URL segments.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs",
+        "test_suite_api"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_dangerous_insert_html",
+      "code_sha256": "3146d34fd9d3abb183b4e6ae9fd8f9f9586b0a0e81d8db6021bf4f2c6572a935",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The model name is displayed with el(\"p\", status.model). The helper assigns textContent and replaceChildren receives the resulting paragraph node. No HTML string is parsed.",
+      "tests": [
+        "test_local_ai",
+        "test_agent_control"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_message_handler_origin",
+      "code_sha256": "0a1474b9ddb3116cf54940691261c296c91d22ec719806575ff20288c3977ee0",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "The message must come from the same origin and from the currently mounted plugin iframe's contentWindow. The message action is fixed and only a task ID string is passed to the existing catalog UI.",
+      "tests": [
+        "tools/quality/ui-regressions.mjs"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "d0f4c8df09974eb17df58451e9c59ae6b8b3f2b878521f8c684e5262436f48de",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "These branches compare public navigation route names. They control scrolling and the active navigation item without reading or comparing credentials.",
+      "tests": [
+        "bun run --cwd tools/quality check:bun"
+      ]
+    },
+    {
+      "tool": "Bearer",
+      "path": "DNA_Software/Launcher/app.js",
+      "rule": "javascript_lang_observable_timing",
+      "code_sha256": "2bff5f066f70f0608ee7243dddf04a4f6cb873f6c9818aa2e6c19a69b6332903",
+      "file_sha256": "f0707ff9afe30656ad3cace2831f49472153847ac6f8b4d4615b82ea954c10b4",
+      "reason": "These branches compare public navigation route names. They control scrolling and the active navigation item without reading or comparing credentials.",
+      "tests": [
+        "bun run --cwd tools/quality check:bun"
+      ]
     }
   ]
 }
