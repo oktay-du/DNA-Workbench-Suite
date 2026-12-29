@@ -724,8 +724,8 @@
     },
     {
       "path": "site/index.html",
-      "sha256": "6f839469286ee5fc7dc44d5d13a9035c22da511353c06633eefb4ac4eaba4f15",
-      "bytes": 20000
+      "sha256": "4216538a9a1b7c6ccd169005066c55243c4777949d4229b2988174c85ac0a3a5",
+      "bytes": 21823
     },
     {
       "path": "site/language.js",
@@ -744,8 +744,8 @@
     },
     {
       "path": "site/style.css",
-      "sha256": "7ea7a1e23e31c9653eec528cc4cc60a04f4ca12391ad135801d0f244aa5d7a82",
-      "bytes": 6201
+      "sha256": "53821dcda6d0b23d9a7946476cff549db5fc7a0cb24f52a3db8b3430004a2597",
+      "bytes": 7839
     },
     {
       "path": "docs/RELEASE_VALIDATION.md",
@@ -786,6 +786,31 @@
       "path": "docs/images/dna-settings.png",
       "sha256": "4a8fa5b00d354b8364dc90823093c672ec53a49ae4442ad6da0303fc123acb2b",
       "bytes": 159709
+    },
+    {
+      "path": "docs/images/workspace-cover.png",
+      "sha256": "e3af333250452ad403baa69506b54a568d831da10df8766122f754aae5d8f981",
+      "bytes": 307000
+    },
+    {
+      "path": "docs/images/workspace-view-1.png",
+      "sha256": "60ef5fe943037df37b3d0f9629106bd0a55eadd2eea657e5224119160c5895cf",
+      "bytes": 153134
+    },
+    {
+      "path": "docs/images/workspace-view-2.png",
+      "sha256": "e8e6302fef2180b419f1b56bdc7f0673df6b9abdcbfaad334ac1f2d0f9c7ca6f",
+      "bytes": 146798
+    },
+    {
+      "path": "docs/images/workspace-view-3.png",
+      "sha256": "d19c20d67e93517170439a6481835117cf5dd3547ff67ff4523701c102a5d5b3",
+      "bytes": 172737
+    },
+    {
+      "path": "docs/images/workspace-walkthrough.gif",
+      "sha256": "90714c8ccce7a04d6159940b688a77a433ad1de38f0e81cdbc00840a886cb57b",
+      "bytes": 343186
     }
   ]
 }

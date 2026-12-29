@@ -1,5 +1,7 @@
 # DNA Workbench Suite
 
+[![DNA Workbench Suite · Trace a result back to its source.](docs/images/workspace-cover.png)](https://oktay-du.github.io/DNA-Workbench-Suite/)
+
 **Your genome. Your workspace.** Organize DNA files and family records, compare evidence and trace results back to the original sources.
 
 [Download for Windows x64 · v2.1.7](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/dna-workbench-suite-2.1.7-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.7) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/SHA256SUMS.txt)
@@ -7,6 +9,16 @@
 ![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
 [Get started](#get-started) · [Desktop gallery](#desktop-gallery) · [Feature inventory](FEATURES.md) · [CLI and MCP](APP_CONTROL.md) · [License](LICENSE)
+
+## Explore the workspace
+
+Keep family records, source files and research reports together. Follow one profile from intake to export.
+
+These views use synthetic profiles. Review every export for personal information before sharing it. Research results do not provide a clinical diagnosis.
+
+![DNA Workbench Suite · profile overview, files and profiles, reports and export](docs/images/workspace-walkthrough.gif)
+
+[Profile overview](docs/images/workspace-view-1.png) · [Files and profiles](docs/images/workspace-view-2.png) · [Reports and export](docs/images/workspace-view-3.png)
 
 ## Get started
 

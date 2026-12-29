@@ -21,12 +21,12 @@ jobs:
       - name: Prepare reviewed website images
         run: |
           mkdir -p site/images
-          cp docs/images/workspace-preview.webp docs/images/workspace-languages.webp docs/images/workspace-files.webp docs/images/workspace-demo.gif docs/images/workspace-demo.webm docs/images/support-qr.jpg site/images/
+          cp docs/images/workspace-preview.webp docs/images/workspace-languages.webp docs/images/workspace-files.webp docs/images/workspace-demo.gif docs/images/workspace-demo.webm docs/images/support-qr.jpg docs/images/workspace-*.png docs/images/workspace-walkthrough.gif site/images/
       - name: Include the reviewed LLM Autotune Bot website
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: oktay-du/llm-autotune-bot
-          ref: 1a1bb17a423c9aabb26646cc60d40a1a07770f2f
+          ref: ed65b3bfea374fff798f9b55699e4722232862b6
           persist-credentials: false
           path: websites/llm
           sparse-checkout: docs
@@ -34,12 +34,12 @@ jobs:
         run: |
           mkdir -p site/llm-autotune-bot/images
           cp websites/llm/docs/index.html websites/llm/docs/style.css site/llm-autotune-bot/
-          cp websites/llm/docs/images/llm-*.png websites/llm/docs/images/llm-tour.gif site/llm-autotune-bot/images/
+          cp websites/llm/docs/images/llm-*.png websites/llm/docs/images/llm-tour.gif websites/llm/docs/images/llm-walkthrough.gif site/llm-autotune-bot/images/
       - name: Include the reviewed Phi Silica RTX website
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: oktay-du/phi-silica-rtx-app
-          ref: 496e907193b1804ecc28a3812f96cfc17f1c6310
+          ref: 4ed5727a355596bb04e1f2821d2ed8f04fbe9a53
           persist-credentials: false
           path: websites/phi
           sparse-checkout: docs
@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p site/phi-silica-rtx-app/images
           cp websites/phi/docs/index.html websites/phi/docs/style.css site/phi-silica-rtx-app/
-          cp websites/phi/docs/images/phi-*.png websites/phi/docs/images/phi-tour.gif site/phi-silica-rtx-app/images/
+          cp websites/phi/docs/images/phi-*.png websites/phi/docs/images/phi-tour.gif websites/phi/docs/images/phi-walkthrough.gif site/phi-silica-rtx-app/images/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: site
