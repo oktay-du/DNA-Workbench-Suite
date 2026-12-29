@@ -4,7 +4,9 @@
 
 **Your genome. Your workspace.** Organize DNA files and family records, compare evidence and trace results back to the original sources.
 
-[Download for Windows x64 · v2.1.7](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/dna-workbench-suite-2.1.7-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.7) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/SHA256SUMS.txt)
+[Download for Windows x64 · v2.1.10](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.10/dna-workbench-suite-2.1.10-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.10) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.10/SHA256SUMS.txt)
+
+**Windows 2.1.10.** Open the desktop launcher and try the synthetic samples. Local report delivery uses smaller writes on Windows. Some analyses require separate runtimes or containers. The installer is unsigned. Verify its SHA-256 before running it. The public source snapshot and the packaged Windows build are versioned separately.
 
 ![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
@@ -101,7 +103,7 @@ These are selected tools the suite integrates or can launch. Availability varies
 3. On macOS, keep the app beside the extracted workspace files. The preview requires macOS 13 or later and Python 3.12 or later.
 4. Start with the included synthetic samples to try the workflows without using personal files.
 
-[Windows x64 2.1.7](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.7) · [SHA-256 checksums](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.7/SHA256SUMS.txt) · [Installation guide](docs/GETTING_STARTED.md)
+[Windows x64 2.1.10](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.10) · [SHA-256 checksums](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.10/SHA256SUMS.txt) · [Installation guide](docs/GETTING_STARTED.md)
 
 ## Command line and automation
 

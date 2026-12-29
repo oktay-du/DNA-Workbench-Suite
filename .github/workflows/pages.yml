@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: oktay-du/llm-autotune-bot
-          ref: ed65b3bfea374fff798f9b55699e4722232862b6
+          ref: 6b67e43492e6257e79da1ed230891b05344e90b4
           persist-credentials: false
           path: websites/llm
           sparse-checkout: docs
@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: oktay-du/phi-silica-rtx-app
-          ref: 4ed5727a355596bb04e1f2821d2ed8f04fbe9a53
+          ref: 5504f7fd38c428b5306a15485f3f67508b23ea33
           persist-credentials: false
           path: websites/phi
           sparse-checkout: docs
