@@ -376,23 +376,97 @@ video {
     gap: 1rem;
   }
 }
-:root { --accent: #64e9c5; --tone: #64e9c5; }
+:root {
+  --accent: #64e9c5;
+  --tone: #64e9c5;
+}
 
-.landing header.hero { background: linear-gradient(124deg,#112e29,#0a1719); padding: clamp(1.2rem,4vw,3.8rem); margin-block: 2rem; border-radius: 1.7rem; }
-.landing .hero h1 { font-size: clamp(2.3rem,5vw,4.55rem); letter-spacing: -.045em; text-wrap: balance; }
-.landing .hero-screen img { box-shadow: 0 15px 42px #164c3b38; }
-html:not([lang="en"]) #walkthrough { display: none; }
+.landing header.hero {
+  background: linear-gradient(124deg, #112e29, #0a1719);
+  padding: clamp(1.2rem, 4vw, 3.8rem);
+  margin-block: 2rem;
+  border-radius: 1.7rem;
+}
+.landing .hero h1 {
+  font-size: clamp(2.3rem, 5vw, 4.55rem);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.landing .hero-screen img {
+  box-shadow: 0 15px 42px #164c3b38;
+}
+html:not([lang="en"]) #walkthrough {
+  display: none;
+}
 /* Accessible walkthrough with a static view for reduced motion. */
-#walkthrough { display: block; padding-block: 3rem; text-align: left; }
-#walkthrough p { max-width: 78ch; margin: .65rem 0 1.2rem; font-size: 1rem; line-height: 1.55; }
-#walkthrough h2 { margin: 0 0 1rem; }
-#walkthrough .story { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.6rem; margin-block: 2rem; }
-#walkthrough .story article { display: block; padding: 0; background: none; color: inherit; border: 0; box-shadow: none; }
-#walkthrough .story a { display: block; }
-#walkthrough img { display: block; width: 100%; max-height: none; height: auto; border-radius: .6rem; border: 1px solid #77889966; }
-#walkthrough h3 { margin: .9rem 0 0; font-size: 1.14rem; letter-spacing: -.02em; }
-#walkthrough h3 span { color: var(--tone); margin-right: .55rem; font: bold .95rem Consolas,monospace; }
-#walkthrough details { border: 1px solid #82919d66; border-radius: .8rem; padding: 1rem 1.3rem; }
-#walkthrough summary { cursor: pointer; font-weight: 640; }
-#walkthrough picture { display: block; max-width: 980px; margin: 1rem auto; }
-@media (max-width: 800px) { #walkthrough .story { grid-template-columns: 1fr; gap: .8rem; } }
+#walkthrough {
+  display: block;
+  padding-block: 3rem;
+  text-align: left;
+}
+#walkthrough p {
+  max-width: 78ch;
+  margin: 0.65rem 0 1.2rem;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+#walkthrough h2 {
+  margin: 0 0 1rem;
+}
+#walkthrough .story {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.6rem;
+  margin-block: 2rem;
+}
+#walkthrough .story article {
+  display: block;
+  padding: 0;
+  background: none;
+  color: inherit;
+  border: 0;
+  box-shadow: none;
+}
+#walkthrough .story a {
+  display: block;
+}
+#walkthrough img {
+  display: block;
+  width: 100%;
+  max-height: none;
+  height: auto;
+  border-radius: 0.6rem;
+  border: 1px solid #77889966;
+}
+#walkthrough h3 {
+  margin: 0.9rem 0 0;
+  font-size: 1.14rem;
+  letter-spacing: -0.02em;
+}
+#walkthrough h3 span {
+  color: var(--tone);
+  margin-right: 0.55rem;
+  font:
+    bold 0.95rem Consolas,
+    monospace;
+}
+#walkthrough details {
+  border: 1px solid #82919d66;
+  border-radius: 0.8rem;
+  padding: 1rem 1.3rem;
+}
+#walkthrough summary {
+  cursor: pointer;
+  font-weight: 640;
+}
+#walkthrough picture {
+  display: block;
+  max-width: 980px;
+  margin: 1rem auto;
+}
+@media (max-width: 800px) {
+  #walkthrough .story {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+  }
+}

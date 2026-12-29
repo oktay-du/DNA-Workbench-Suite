@@ -745,7 +745,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "263f2cb9c7f4b76cac2e2a635eb7bd251d7c7b94434a79e89cde95a7ddcfa6d2"
+    "sha256": "0ccafee29d28ab4ddf581b3a57a5208e24624cc7922bdfc180326b9de42d7d3d"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -869,7 +869,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "3e308cf7e36811fc6acb056c2d7ccb2511e15ac6b8cab1e088f710d2d7c4f9a2"
+    "sha256": "9bc102e2cc0b06b871f6fba336bd22a2c6e26301a691281baf3b9709b104d3c2"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -2369,7 +2369,7 @@
   },
   {
     "path": "site/index.html",
-    "sha256": "4216538a9a1b7c6ccd169005066c55243c4777949d4229b2988174c85ac0a3a5"
+    "sha256": "b1e2e330ad95dd1f95d5fbbe758191f763c9a07314dbdc5cdf2416b61e3e3b5f"
   },
   {
     "path": "site/language.js",
@@ -2385,7 +2385,7 @@
   },
   {
     "path": "site/style.css",
-    "sha256": "53821dcda6d0b23d9a7946476cff549db5fc7a0cb24f52a3db8b3430004a2597"
+    "sha256": "87fe459eec94a31183c392813389bd1348c8e78cb4c655bf7161820c62f50f55"
   },
   {
     "path": "docs/RELEASE_VALIDATION.md",
