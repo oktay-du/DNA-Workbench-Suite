@@ -1697,9 +1697,9 @@ platformdirs==4.14.9 \
     --hash=sha256:c6b188e03ffd4dfe1bf8c4bcb47cd94711af244a9852dbff60297bd753684d5d \
     --hash=sha256:d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea
     # via jupyter-core
-plotly==7.2.0 \
-    --hash=sha256:0c8299da0556ba9bf18d157f23982d189b627492a6c3cafba9d010b1b6ccb746 \
-    --hash=sha256:51ed86a5e71b0abfe4df9679a1da0564f9e7e93d5dc7cb35d433256b2cfce854
+plotly==7.3.0 \
+    --hash=sha256:5e7383be226e870a05d0fded519221073d4c28576fe798cf9b8dd209150924d6 \
+    --hash=sha256:b8f1723ead232c788fd26f1d49d2635d99f0040fc3b4a2544c4d90c490af6e95
     # via
     #   -r foundation-linux.in
     #   multiqc
