@@ -1,6 +1,6 @@
 # DNA Workbench Suite
 
-**DNA-Dateien, Familienunterlagen und Forschungsabläufe in einem lokalen Arbeitsbereich.**
+**Vergleiche die DNA in deinem Stammbaum.**
 
 [Download](https://github.com/oktay-du/DNA-Workbench-Suite/releases/latest) · [Website](https://oktay-du.github.io/DNA-Workbench-Suite/?lang=de) · [Installationsanleitung](docs/GETTING_STARTED.md) · [Übersetzungen](#translations)
 

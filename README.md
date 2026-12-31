@@ -1,8 +1,8 @@
 # DNA Workbench Suite
 
-[![DNA Workbench Suite · Trace a result back to its source.](docs/images/workspace-cover.png)](https://oktay-du.github.io/DNA-Workbench-Suite/)
+[![DNA Workbench Suite · Compare DNA across your family tree](docs/images/workspace-cover.png)](https://oktay-du.github.io/DNA-Workbench-Suite/)
 
-**Your genome. Your workspace.** Organize DNA files and family records, compare evidence and trace results back to the original sources.
+**Compare DNA across your family tree.** Link DNA files to relatives, compare shared segments and trace each result back to its source. Your research stays on your computer.
 
 [Download for Windows x64 · v2.1.10](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.10/dna-workbench-suite-2.1.10-x64.exe) · [Project website](https://oktay-du.github.io/DNA-Workbench-Suite/) · [Release notes](https://github.com/oktay-du/DNA-Workbench-Suite/releases/tag/v2.1.10) · [SHA-256](https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.10/SHA256SUMS.txt)
 
