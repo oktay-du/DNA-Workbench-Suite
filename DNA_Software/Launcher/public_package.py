@@ -655,7 +655,7 @@ def package():
         "fuzz/fuzz_parsers.py",
         "fuzz/corpus/gedcom/minimal.ged",
         "fuzz/corpus/gedcom/malformed.ged",
-        "tools/requirements/requirements-dev.txt",
+        "requirements-dev.txt",
         "tools/requirements/requirements-security.txt",
         "NuGet.Config",
         ".cargo/config.toml",

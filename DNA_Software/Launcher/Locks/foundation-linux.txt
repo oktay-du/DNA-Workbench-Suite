@@ -1023,9 +1023,9 @@ jupyterlab==4.7.0 \
     --hash=sha256:90370f33a822029fb5729f40a392883088b416cad3ad4611f44893b87cd20f39 \
     --hash=sha256:e8b3b8fc9a95bfaaf8e25fea0d4bd5eb7735a62eab3cc13d54e04ff985486baf
     # via -r foundation-linux.in
-jupyterlab-pygments==2.21.1 \
-    --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6 \
-    --hash=sha256:53c6f74de0141a082ac434e208b3f467b4698804b75b40e5e1570f331b04243d
+jupyterlab-pygments==0.3.0 \
+    --hash=sha256:721aca4d9029252b11cfa9d185e5b5af4d54772bb8072f9b7036f4170054d35d \
+    --hash=sha256:841a89020971da1d8693f1a99997aefc5dc424bb1b251fd6322462a1b8842780
     # via nbconvert
 jupyterlab-server==2.29.0 \
     --hash=sha256:6253ab24fda184633dfbf12239a742e24a1f795eadf221f97032e1db0ce19b77 \

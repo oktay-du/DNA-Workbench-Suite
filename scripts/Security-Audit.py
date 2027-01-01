@@ -344,7 +344,7 @@ def main():
         vulnerability_exceptions = []
     summary["reviewed_vulnerabilities"] = []
     requirements = [
-        ROOT / "tools/requirements/requirements-dev.txt",
+        ROOT / "requirements-dev.txt",
         ROOT / "requirements-desktop.txt",
         ROOT / "tools/requirements/requirements-security.txt",
         ROOT / "tools/requirements/requirements-quality.txt",
