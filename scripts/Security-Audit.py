@@ -344,11 +344,11 @@ def main():
         vulnerability_exceptions = []
     summary["reviewed_vulnerabilities"] = []
     requirements = [
-        ROOT / "requirements-dev.txt",
+        ROOT / "tools/requirements/requirements-dev.txt",
         ROOT / "requirements-desktop.txt",
-        ROOT / "requirements-security.txt",
-        ROOT / "requirements-quality.txt",
-        ROOT / "requirements-fuzz.txt",
+        ROOT / "tools/requirements/requirements-security.txt",
+        ROOT / "tools/requirements/requirements-quality.txt",
+        ROOT / "tools/requirements/requirements-fuzz.txt",
         *sorted((ROOT / "DNA_Software/Launcher/Locks").glob("*.txt")),
     ]
     for index, requirement in enumerate(requirements):

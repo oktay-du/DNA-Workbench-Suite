@@ -2,11 +2,11 @@ import { createRequire } from "node:module";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-const require = createRequire(new URL("./tools/quality/package.json", import.meta.url));
+const require = createRequire(new URL("./package.json", import.meta.url));
 const js = require("@eslint/js");
 const globals = require("globals");
 const { parse } = require("espree");
-const app = fileURLToPath(new URL("./DNA_Software/Launcher/", import.meta.url));
+const app = fileURLToPath(new URL("../../DNA_Software/Launcher/", import.meta.url));
 const declarationCache = new Map();
 function bindingNames(node, names) {
   if (!node) return;
@@ -97,7 +97,7 @@ export default [
     rules: js.configs.recommended.rules,
   },
   {
-    files: ["eslint.config.mjs", "tools/quality/*.mjs"],
+    files: ["tools/quality/*.mjs"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
     rules: js.configs.recommended.rules,
   },

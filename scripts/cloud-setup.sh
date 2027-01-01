@@ -42,14 +42,14 @@ install_python_deps() {
   # --ignore-installed avoids failing when a distro packaging wheel lacks RECORD.
   if command -v sudo >/dev/null 2>&1; then
     sudo python3 -m pip install --disable-pip-version-check --break-system-packages \
-      --ignore-installed -r requirements-dev.txt
+      --ignore-installed -r tools/requirements/requirements-dev.txt
     sudo python3 -m pip install --disable-pip-version-check --break-system-packages \
-      --require-hashes -r requirements-quality.txt
+      --require-hashes -r tools/requirements/requirements-quality.txt
   else
     python3 -m pip install --disable-pip-version-check --user \
-      --ignore-installed -r requirements-dev.txt
+      --ignore-installed -r tools/requirements/requirements-dev.txt
     python3 -m pip install --disable-pip-version-check --user \
-      --require-hashes -r requirements-quality.txt
+      --require-hashes -r tools/requirements/requirements-quality.txt
   fi
 }
 

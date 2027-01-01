@@ -24,8 +24,8 @@
     },
     {
       "path": "README.de.md",
-      "sha256": "f30980894abd186c72c34dd765e9c29de76ba58e7a61b658994c22a9c60400ca",
-      "bytes": 7978
+      "sha256": "b28113e3d3eba0cd3f9f14717b0bd05a114b451f25c12caa8ae919862083f074",
+      "bytes": 8666
     },
     {
       "path": "docs/AGENTS.md",
@@ -119,8 +119,8 @@
     },
     {
       "path": "docs/QUALITY.md",
-      "sha256": "3b77832f6bc98ca4a429fec5ddeef3a662ce537cdedf745f9b88fc6775a8e282",
-      "bytes": 6898
+      "sha256": "d4dfe0adc0329d2aeca2522f36f4e425f3f964344a5b09de5b96d8aabd22877a",
+      "bytes": 6936
     },
     {
       "path": "docs/RESEARCH_LAB.md",
@@ -724,8 +724,8 @@
     },
     {
       "path": "site/index.html",
-      "sha256": "d35b53dcb54e49fcb3d7bf94f113173b3bbc452d4e75ad6fbb3aa3b1b3062328",
-      "bytes": 22735
+      "sha256": "aa6feadf90a392d3ad158e35b4d592c951cb71da9f9ff819df136ef58dfe24ae",
+      "bytes": 22809
     },
     {
       "path": "site/language.js",

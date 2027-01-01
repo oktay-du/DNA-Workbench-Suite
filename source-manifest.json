@@ -209,7 +209,7 @@
   },
   {
     "path": "DNA_Software/Launcher/public_package.py",
-    "sha256": "505fa487bc29dc5b2086be14baf59423d10f15210986b4c41ddb2a638d748b2d"
+    "sha256": "e11e7962c4a5bde5514d555f6c210ec64dcfc07741cff6083ef2b0e9fce41a77"
   },
   {
     "path": "DNA_Software/Launcher/test_family.py",
@@ -753,7 +753,7 @@
   },
   {
     "path": "DNA_Software/Launcher/release-integrity.json",
-    "sha256": "472057bfc98373d8c7b67ff315586de6959691327c0d6232d99f851aceda9ef6"
+    "sha256": "9bcc86724fc30ecf4bbe47ee7cbbdcb091c4a4f0435b67da4685c9116cb71220"
   },
   {
     "path": "DNA_Software/Launcher/23ANDME_EXPORTS.md",
@@ -877,7 +877,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-    "sha256": "bbf316d6dc6111c3d9a66b51d247d1959f06dad1f8a2b52da3d3961b91d9b86a"
+    "sha256": "81d9b9eb514ab5c2e96714ce3f8d177889a45de4cec6d821d2522d526bae4949"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -885,7 +885,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/README.md",
-    "sha256": "54493589ccb7283fb69480da7b12d2bc7a71e6059574a22b8b6e578a38db4a1d"
+    "sha256": "9899ac359548af4521979080aeee39278506b47d2db0e1fbb0f3bc0345055cb8"
   },
   {
     "path": "DNA_Software/Launcher/Public/LICENSE",
@@ -909,7 +909,7 @@
   },
   {
     "path": "DNA_Software/Launcher/Public/build.yml",
-    "sha256": "e1cbfa1f942f58ce50f866b54c68ecd1b29992b71b97c564e4b8c5e0665ec148"
+    "sha256": "c645a9f10f265794c30402c33fbbce1214126c84b06e8040f41bb5190376ca3b"
   },
   {
     "path": "DNA_Software/Launcher/Public/.gitignore",
@@ -1817,7 +1817,7 @@
   },
   {
     "path": "README.de.md",
-    "sha256": "f30980894abd186c72c34dd765e9c29de76ba58e7a61b658994c22a9c60400ca"
+    "sha256": "b28113e3d3eba0cd3f9f14717b0bd05a114b451f25c12caa8ae919862083f074"
   },
   {
     "path": "docs/AGENTS.md",
@@ -1893,7 +1893,7 @@
   },
   {
     "path": "docs/QUALITY.md",
-    "sha256": "3b77832f6bc98ca4a429fec5ddeef3a662ce537cdedf745f9b88fc6775a8e282"
+    "sha256": "d4dfe0adc0329d2aeca2522f36f4e425f3f964344a5b09de5b96d8aabd22877a"
   },
   {
     "path": "docs/RESEARCH_LAB.md",
@@ -2377,7 +2377,7 @@
   },
   {
     "path": "site/index.html",
-    "sha256": "d35b53dcb54e49fcb3d7bf94f113173b3bbc452d4e75ad6fbb3aa3b1b3062328"
+    "sha256": "aa6feadf90a392d3ad158e35b4d592c951cb71da9f9ff819df136ef58dfe24ae"
   },
   {
     "path": "site/language.js",

@@ -1,5 +1,7 @@
 # DNA Workbench Suite
 
+[![Latest release](https://img.shields.io/github/v/release/oktay-du/DNA-Workbench-Suite)](https://github.com/oktay-du/DNA-Workbench-Suite/releases/latest) [![Downloads](https://img.shields.io/github/downloads/oktay-du/DNA-Workbench-Suite/total)](https://github.com/oktay-du/DNA-Workbench-Suite/releases) [![Quality](https://github.com/oktay-du/DNA-Workbench-Suite/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/oktay-du/DNA-Workbench-Suite/actions/workflows/quality.yml) [![CodeQL](https://github.com/oktay-du/DNA-Workbench-Suite/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/oktay-du/DNA-Workbench-Suite/actions/workflows/codeql.yml)
+
 [![DNA Workbench Suite · Compare DNA across your family tree](docs/images/workspace-cover.png)](https://oktay-du.github.io/DNA-Workbench-Suite/)
 
 **Compare DNA across your family tree.** Link DNA files to relatives, compare shared segments and trace each result back to its source. Your research stays on your computer.
@@ -10,7 +12,7 @@
 
 ![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
-[Get started](#get-started) · [Desktop gallery](#desktop-gallery) · [Feature inventory](FEATURES.md) · [CLI and MCP](APP_CONTROL.md) · [License](LICENSE)
+[Get started](#get-started) · [Desktop gallery](#desktop-gallery) · [Feature inventory](docs/reference/FEATURES.md) · [CLI and MCP](docs/reference/APP_CONTROL.md) · [License](LICENSE)
 
 ## Explore the workspace
 
@@ -138,4 +140,4 @@ The app includes 36 offline interface languages. Choose a translation of this pr
 
 Use `capabilities` to discover portable commands and `schema` for their arguments.
 Use `mcp-config --namespaced` when combining several servers in one client.
-[CLI and MCP reference, local model configuration and error codes](APP_CONTROL.md).
+[CLI and MCP reference, local model configuration and error codes](docs/reference/APP_CONTROL.md).

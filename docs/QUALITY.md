@@ -19,7 +19,7 @@ PSScriptAnalyzer, ShellCheck, actionlint, CodeQL, Bandit, Bearer and dependency 
 ## Run locally
 
 ```powershell
-python -m pip install --require-hashes -r requirements-quality.txt
+python -m pip install --require-hashes -r tools/requirements/requirements-quality.txt
 ruff check DNA_Software/Launcher scripts fuzz
 ruff format --check DNA_Software/Launcher scripts fuzz
 npm ci --prefix tools/quality --ignore-scripts
@@ -30,7 +30,7 @@ bun run --cwd tools/quality check:bun
 python scripts/Benchmark-Workflows.py --output quality-reports/benchmarks.json
 ```
 
-Use Node 26, Python 3.12 and Bun 1.4.5. Without Bun, use `npm run check:node --prefix tools/quality` for the quality runner. Install the dependencies in `requirements-dev.txt` for the complete synthetic regression suite. On Windows, build with `DNA_Software/Launcher/build.ps1`, then run `scripts/Test-NativeContracts.ps1` using Windows PowerShell. The native compiler remains compatible with C# 5 / .NET Framework 4.8; analyzers are enabled in the SDK project. On Linux, `sh DNA_Software/Launcher/build_linux.sh` writes `DNAWorkbench-Linux-x64.zip`.
+Use Node 26, Python 3.12 and Bun 1.4.5. Without Bun, use `npm run check:node --prefix tools/quality` for the quality runner. Install the dependencies in `tools/requirements/requirements-dev.txt` for the complete synthetic regression suite. On Windows, build with `DNA_Software/Launcher/build.ps1`, then run `scripts/Test-NativeContracts.ps1` using Windows PowerShell. The native compiler remains compatible with C# 5 / .NET Framework 4.8; analyzers are enabled in the SDK project. On Linux, `sh DNA_Software/Launcher/build_linux.sh` writes `DNAWorkbench-Linux-x64.zip`.
 
 Web reports are written to `quality-reports/`. Formatting and fixes are reviewed changes, not automatic modifications to DNA-processing algorithms. The ESLint/config-array minimatch overrides select patched 11.0.10 for GHSA-g3hv-75wg-m249; npm audit and positive-control checks cover the locked tool graph.
 

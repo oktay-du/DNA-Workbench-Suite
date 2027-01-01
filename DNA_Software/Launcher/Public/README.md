@@ -6,7 +6,7 @@
 
 ![DNA Workbench Suite desktop tour showing four synthetic sample profiles, research workflows, profile file manager, settings](docs/images/workspace-demo.gif)
 
-[Still screenshots](#desktop-gallery) · [Feature inventory](FEATURES.md) · [CLI and MCP](APP_CONTROL.md) · [License](LICENSE)
+[Still screenshots](#desktop-gallery) · [Feature inventory](docs/reference/FEATURES.md) · [CLI and MCP](docs/reference/APP_CONTROL.md) · [License](LICENSE)
 
 ## Install or update
 
@@ -121,4 +121,4 @@ The app includes 36 offline interface languages. Choose a translation of this pr
 
 Use `capabilities` to discover portable commands and `schema` for their arguments.
 Use `mcp-config --namespaced` when combining several servers in one client.
-[CLI and MCP reference, local model configuration and error codes](APP_CONTROL.md).
+[CLI and MCP reference, local model configuration and error codes](docs/reference/APP_CONTROL.md).

@@ -84,7 +84,7 @@ def build_sbom(version: str):
             crates[ref] = component
     components.extend(crates.values())
     # Record locked Python quality pins when present.
-    req = ROOT / "requirements-dev.txt"
+    req = ROOT / "tools/requirements/requirements-dev.txt"
     if req.is_file():
         for line in req.read_text(encoding="utf-8").splitlines():
             line = line.strip()

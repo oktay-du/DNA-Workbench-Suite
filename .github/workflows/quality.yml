@@ -49,7 +49,7 @@ jobs:
             -exec codespell --ignore-words-list=aktion,aktive,als,archiv,australien,burnin,diagramm,fo,funktion,imput,indien,intervall,lokale,lokales,manuell,modell,oder,polygone,qualit,referenz,segmente,vor README.md SECURITY.md pyproject.toml {} +
       - name: Coverage gate
         run: |
-          python -m pip install -r requirements-dev.txt
+          python -m pip install -r tools/requirements/requirements-dev.txt
           python -m coverage run -m unittest discover -s DNA_Software/Launcher -p 'test_*.py'
           python -m coverage report
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2

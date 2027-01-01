@@ -22,10 +22,12 @@ const files = [
 const save = (name, value) =>
   writeFileSync(path.join(out, name), JSON.stringify(value, null, 2) + "\n");
 const errors = [];
-const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, "eslint.config.mjs") });
+const eslint = new ESLint({
+  cwd: root,
+  overrideConfigFile: path.join(root, "tools/quality/eslint.config.mjs"),
+});
 const js = await eslint.lintFiles([
   ...files.filter((f) => f.endsWith(".js")),
-  "eslint.config.mjs",
   "tools/quality/*.mjs",
 ]);
 save("eslint.json", js);
@@ -37,7 +39,7 @@ if (!probe.some((r) => r.messages.some((m) => m.ruleId === "no-undef")))
   throw Error("ESLint positive control failed");
 const css = await stylelint.lint({
   files: files.filter((f) => f.endsWith(".css")),
-  configFile: path.join(root, ".stylelintrc.json"),
+  configFile: path.join(root, "tools/quality/.stylelintrc.json"),
 });
 save(
   "stylelint.json",
@@ -53,11 +55,11 @@ if (css.errored) errors.push("CSS lint findings");
 const cssProbe = await stylelint.lint({
   code: ".probe{color:#ggg}",
   codeFilename: "probe.css",
-  configFile: path.join(root, ".stylelintrc.json"),
+  configFile: path.join(root, "tools/quality/.stylelintrc.json"),
 });
 if (!cssProbe.errored) throw Error("Stylelint positive control failed");
 const validator = new HtmlValidate(
-  JSON.parse(readFileSync(path.join(root, ".htmlvalidate.json"), "utf8"))
+  JSON.parse(readFileSync(path.join(root, "tools/quality/.htmlvalidate.json"), "utf8"))
 );
 const html = [];
 for (const file of files.filter((f) => f.endsWith(".html"))) {
@@ -72,7 +74,6 @@ const htmlProbe = await validator.validateString(
 if (htmlProbe.valid) throw Error("HTML positive control failed");
 const formattingFiles = [
   ...files.filter((f) => /\.(js|css|html)$/.test(f)),
-  path.join(root, "eslint.config.mjs"),
   ...readdirSync(path.join(root, "tools/quality"))
     .filter((n) => n.endsWith(".mjs"))
     .map((n) => path.join(root, "tools/quality", n)),

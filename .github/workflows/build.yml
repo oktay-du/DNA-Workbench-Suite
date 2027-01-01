@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install synthetic-test dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r tools/requirements/requirements-dev.txt
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: 1.92.0
@@ -123,7 +123,7 @@ jobs:
       - name: Build x64 AppImage
         if: matrix.arch == 'x64'
         run: |
-          python -m pip install -r requirements-dev.txt
+          python -m pip install -r tools/requirements/requirements-dev.txt
           bash DNA_Software/Launcher/build_linux_appimage.sh "$RUNNER_TEMP/appimage"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: matrix.arch == 'x64'
@@ -392,7 +392,7 @@ jobs:
           node-version: '26'
       - name: Install locked development tools
         run: |
-          python -m pip install --require-hashes -r requirements-quality.txt
+          python -m pip install --require-hashes -r tools/requirements/requirements-quality.txt
           npm ci --prefix tools/quality --ignore-scripts --no-audit --no-fund
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -439,7 +439,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - run: python -m pip install --require-hashes -r requirements-fuzz.txt
+      - run: python -m pip install --require-hashes -r tools/requirements/requirements-fuzz.txt
       - name: Fuzz bounded local parsers using synthetic seeds
         env:
           PYTHONPATH: DNA_Software/Launcher

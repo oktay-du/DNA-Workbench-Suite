@@ -211,7 +211,7 @@
     },
     {
       "path": "DNA_Software/Launcher/public_package.py",
-      "sha256": "505fa487bc29dc5b2086be14baf59423d10f15210986b4c41ddb2a638d748b2d"
+      "sha256": "e11e7962c4a5bde5514d555f6c210ec64dcfc07741cff6083ef2b0e9fce41a77"
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
@@ -875,7 +875,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "bbf316d6dc6111c3d9a66b51d247d1959f06dad1f8a2b52da3d3961b91d9b86a"
+      "sha256": "81d9b9eb514ab5c2e96714ce3f8d177889a45de4cec6d821d2522d526bae4949"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",
@@ -883,7 +883,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/README.md",
-      "sha256": "54493589ccb7283fb69480da7b12d2bc7a71e6059574a22b8b6e578a38db4a1d"
+      "sha256": "9899ac359548af4521979080aeee39278506b47d2db0e1fbb0f3bc0345055cb8"
     },
     {
       "path": "DNA_Software/Launcher/Public/LICENSE",
@@ -907,7 +907,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/build.yml",
-      "sha256": "e1cbfa1f942f58ce50f866b54c68ecd1b29992b71b97c564e4b8c5e0665ec148"
+      "sha256": "c645a9f10f265794c30402c33fbbce1214126c84b06e8040f41bb5190376ca3b"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitignore",
