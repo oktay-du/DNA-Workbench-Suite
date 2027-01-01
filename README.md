@@ -12,6 +12,70 @@ Link files to relatives, inspect shared segments and keep the source of each obs
 
 [![DNA Workbench Suite · Windows](docs/images/workspace-view-1.png)](https://oktay-du.github.io/DNA-Workbench-Suite/#tour)
 
+## Features · Explore DNA Workbench
+
+Organize several providers’ files for one person, trace a finding back to its source and share a report with the family. The Windows workspace connects the tools below. Optional programs and reference data are separate downloads.
+
+<details>
+<summary>Family tree, profiles and matching</summary>
+
+Start with Alex, Robin, Sam and Taylor Example. Create a profile for each relative, link records and compare shared stretches of DNA. Gramps Desktop and Gramps Web support family records and GEDCOM exchange. The local comparison uses the profiles you supply. It cannot search commercial matching databases or prove a relationship.
+
+</details>
+
+<details>
+<summary>Imports, conflicting files and BestDataset</summary>
+
+Review a file, folder or archive before copying or moving anything. The file manager groups provider exports, documents and results by person. Check the provider, date, reference version and file fingerprints when two sources disagree. BestDataset saves a versioned selection and keeps measured values distinct from estimates. You can revisit earlier results, export selected files and restore items from the profile trash.
+
+</details>
+
+<details>
+<summary>Ancestry estimates, family lines and inheritance</summary>
+
+Explore a map, compare reference groups and see which records support a family history. PLINK and Peddy offer relationship and family consistency checks. Beagle, WhatsHap and hap-IBD support chromosome and shared-segment comparisons. Haplogrep and yhaplo cover maternal and paternal line estimates. RFMix and ADMIXTOOLS offer reference-based ancestry comparisons. Estimates depend on the people and reference data represented.
+
+</details>
+
+<details>
+<summary>Viewers, charts and the GenoCAT gallery</summary>
+
+IGV and JBrowse display several tracks side by side. UGENE and SeqViz offer sequence views. GenomeSpy and Plotly provide interactive charts, and JupyterLab opens notebooks. Browse the historical GenoCAT gallery by name, file type or layout. Only entries with a supported integration have Workbench controls.
+
+</details>
+
+<details>
+<summary>Optional applications for file quality and research</summary>
+
+Check the tool library for availability, versions, required downloads and job history. SAMtools and BCFtools handle file inspection, fastp and mosdepth provide quality and coverage reports, and MultiQC collects results. GATK and Truvari cover file validation and comparison. The catalogue also lists Nextflow, nf-core Sarek and DeepVariant for advanced research. Some entries require separate datasets, Linux tools, Java or a container runtime.
+
+</details>
+
+<details>
+<summary>Research reports, documents and creative exports</summary>
+
+Follow a finding back to its original file, report or manually entered note. OpenCRAVAT, Ensembl VEP, PharmCAT and the PGS Catalog Calculator are optional research integrations. Reports cannot diagnose a condition or determine a treatment. Export results with their source records, create an illustrated family-line PDF or a 3D helix, or prepare a portrait concept based on a supplied photo.
+
+</details>
+
+<details>
+<summary>Local assistant, saved notes and privacy</summary>
+
+The optional llama.cpp assistant can explain a report and save notes for a specific profile. Document tools support text recognition and translation. Keep AI suggestions separate from the source evidence. Check permissions before using an external AI provider and review exports for personal details.
+
+</details>
+
+<details>
+<summary>CLI, MCP and central AI control across home PCs</summary>
+
+From the Windows installation folder, run `& ".\DNA.cmd" commands` to list operations or `& ".\DNA.cmd" schema sample.info` to inspect the synthetic sample command. `& ".\DNA.cmd" mcp` starts a local stdio server. An MCP client can call `capabilities` to see available actions. `dna_sample__info` reads the sample manifest while the app service is running. Family tree navigation needs an attached desktop. Debian provides `dna-workbench commands` and `dna-workbench mcp`.
+
+**One AI client for the suite.** [SharedSetup](https://github.com/oktay-du/SharedSetup) provides the optional SharedApps bridge. Use `apps_find` with `dna` to discover local tools. For paired Windows PCs on the home network, select the target PC explicitly to check app status or request a launch. The target PC’s permissions and confirmations still apply. App-specific MCP calls stay local.
+
+</details>
+
+See the [application catalogue](docs/FEATURES.md), [supported file formats](docs/TOOL_FORMATS.md) and [CLI and MCP reference](docs/reference/FEATURES.md).
+
 ## Windows
 
 Run the EXE and review the destination and licenses in SharedSetup. The installer includes the desktop, CLI and MCP server. To update, back up your settings, close the app and run the new EXE. Clear **SharedSetup Network** if you do not want its optional per-user startup component.

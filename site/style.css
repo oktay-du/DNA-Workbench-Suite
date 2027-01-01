@@ -295,3 +295,25 @@ output {
   border-radius: 0.4rem;
   padding: 0.35rem 0.55rem;
 }
+
+.features {
+  scroll-margin-top: 1rem;
+}
+.features summary {
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+.features summary:hover,
+.features details[open] > summary {
+  color: var(--accent);
+}
+.features details[open] {
+  padding-bottom: 1.25rem;
+}
+.features details > :not(summary) {
+  margin-left: clamp(0.5rem, 2vw, 1.4rem);
+  overflow-wrap: anywhere;
+}
+.features li + li {
+  margin-top: 0.55rem;
+}
