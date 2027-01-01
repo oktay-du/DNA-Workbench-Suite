@@ -1,4 +1,4 @@
-# DNA 2.1.7 · Feature inventory
+# DNA 2.1.10 · Feature inventory
 
 Generated from source declarations. Availability, permissions and hardware are checked at runtime.
 Native dialogs are curated where listed. Options and aliases can refer to the same feature.

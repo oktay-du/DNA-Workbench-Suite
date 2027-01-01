@@ -14,7 +14,8 @@ import importlib
 import json
 from pathlib import Path
 import sys
-import urllib.request
+import http.client
+from urllib.parse import urlsplit
 import zipfile
 
 KERAS_URL = "https://files.pythonhosted.org/packages/8d/b3/c9b848bbdba18e765a8051917c0cc82585b64278ce87895f2e521a27438f/keras-3.15.1-py3-none-any.whl"
@@ -27,8 +28,22 @@ NEW = """self.ConvertMessage(value['value'], sub_message, '{0}.value'.format(pat
 
 
 def keras_wheel(destination):
-    with urllib.request.urlopen(KERAS_URL, timeout=60) as response:
-        raw = response.read(4 * 1024**2 + 1)
+    source_url = urlsplit(KERAS_URL)
+    if (
+        source_url.scheme != "https"
+        or source_url.netloc != "files.pythonhosted.org"
+        or not source_url.path.startswith("/packages/")
+    ):
+        raise ValueError("Unexpected package origin")
+    client = http.client.HTTPSConnection("files.pythonhosted.org", timeout=60)
+    try:
+        client.request("GET", source_url.path)
+        with client.getresponse() as response:
+            if response.status != 200:
+                raise ValueError("Unexpected package response")
+            raw = response.read(4 * 1024**2 + 1)
+    finally:
+        client.close()
     if hashlib.sha256(raw).hexdigest() != KERAS_SHA256:
         raise ValueError("Keras wheel checksum mismatch")
     before = "keras-3.15.1.dist-info/"

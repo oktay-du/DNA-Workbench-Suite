@@ -1275,17 +1275,45 @@ function table(columns, rows) {
   thead.append(head);
   table.append(thead);
   const body = el("tbody");
-  for (const row of rows) {
-    const tr = el("tr");
-    for (const [, key] of columns) {
-      const value = typeof key === "function" ? key(row) : row[key],
-        td = el("td");
-      if (value instanceof Node) td.append(value);
-      else td.textContent = value ?? "—";
-      tr.append(td);
+  // Keep real, keyboard-accessible table rows. Build only the active page.
+  const pageSize = 120;
+  const pagination = el("div");
+  const previous = el("button", "←"),
+    next = el("button", "→"),
+    status = el("span");
+  status.setAttribute("aria-live", "polite");
+  let start = 0;
+  function renderPage(offset) {
+    start = offset;
+    const end = Math.min(start + pageSize, rows.length);
+    const fragment = document.createDocumentFragment();
+    for (let index = start; index < end; index++) {
+      const row = rows[index];
+      const tr = el("tr");
+      for (const [, key] of columns) {
+        const value = typeof key === "function" ? key(row) : row[key],
+          td = el("td");
+        if (value instanceof Node) td.append(value);
+        else td.textContent = value ?? "—";
+        tr.append(td);
+      }
+      fragment.append(tr);
     }
-    body.append(tr);
+    body.replaceChildren(fragment);
+    previous.disabled = !start;
+    next.disabled = end === rows.length;
+    status.textContent = start + 1 + "–" + end + " / " + rows.length;
   }
+  if (rows.length > pageSize) {
+    previous.type = next.type = "button";
+    previous.setAttribute("aria-label", "← " + pageSize);
+    next.setAttribute("aria-label", "→ " + pageSize);
+    previous.onclick = () => renderPage(Math.max(0, start - pageSize));
+    next.onclick = () => renderPage(start + pageSize);
+    pagination.append(previous, status, next);
+    wrap.append(pagination);
+  }
+  renderPage(0);
   table.append(body);
   wrap.tabIndex = 0;
   wrap.setAttribute("role", "region");

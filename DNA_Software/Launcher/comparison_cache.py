@@ -1,6 +1,5 @@
-import security_sql
-
 """Persist local comparison evidence by exact participant, kit, filter and source state."""
+
 from pathlib import Path
 import hashlib, json, datetime, uuid
 import family, source_store
@@ -13,26 +12,20 @@ def key(args):
     with family.connect() as db:
         matching.init(db)
         tables = {}
-        for table in (
-            "research_segments",
-            "research_roh",
-            "links",
-            "bindings",
-            "kinship_evidence",
-            "withdrawn_evidence",
-        ):
+        queries = {
+            "research_segments": "SELECT * FROM research_segments ORDER BY rowid",
+            "research_roh": "SELECT * FROM research_roh ORDER BY rowid",
+            "links": "SELECT * FROM links ORDER BY rowid",
+            "bindings": "SELECT * FROM bindings ORDER BY rowid",
+            "kinship_evidence": "SELECT * FROM kinship_evidence ORDER BY rowid",
+            "withdrawn_evidence": "SELECT * FROM withdrawn_evidence ORDER BY rowid",
+        }
+        for table, query in queries.items():
             tables[table] = []
             if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
             ).fetchone():
-                tables[table] = [
-                    dict(r)
-                    for r in db.execute(
-                        "SELECT * FROM "
-                        + security_sql.identifier(table)
-                        + " ORDER BY rowid"
-                    )
-                ]
+                tables[table] = [dict(r) for r in db.execute(query)]
     sources = []
     for person in matching.people():
         pid = matching.family_verification.source_person(person["id"])

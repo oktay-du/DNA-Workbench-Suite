@@ -32,7 +32,7 @@ def models_root():
 
 def install_translation():
     lock = APP / "Locks/document-translation-windows.txt"
-    target = source_store.ROOT / "DNA_Software/Windows/PythonPackages"
+    target = source_store.ROOT / "DNA_Software/Windows/PythonPackages-cp314"
     subprocess.run(
         [
             sys.executable,

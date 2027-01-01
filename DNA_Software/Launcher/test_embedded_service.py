@@ -1,7 +1,8 @@
 """Check embedded service readiness and owner-pipe shutdown, without DNA reads."""
 
+from test_loopback import local_request
 from contextlib import contextmanager
-import json, shutil, subprocess, sys, tempfile, time, urllib.request
+import json, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 from urllib.error import HTTPError
 import public_package
@@ -55,27 +56,26 @@ with isolated_workspace() as folder:
                 raise RuntimeError(proc.stderr.read().decode())
             time.sleep(0.1)
         config = json.loads(info.read_text())
-        with urllib.request.urlopen(config["url"] + "/visual", timeout=5) as response:
+        with local_request(config["url"] + "/visual", timeout=5) as response:
             assert response.status == 200
             assert (
                 "<title>DNA · Origin and appearance</title>" in response.read().decode()
             )
-        with urllib.request.urlopen(
-            config["url"] + "/Locales/de.json", timeout=20
-        ) as response:
+        with local_request(config["url"] + "/Locales/de.json", timeout=20) as response:
             assert json.loads(response.read())["Settings"] == "Einstellungen"
-        with urllib.request.urlopen(
+        with local_request(
             config["url"] + "/Locales/languages.json", timeout=20
         ) as response:
             assert len(json.loads(response.read())) == 36
-        with urllib.request.urlopen(
+        with local_request(
             config["url"] + "/Locales/flags/tr.svg", timeout=20
         ) as response:
             assert response.headers.get_content_type() == "image/svg+xml"
         try:
-            urllib.request.urlopen(config["url"] + "/Locales/unknown.json", timeout=20)
+            local_request(config["url"] + "/Locales/unknown.json", timeout=20)
         except HTTPError as error:
-            assert error.code == 404
+            with error:
+                assert error.code == 404
         else:
             raise AssertionError("An unregistered language asset was served")
         proc.stdin.close()
@@ -85,6 +85,11 @@ with isolated_workspace() as folder:
             "OK: Start signal, internal HTML view, clean stop when closing the EXE connection."
         )
     finally:
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=8)
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=8)
+        finally:
+            proc.stdin.close()
+            proc.stdout.close()
+            proc.stderr.close()

@@ -5,7 +5,7 @@ import base64, hashlib, html, math, os, re, struct, sys, unicodedata, zipfile
 import portable_json as json
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages"))
+sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages-cp314"))
 
 
 def write_json(path, data):

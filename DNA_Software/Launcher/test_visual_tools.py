@@ -1,3 +1,4 @@
+from test_loopback import local_request
 import gzip, json, tempfile, threading, unittest, urllib.request, urllib.error
 from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
@@ -745,20 +746,20 @@ class VisualToolTests(unittest.TestCase):
                 + "/file/input"
             )
             try:
-                with urllib.request.urlopen(
+                with local_request(
                     urllib.request.Request(url, headers={"Range": "bytes=2-5"}),
                     timeout=10,
                 ) as r:
                     self.assertEqual(r.status, 206)
                     self.assertEqual(r.read(), b"2345")
                     self.assertEqual(r.headers["Content-Range"], "bytes 2-5/10")
-                with urllib.request.urlopen(
+                with local_request(
                     urllib.request.Request(url, method="HEAD"), timeout=10
                 ) as r:
                     self.assertEqual(r.headers["Content-Length"], "10")
                     self.assertEqual(r.read(), b"")
                 with self.assertRaises(urllib.error.HTTPError) as unavailable:
-                    urllib.request.urlopen(
+                    local_request(
                         urllib.request.Request(
                             url,
                             headers={
@@ -778,21 +779,25 @@ class VisualToolTests(unittest.TestCase):
                     )
                     self.assertEqual(response.read(), b"")
                 for suffix in ["../manifest.json", "/arbitrary"]:
-                    with self.assertRaises(urllib.error.HTTPError):
-                        urllib.request.urlopen(url + suffix, timeout=10)
+                    with self.assertRaises(urllib.error.HTTPError) as http_error:
+                        local_request(url + suffix, timeout=10)
+                    self.addCleanup(http_error.exception.close)
                 reference_url = url.removesuffix("/input") + "/reference"
                 with self.assertRaises(urllib.error.HTTPError) as missing_revision:
-                    urllib.request.urlopen(reference_url, timeout=10)
+                    local_request(reference_url, timeout=10)
+                self.addCleanup(missing_revision.exception.close)
                 self.assertEqual(missing_revision.exception.code, 404)
                 index_url = url.removesuffix("/input") + "/index"
-                with urllib.request.urlopen(index_url, timeout=10) as r:
+                with local_request(index_url, timeout=10) as r:
                     self.assertEqual(r.read(), b"index")
                 index.write_bytes(b"replacement")
-                with self.assertRaises(urllib.error.HTTPError):
-                    urllib.request.urlopen(index_url, timeout=10)
+                with self.assertRaises(urllib.error.HTTPError) as http_error:
+                    local_request(index_url, timeout=10)
+                self.addCleanup(http_error.exception.close)
                 source.write_bytes(b"changed")
-                with self.assertRaises(urllib.error.HTTPError):
-                    urllib.request.urlopen(url, timeout=10)
+                with self.assertRaises(urllib.error.HTTPError) as http_error:
+                    local_request(url, timeout=10)
+                self.addCleanup(http_error.exception.close)
             finally:
                 server.shutdown()
                 server.server_close()

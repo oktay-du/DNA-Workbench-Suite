@@ -8,7 +8,9 @@ import desktop_host
 
 class DesktopHostTests(unittest.TestCase):
     def test_embedded_command_owns_the_service_without_a_browser(self):
-        info = Path("/tmp/service.json")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        info = Path(folder.name) / "service.json"
         command = desktop_host.embedded_command(info, "python3")
         self.assertEqual(command[0], "python3")
         self.assertTrue(command[1].endswith("family.py"))

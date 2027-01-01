@@ -12,7 +12,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
+import http.client
+from urllib.parse import urlsplit
 
 URL = "https://files.pythonhosted.org/packages/ce/a4/9cc30690a394a8305e8be4c9036aa16d0dfddadd09079860b582f562496d/pillow-13.0.0.tar.gz"
 SHA256 = "cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510"
@@ -24,8 +25,22 @@ def build(destination):
     with tempfile.TemporaryDirectory(prefix="dna-pillow-build-") as temporary:
         temporary = Path(temporary)
         archive = temporary / "pillow.tar.gz"
-        with urllib.request.urlopen(URL, timeout=60) as response:
-            data = response.read(64 * 1024**2 + 1)
+        source_url = urlsplit(URL)
+        if (
+            source_url.scheme != "https"
+            or source_url.netloc != "files.pythonhosted.org"
+            or not source_url.path.startswith("/packages/")
+        ):
+            raise ValueError("Unexpected package origin")
+        client = http.client.HTTPSConnection("files.pythonhosted.org", timeout=60)
+        try:
+            client.request("GET", source_url.path)
+            with client.getresponse() as response:
+                if response.status != 200:
+                    raise ValueError("Unexpected package response")
+                data = response.read(64 * 1024**2 + 1)
+        finally:
+            client.close()
         if hashlib.sha256(data).hexdigest() != SHA256:
             raise ValueError("Pillow source archive checksum mismatch")
         archive.write_bytes(data)

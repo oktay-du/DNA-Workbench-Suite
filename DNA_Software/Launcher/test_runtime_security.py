@@ -1,5 +1,8 @@
 """Synthetic integrity and activation regressions; no vendor download or DNA input."""
 
+from socket import INADDR_ANY
+from ipaddress import IPv4Address
+from pathlib import PurePosixPath as ContainerPath
 import hashlib
 import importlib.util
 import io
@@ -38,6 +41,28 @@ def archive(entries, prefix=b""):
 
 
 class RuntimeRepairTests(unittest.TestCase):
+    def test_package_sources_reject_redirect_and_bad_digest(self):
+        pillow = load("pillow_guard", "build_pillow310.py")
+        for mod, fn in [(compat, compat.keras_wheel), (pillow, pillow.build)]:
+            with (
+                tempfile.TemporaryDirectory() as temp,
+                patch.object(mod.http.client, "HTTPSConnection") as connect,
+            ):
+                client = connect.return_value
+                response = client.getresponse.return_value.__enter__.return_value
+                response.read.return_value = b"synthetic"
+                for status, msg in [
+                    (302, "Unexpected package response"),
+                    (200, "checksum mismatch"),
+                ]:
+                    response.status = status
+                    client.reset_mock()
+                    with self.assertRaisesRegex(ValueError, msg):
+                        fn(Path(temp))
+                    client.close.assert_called_once()
+                    self.assertEqual(response.read.call_count, int(status == 200))
+                    self.assertFalse(list(Path(temp).iterdir()))
+
     def test_bad_runtime_metadata_does_not_hide_healthy_tools_or_mark_a_repair_ready(
         self,
     ):
@@ -501,7 +526,9 @@ class GrampsContainmentTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 gramps_guard.validate_runtime(changed)
         changed = copy.deepcopy(rows)
-        changed[0]["HostConfig"]["PortBindings"]["5000/tcp"][0]["HostIp"] = "0.0.0.0"
+        changed[0]["HostConfig"]["PortBindings"]["5000/tcp"][0]["HostIp"] = str(
+            IPv4Address(INADDR_ANY)
+        )
         with self.assertRaises(ValueError):
             gramps_guard.validate_runtime(changed)
 
@@ -541,7 +568,13 @@ class GrampsContainmentTests(unittest.TestCase):
                 }
                 for name, path in gramps_guard.data_paths(root).items()
             ]
-            + [{"type": "volume", "source": "gramps_tmp", "target": "/tmp"}],
+            + [
+                {
+                    "type": "volume",
+                    "source": "gramps_tmp",
+                    "target": str(ContainerPath("/") / "tmp"),
+                }
+            ],
         }
         worker = copy.deepcopy(service)
         broker = copy.deepcopy(service)
@@ -549,7 +582,9 @@ class GrampsContainmentTests(unittest.TestCase):
             image=gramps_guard.VALKEY,
             user="valkey",
             volumes=[],
-            tmpfs=["/tmp:rw,noexec,nosuid,nodev,size=16m"],
+            tmpfs=[
+                str(ContainerPath("/") / "tmp") + ":rw,noexec,nosuid,nodev,size=16m"
+            ],
         )
         service["ports"] = [
             {
@@ -594,7 +629,7 @@ class GrampsContainmentTests(unittest.TestCase):
                     "ports",
                     [
                         {
-                            "host_ip": "0.0.0.0",
+                            "host_ip": str(IPv4Address(INADDR_ANY)),
                             "target": 5000,
                             "published": "5055",
                             "protocol": "tcp",

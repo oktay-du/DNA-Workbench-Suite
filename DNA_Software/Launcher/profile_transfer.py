@@ -1,4 +1,4 @@
-import durable_store, security_sql, security_paths
+import durable_store, security_paths
 
 """Checksummed profile folders, explicit conflict review and source-preserving restore."""
 from pathlib import Path, PurePosixPath
@@ -15,27 +15,105 @@ _WORKERS = {}
 _WORKER_LOCK = threading.Lock()
 _ACTIVE_STATUS = {"Running", "Queued", "Preparing"}
 _MAX_RECOVERY_RESULT = 8 * 1024 * 1024
-TABLES = (
-    "batches",
-    "blobs",
-    "files",
-    "calls",
-    "inspections",
-    "derived_profile",
-    "file_annotations",
-    "preferred_sets",
-    "file_operations",
-    "manager_names",
-    "manager_events",
-    "tool_runs",
-    "file_tombstones",
-    "workflow_inputs",
-    "inheritance_evidence",
-    "artwork_slots",
-    "archive_payloads",
-    "source_metadata",
-    "preferred_asset_sets",
-)
+# Only these local schema tables may participate in profile transfers.
+TRANSFER_SQL = {
+    "batches": (
+        "SELECT count(*) FROM batches",
+        "SELECT * FROM batches",
+        "INSERT INTO batches VALUES(",
+    ),
+    "blobs": (
+        "SELECT count(*) FROM blobs",
+        "SELECT * FROM blobs",
+        "INSERT INTO blobs VALUES(",
+    ),
+    "files": (
+        "SELECT count(*) FROM files",
+        "SELECT * FROM files",
+        "INSERT INTO files VALUES(",
+    ),
+    "calls": (
+        "SELECT count(*) FROM calls",
+        "SELECT * FROM calls",
+        "INSERT INTO calls VALUES(",
+    ),
+    "inspections": (
+        "SELECT count(*) FROM inspections",
+        "SELECT * FROM inspections",
+        "INSERT INTO inspections VALUES(",
+    ),
+    "derived_profile": (
+        "SELECT count(*) FROM derived_profile",
+        "SELECT * FROM derived_profile",
+        "INSERT INTO derived_profile VALUES(",
+    ),
+    "file_annotations": (
+        "SELECT count(*) FROM file_annotations",
+        "SELECT * FROM file_annotations",
+        "INSERT INTO file_annotations VALUES(",
+    ),
+    "preferred_sets": (
+        "SELECT count(*) FROM preferred_sets",
+        "SELECT * FROM preferred_sets",
+        "INSERT INTO preferred_sets VALUES(",
+    ),
+    "file_operations": (
+        "SELECT count(*) FROM file_operations",
+        "SELECT * FROM file_operations",
+        "INSERT INTO file_operations VALUES(",
+    ),
+    "manager_names": (
+        "SELECT count(*) FROM manager_names",
+        "SELECT * FROM manager_names",
+        "INSERT INTO manager_names VALUES(",
+    ),
+    "manager_events": (
+        "SELECT count(*) FROM manager_events",
+        "SELECT * FROM manager_events",
+        "INSERT INTO manager_events VALUES(",
+    ),
+    "tool_runs": (
+        "SELECT count(*) FROM tool_runs",
+        "SELECT * FROM tool_runs",
+        "INSERT INTO tool_runs VALUES(",
+    ),
+    "file_tombstones": (
+        "SELECT count(*) FROM file_tombstones",
+        "SELECT * FROM file_tombstones",
+        "INSERT INTO file_tombstones VALUES(",
+    ),
+    "workflow_inputs": (
+        "SELECT count(*) FROM workflow_inputs",
+        "SELECT * FROM workflow_inputs",
+        "INSERT INTO workflow_inputs VALUES(",
+    ),
+    "inheritance_evidence": (
+        "SELECT count(*) FROM inheritance_evidence",
+        "SELECT * FROM inheritance_evidence",
+        "INSERT INTO inheritance_evidence VALUES(",
+    ),
+    "artwork_slots": (
+        "SELECT count(*) FROM artwork_slots",
+        "SELECT * FROM artwork_slots",
+        "INSERT INTO artwork_slots VALUES(",
+    ),
+    "archive_payloads": (
+        "SELECT count(*) FROM archive_payloads",
+        "SELECT * FROM archive_payloads",
+        "INSERT INTO archive_payloads VALUES(",
+    ),
+    "source_metadata": (
+        "SELECT count(*) FROM source_metadata",
+        "SELECT * FROM source_metadata",
+        "INSERT INTO source_metadata VALUES(",
+    ),
+    "preferred_asset_sets": (
+        "SELECT count(*) FROM preferred_asset_sets",
+        "SELECT * FROM preferred_asset_sets",
+        "INSERT INTO preferred_asset_sets VALUES(",
+    ),
+}
+TABLES = tuple(TRANSFER_SQL)
 
 
 def sha(path, *, cancel=None):
@@ -212,9 +290,7 @@ def fingerprint(person, *, snapshot=None):
                 counts.append(
                     (
                         table,
-                        db.execute(
-                            "SELECT count(*) FROM " + security_sql.identifier(table)
-                        ).fetchone()[0],
+                        db.execute(TRANSFER_SQL[table][0]).fetchone()[0],
                     )
                 )
         value["database_counts"] = counts
@@ -295,6 +371,8 @@ def _export_profile(person, destination, log, cancel, cleanup):
     entries = []
     paths = {}
 
+    buffer = memoryview(bytearray(1024 * 1024))
+
     def copy(src, rel):
         if cancel():
             raise InterruptedError("Profile operation cancelled; originals retained")
@@ -304,7 +382,8 @@ def _export_profile(person, destination, log, cancel, cleanup):
         dest.parent.mkdir(parents=True, exist_ok=True)
         h = hashlib.sha256()
         with src.open("rb") as i, dest.open("xb") as o:
-            while block := i.read(8 * 1024**2):
+            while count := i.readinto(buffer):
+                block = buffer[:count]
                 if cancel():
                     raise InterruptedError("Profile operation cancelled")
                 h.update(block)
@@ -625,16 +704,8 @@ def safe_database(src, dest, person_map, old_root, path_map, *, cancel=lambda: F
             ]
             if cols != got:
                 raise ValueError("Unsupported source database schema: " + table)
-            insert = (
-                "INSERT INTO "
-                + security_sql.identifier(table)
-                + " VALUES("
-                + ",".join("?" for _ in cols)
-                + ")"
-            )
-            for index, row in enumerate(
-                incoming.execute("SELECT * FROM " + security_sql.identifier(table))
-            ):
+            insert = TRANSFER_SQL[table][2] + ",".join("?" for _ in cols) + ")"
+            for index, row in enumerate(incoming.execute(TRANSFER_SQL[table][1])):
                 if index % 1024 == 0 and cancel():
                     raise InterruptedError("Profile database restore cancelled")
                 values = []
@@ -882,11 +953,8 @@ def _import_profile(folder, token, replace, log, cancel, cleanup):
                 "DELETE FROM document_chunks WHERE document IN (SELECT id FROM profile_documents WHERE person=?)",
                 (pid,),
             )
-            for table in ("profile_documents", "profile_facts"):
-                db.execute(
-                    "DELETE FROM " + security_sql.identifier(table) + " WHERE person=?",
-                    (pid,),
-                )
+            db.execute("DELETE FROM profile_documents WHERE person=?", (pid,))
+            db.execute("DELETE FROM profile_facts WHERE person=?", (pid,))
             # Map document IDs to avoid collisions with unrelated profiles.
             docids = {d["id"]: uuid.uuid4().hex for d in data["documents"]}
             for d in data["documents"]:

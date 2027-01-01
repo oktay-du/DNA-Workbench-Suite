@@ -76,6 +76,7 @@ pub fn read_report_metadata(root: &Path, person: &str) -> Result<Metadata, Fatal
     let mut reports = Vec::new();
     let mut errors = Vec::new();
     if profile.is_dir() {
+        let mut bytes = Vec::new();
         let mut jobs = Vec::new();
         if let Ok(entries) = fs::read_dir(&profile) {
             for entry in entries.flatten() {
@@ -94,7 +95,7 @@ pub fn read_report_metadata(root: &Path, person: &str) -> Result<Metadata, Fatal
             if !valid_identifier(&job) {
                 continue;
             }
-            match read_job(&profile, person, &job) {
+            match read_job(&profile, person, &job, &mut bytes) {
                 Ok(Some(report)) => reports.push(report),
                 Ok(None) => {}
                 Err(error) => errors.push(error),
@@ -111,7 +112,12 @@ pub fn read_report_metadata(root: &Path, person: &str) -> Result<Metadata, Fatal
     })
 }
 
-fn read_job(profile: &Path, person: &str, job: &str) -> Result<Option<Report>, FileError> {
+fn read_job(
+    profile: &Path,
+    person: &str,
+    job: &str,
+    bytes: &mut Vec<u8>,
+) -> Result<Option<Report>, FileError> {
     let job_dir = profile.join(job);
     if is_link(&job_dir) {
         return Err(file_error(job, "symlink", "Report path is a symbolic link"));
@@ -139,9 +145,10 @@ fn read_job(profile: &Path, person: &str, job: &str) -> Result<Option<Report>, F
             "Report metadata exceeds 2 MiB",
         ));
     }
-    let mut bytes = Vec::new();
+    bytes.clear();
+    bytes.reserve(meta.len() as usize + 1);
     fs::File::open(&report_path)
-        .and_then(|file| file.take(MAX_BYTES + 1).read_to_end(&mut bytes))
+        .and_then(|file| file.take(MAX_BYTES + 1).read_to_end(bytes))
         .map_err(|_| file_error(job, "unreadable", "Report metadata could not be read"))?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err(file_error(
@@ -150,7 +157,7 @@ fn read_job(profile: &Path, person: &str, job: &str) -> Result<Option<Report>, F
             "Report metadata exceeds 2 MiB",
         ));
     }
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let value: Value = serde_json::from_slice(bytes)
         .map_err(|_| file_error(job, "invalid_json", "Report metadata is not valid JSON"))?;
     let Value::Object(map) = value else {

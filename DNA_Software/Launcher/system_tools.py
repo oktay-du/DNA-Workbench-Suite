@@ -1,5 +1,6 @@
 """Resolve Windows host tools from the OS directory rather than the working folder."""
 
+from pathlib import PurePosixPath as ContainerPath
 from pathlib import Path
 from typing import NamedTuple
 import os
@@ -443,7 +444,7 @@ def kiri_sequence_tool(tool):
                     "--network=none",
                     "--read-only",
                     "--tmpfs",
-                    "/tmp:rw,nosuid,nodev,size=64m",
+                    str(ContainerPath("/") / "tmp") + ":rw,nosuid,nodev,size=64m",
                     "-e",
                     "CUDA_VISIBLE_DEVICES=",
                     "--entrypoint",

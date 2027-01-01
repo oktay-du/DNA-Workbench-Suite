@@ -139,7 +139,7 @@ function Test-CoreRuntime([string]$Id,[string]$Directory){
  if($Id -eq 'python-windows'){
   $python=Join-Path $Directory 'python.exe'
   if(-not(Test-Path -LiteralPath $python -PathType Leaf)){return $false}
-  try { $null=& $python -I -c 'import sqlite3, ssl, zipfile' 2>$null; return $LASTEXITCODE -eq 0 }
+  try { $null=& $python -I -c 'import sqlite3, ssl, zipfile, sys, pip; sys.exit(int(sys.version_info[:3] != (3,14,11) or not sys._is_gil_enabled() or sys.maxsize <= 2**32))' 2>$null; return $LASTEXITCODE -eq 0 }
   catch { return $false }
  }
  return [bool](Get-ChildItem -LiteralPath $Directory -Filter msedgewebview2.exe -File -Recurse | Select-Object -First 1)
@@ -157,7 +157,12 @@ function InstallCore{
   New-Item -ItemType Directory -Force -Path $stage | Out-Null
   try {
    State 'Extract' $id
-   if($id-eq'python-windows'){& tar.exe -xzf $archive --strip-components=1 -C $stage}else{& expand.exe '-F:*' $archive $stage|Out-Null}
+   if($id-eq'python-windows'){& tar.exe -xf $archive -C $stage}else{& expand.exe '-F:*' $archive $stage|Out-Null}
+   if($id -eq 'python-windows' -and $LASTEXITCODE -eq 0){
+    $stagePython=Join-Path $stage 'python.exe'
+    if(-not (Test-Path -LiteralPath $stagePython -PathType Leaf)){throw 'Missing staged Python.'}
+    & $stagePython -I -B -m ensurepip --default-pip
+   }
    if($LASTEXITCODE-ne 0 -or -not(Test-CoreRuntime $id $stage)){throw ('Runtime extraction or verification failed: '+$id)}
    if(Test-Path -LiteralPath $dest){Move-Item -LiteralPath $dest -Destination $previous}
    try {Move-Item -LiteralPath $stage -Destination $dest}

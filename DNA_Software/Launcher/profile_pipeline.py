@@ -412,7 +412,9 @@ def _insert(db, batch, stats):
 
 def harmonize(db, sources, chain, reference, log, cancel):
     """Add mapped calls; keep original-build rows for provenance and separate exports."""
-    sys.path.insert(0, str(source_store.ROOT / "DNA_Software/Windows/PythonPackages"))
+    sys.path.insert(
+        0, str(source_store.ROOT / "DNA_Software/Windows/PythonPackages-cp314")
+    )
     try:
         from pyliftover import LiftOver
     except ImportError:

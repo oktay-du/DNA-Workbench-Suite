@@ -43,14 +43,18 @@ namespace DnaWorkbench
 #if DNA_WINDOWS_ARM64
         public const string WindowsArchitecture = "arm64";
         public const string PythonFolder = "Python-arm64";
+        public const string PythonVersionFolder = "cpython-3.14.11-arm64";
 #else
         public const string WindowsArchitecture = "x64";
         public const string PythonFolder = "Python";
+        public const string PythonVersionFolder = "cpython-3.14.11-amd64";
 #endif
         public static void Configure()
         {
             LegacyLayout.Migrate(AppDomain.CurrentDomain.BaseDirectory);
             string root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory), basePath = Path.Combine(root, "DNA_Software", "UserData");
+            if (String.IsNullOrEmpty(Environment.GetEnvironmentVariable("DNA_SHARED_LOCALAPPDATA")))
+                Environment.SetEnvironmentVariable("DNA_SHARED_LOCALAPPDATA", Environment.GetEnvironmentVariable("LOCALAPPDATA"));
             var paths = new Dictionary<string, string> { { "TEMP", "Temp" }, { "TMP", "Temp" }, { "TMPDIR", "Temp" }, { "XDG_CACHE_HOME", "Cache" }, { "XDG_DATA_HOME", "Data" }, { "XDG_CONFIG_HOME", "Config" }, { "PIP_CACHE_DIR", "Cache/pip" }, { "UV_CACHE_DIR", "Cache/uv" }, { "HF_HOME", "Cache/huggingface" }, { "TORCH_HOME", "Cache/torch" }, { "MPLCONFIGDIR", "Cache/matplotlib" }, { "npm_config_cache", "Cache/npm" }, { "APPDATA", "AppData/Roaming" }, { "LOCALAPPDATA", "AppData/Local" }, { "JUPYTER_CONFIG_DIR", "Jupyter/config" }, { "JUPYTER_DATA_DIR", "Jupyter/data" }, { "JUPYTER_RUNTIME_DIR", "Jupyter/runtime" } };
             foreach (var pair in paths)
             {
@@ -416,7 +420,8 @@ namespace DnaWorkbench
                 }
 
                 string basePython = Path.Combine(root, "DNA_Software", "Windows", PortableEnvironment.PythonFolder);
-                Context.Python = Directory.Exists(basePython) ? Directory.EnumerateFiles(basePython, "python.exe", SearchOption.AllDirectories).FirstOrDefault(p => p.IndexOf("\\venv\\", StringComparison.OrdinalIgnoreCase) < 0) : null;
+                string interpreter = Path.Combine(basePython, PortableEnvironment.PythonVersionFolder, "python.exe");
+                Context.Python = File.Exists(interpreter) ? interpreter : null;
                 if (Context.Python == null)
                 {
                     Row("Python", L("Missing"), L("Install Core"));

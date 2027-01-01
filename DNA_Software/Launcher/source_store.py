@@ -35,6 +35,7 @@ def connect(person, *, root=None):
         CREATE TABLE IF NOT EXISTS blobs(sha256 TEXT PRIMARY KEY,stored_rel TEXT NOT NULL,bytes INTEGER NOT NULL,kind TEXT,detected_build TEXT,members TEXT);
         CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,batch_id TEXT NOT NULL REFERENCES batches(id),sha256 TEXT NOT NULL REFERENCES blobs(sha256),original_name TEXT,original_path TEXT,index_state TEXT DEFAULT "Non-indexed",call_count INTEGER DEFAULT 0,created TEXT);
         CREATE INDEX IF NOT EXISTS files_batch ON files(batch_id);
+        CREATE INDEX IF NOT EXISTS files_sha256 ON files(sha256);
         CREATE TABLE IF NOT EXISTS calls(file_id TEXT NOT NULL REFERENCES files(id),sample TEXT,build TEXT,chrom TEXT,pos INTEGER,ref TEXT,alt TEXT,gt TEXT,dp TEXT,gq TEXT,filter TEXT,info_dp TEXT);
         CREATE INDEX IF NOT EXISTS calls_region ON calls(build,chrom,pos);
         CREATE INDEX IF NOT EXISTS calls_file ON calls(file_id);
@@ -43,6 +44,7 @@ def connect(person, *, root=None):
         CREATE TABLE IF NOT EXISTS file_tombstones(file_id TEXT PRIMARY KEY,deleted TEXT,operation TEXT);
         CREATE TABLE IF NOT EXISTS source_metadata(file_id TEXT PRIMARY KEY,payload TEXT,updated TEXT);
         CREATE TABLE IF NOT EXISTS archive_payloads(parent_sha256 TEXT,file_id TEXT PRIMARY KEY,member TEXT,created TEXT);
+        CREATE INDEX IF NOT EXISTS archive_parent_sha256 ON archive_payloads(parent_sha256);
         CREATE TABLE IF NOT EXISTS file_annotations(file_id TEXT PRIMARY KEY,origin TEXT,lifecycle TEXT,payload TEXT,updated TEXT);
         """)
         db.commit()
@@ -150,13 +152,7 @@ def listing(person, *, root=None, file_ids=None):
         db.row_factory = sqlite3.Row
         # A nullable-filter OR forces SQLite to visit the whole files table
         # even when the caller supplied a short list of indexed file IDs.
-        selection = (
-            "AND f.id IN (SELECT value FROM json_each(:selection))"
-            if selected is not None
-            else ""
-        )
-        records = db.execute(
-            """SELECT f.id, f.batch_id, b.provider, b.label, b.declared_build,
+        base_query = """SELECT f.id, f.batch_id, b.provider, b.label, b.declared_build,
                        b.measurement, b.created, f.original_name, f.original_path,
                        f.index_state, f.call_count, o.sha256, o.stored_rel, o.bytes,
                        o.kind, o.detected_build, c.parent_sha256, c.member,
@@ -169,7 +165,13 @@ def listing(person, *, root=None, file_ids=None):
                 LEFT JOIN source_metadata m ON m.file_id = f.id
                 LEFT JOIN file_annotations a ON a.file_id = f.id
                 WHERE NOT EXISTS (SELECT 1 FROM file_tombstones t WHERE t.file_id = f.id) """
-            + selection
+        records = db.execute(
+            base_query
+            + (
+                "AND f.id IN (SELECT value FROM json_each(:selection))"
+                if selected is not None
+                else ""
+            )
             + " ORDER BY b.created DESC, f.original_name",
             {"selection": json.dumps(selected)} if selected is not None else {},
         )
@@ -402,6 +404,8 @@ def import_batch(
         stat = path.stat()
         return stat.st_size, stat.st_mtime_ns
 
+    buffer = memoryview(bytearray(1024 * 1024))
+
     def checksum(path):
         h = hashlib.sha256()
         with path.open("rb") as stream:
@@ -410,10 +414,10 @@ def import_batch(
                     raise InterruptedError(
                         "Import cancelled; sources are not removed unchecked."
                     )
-                block = stream.read(8 * 1024 * 1024)
-                if not block:
+                count = stream.readinto(buffer)
+                if not count:
                     break
-                h.update(block)
+                h.update(buffer[:count])
         return h.hexdigest()
 
     db = connect(person)
@@ -520,10 +524,10 @@ def import_batch(
                                     raise InterruptedError(
                                         "Import abgebrochen; Quelldatei erhalten."
                                     )
-                                block = inp.read(8 * 1024 * 1024)
-                                if not block:
+                                count = inp.readinto(buffer)
+                                if not count:
                                     break
-                                out.write(block)
+                                out.write(buffer[:count])
                             out.flush()
                             os.fsync(out.fileno())
                         if fingerprint(src) != before or checksum(temp) != digest:

@@ -675,15 +675,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Frame-Options", "SAMEORIGIN")
                 self.send_header("Content-Security-Policy", REPORT_CSP)
+                self.send_header("Connection", "close")
+                self.close_connection = True
                 self.end_headers()
                 try:
                     while remaining:
-                        block = stream.read(min(remaining, 128 * 1024))
+                        block = stream.read(min(remaining, 16 * 1024))
                         if not block:
                             self.close_connection = True
                             break
                         self.wfile.write(block)
                         remaining -= len(block)
+                    self.wfile.flush()
                 except OSError:
                     self.close_connection = True
             return

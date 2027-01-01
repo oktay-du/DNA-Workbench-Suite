@@ -19,8 +19,9 @@ $env:TMP=$env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
 $pythonFolder=if($env:DNA_WORKBENCH_WINDOWS_ARCH -eq 'arm64' -or (-not $env:DNA_WORKBENCH_WINDOWS_ARCH -and ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64'))){'Windows/Python-arm64'}else{'Windows/Python'}
 $pythonRoot=Join-Path $taskSoftware $pythonFolder
-$taskPython=if(Test-Path -LiteralPath $pythonRoot){Get-ChildItem -LiteralPath $pythonRoot -Filter python.exe -Recurse | Select-Object -First 1}
-$env:PYTHONPATH=Join-Path $taskSoftware 'Windows/PythonPackages'
+$versionDir=if($pythonFolder -eq 'Windows/Python-arm64'){'cpython-3.14.11-arm64'}else{'cpython-3.14.11-amd64'}
+$taskPython=Get-Item -LiteralPath (Join-Path $pythonRoot "$versionDir/python.exe") -ErrorAction SilentlyContinue
+$env:PYTHONPATH=Join-Path $taskSoftware 'Windows/PythonPackages-cp314'
 $env:JUPYTER_CONFIG_DIR=Join-Path $taskUser 'Jupyter/config'
 $env:JUPYTER_DATA_DIR=Join-Path $taskUser 'Jupyter/data'
 $env:JUPYTER_RUNTIME_DIR=Join-Path $taskUser 'Jupyter/runtime'

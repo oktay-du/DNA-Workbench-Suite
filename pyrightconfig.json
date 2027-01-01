@@ -4,7 +4,7 @@
     "DNA_Software/Launcher/security_sql.py",
     "DNA_Software/Launcher/network_io.py"
   ],
-  "pythonVersion": "3.12",
+  "pythonVersion": "3.14",
   "typeCheckingMode": "standard",
   "reportMissingImports": false
 }

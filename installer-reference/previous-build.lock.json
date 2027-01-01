@@ -1,0 +1,12 @@
+{
+  "appId": "dna",
+  "appVersion": "2.1.10",
+  "appSourceDigest": "cd36d7e731b3d3707965b3230f23227f03a9f3d8313bf8118e085dada774bd87",
+  "profileDigest": "98e0a4b42997ec5c8da67f6e9772594a40d16870a2f68526b51bb3d5a9669894",
+  "payloadManifestDigest": "cb8d3c2d19eeac70893c193a05e7cca3b7ad226e9bfc0100430fec61b5f36614",
+  "setupVersion": "v2",
+  "setupDigest": "ae4ee28c659efdd6b86be05d7963a298085c35e5c28c849826bf063a462ddeeb",
+  "releaseDigest": "20f0a15ff538a1cf357650c1f1ef338d671fe5a5f34de6fb9a9b8a8bc17f5398",
+  "repository": "oktay-du/SharedSetup",
+  "baselineDigest": "43db4dcc24b28ab2adf795fd0ee84cc3540fdb43a5a034f21deaa90524b76214"
+}

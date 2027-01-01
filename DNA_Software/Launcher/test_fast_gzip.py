@@ -57,14 +57,17 @@ class FastGzipTests(unittest.TestCase):
                 raise ModuleNotFoundError(name)
             return original_import(name, *args, **kwargs)
 
-        source = (
-            Path(__file__).with_name("linux_helpers.py").read_text(encoding="utf-8")
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "standalone_helper", Path(__file__).with_name("linux_helpers.py")
         )
-        namespace = {"__file__": "/helpers.py", "__name__": "standalone_helper"}
+        helper = importlib.util.module_from_spec(spec)
+        helper.__file__ = "/helpers.py"
         with patch.object(builtins, "__import__", side_effect=standalone):
-            exec(compile(source, "/helpers.py", "exec"), namespace)
-        self.assertIs(namespace["gzip"], gzip)
-        self.assertIsNone(namespace["_host_packages"])
+            spec.loader.exec_module(helper)
+        self.assertIs(helper.gzip, gzip)
+        self.assertIsNone(helper._host_packages)
 
     def setUp(self):
         self.environment = patch.dict(os.environ, {"DNA_GZIP_BACKEND": "auto"})

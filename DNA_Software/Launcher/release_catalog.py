@@ -97,7 +97,7 @@ def snapshot():
                 "version": item["version"],
                 "source": item.get("source", "https://pypi.org/project/" + name + "/"),
                 "download_url": item["url"],
-                "relative_path": "DNA_Software/Windows/PythonPackages",
+                "relative_path": "DNA_Software/Windows/PythonPackages-cp314",
                 "bytes": item["bytes"],
                 "sha256": item["sha256"],
                 "license": item.get("license", "See upstream"),
@@ -161,7 +161,7 @@ def snapshot():
             }
         )
     packages = []
-    package_root = ROOT / "DNA_Software/Windows/PythonPackages"
+    package_root = ROOT / "DNA_Software/Windows/PythonPackages-cp314"
     for dist in importlib.metadata.distributions(path=[str(package_root)]):
         meta = dist.metadata
         name = meta.get("Name", dist.name)

@@ -12,6 +12,8 @@ LAUNCHER = [
     "runtime_security.py",
     "profile_memory.py",
     "test_runtime_security.py",
+    "test_loopback.py",
+    "test_shared_python.py",
     "test_upstream_inventory.py",
     "test_jobs_performance.py",
     "Locks/foundation-linux.in",

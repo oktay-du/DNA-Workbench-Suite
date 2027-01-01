@@ -105,6 +105,24 @@ def path_candidates(columns, root):
     return " OR ".join(clauses), parameters
 
 
+def candidate_query(table, columns, root):
+    # Only validated schema identifiers enter SQL. Prefixes and updates stay bound.
+    if not 1 <= len(columns) <= 64:
+        raise ValueError("Invalid migration column count")
+    projection = ",".join(map(security_sql.identifier, columns))
+    where, parameters = path_candidates(columns, root)
+    return " ".join(
+        (
+            "SELECT rowid,",
+            projection,
+            "FROM",
+            security_sql.identifier(table),
+            "WHERE",
+            where,
+        )
+    ), parameters
+
+
 def database(connection, root):
     """Upgrade only stored app paths, backing up the database before its first edit."""
     info = connection.execute("PRAGMA database_list").fetchone()
@@ -122,7 +140,7 @@ def database(connection, root):
         columns = [
             row[1]
             for row in connection.execute(
-                "PRAGMA table_info(" + security_sql.identifier(table) + ")"
+                "SELECT * FROM pragma_table_info(?)", (table,)
             )
             if "TEXT" in row[2].upper()
         ]
@@ -141,16 +159,8 @@ def database(connection, root):
         # Keep bind counts below older SQLite limits, even for wide tables.
         for offset in range(0, len(safe_columns), 64):
             columns = safe_columns[offset : offset + 64]
-            where, parameters = path_candidates(columns, root)
-            for row in connection.execute(
-                "SELECT rowid,"
-                + ",".join(security_sql.identifier(column) for column in columns)
-                + " FROM "
-                + security_sql.identifier(table)
-                + " WHERE "
-                + where,
-                parameters,
-            ):
+            query, parameters = candidate_query(table, columns, root)
+            for row in connection.execute(query, parameters):
                 rowid = row[0]
                 for column, value in zip(columns, row[1:]):
                     updated = path(value, root)
@@ -162,12 +172,17 @@ def database(connection, root):
             with contextlib.closing(sqlite3.connect(backup)) as target:
                 connection.backup(target)
         for table, column, rowid, value in changes:
+            query = " ".join(
+                (
+                    "UPDATE",
+                    security_sql.identifier(table),
+                    "SET",
+                    security_sql.identifier(column),
+                    "=? WHERE rowid=?",
+                )
+            )
             connection.execute(
-                "UPDATE "
-                + security_sql.identifier(table)
-                + " SET "
-                + security_sql.identifier(column)
-                + "=? WHERE rowid=?",
+                query,
                 (value, rowid),
             )
         connection.commit()

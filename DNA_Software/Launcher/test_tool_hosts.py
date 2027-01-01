@@ -1,5 +1,6 @@
 """Every pinned download has a Windows and Linux host decision."""
 
+from pathlib import PurePosixPath as ContainerPath
 import json
 import os
 import tempfile
@@ -241,7 +242,10 @@ class ToolHostTests(unittest.TestCase):
                 self.assertEqual(route.platform, "linux/amd64")
                 self.assertIn("--network=none", run.call_args.args[0])
                 self.assertIn("--pull=never", run.call_args.args[0])
-                self.assertIn("/tmp:rw,nosuid,nodev,size=64m", run.call_args.args[0])
+                self.assertIn(
+                    str(ContainerPath("/") / "tmp") + ":rw,nosuid,nodev,size=64m",
+                    run.call_args.args[0],
+                )
             else:
                 self.assertIsNone(route)
             self.assertEqual(run.call_count, 3 if system == "darwin" else 1)

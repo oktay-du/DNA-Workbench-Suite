@@ -9,39 +9,8 @@ import localization
 import security_paths
 import suite_api
 
-ROUTES = [
-    "intake",
-    "genocat",
-    "artwork",
-    "workflows",
-    "file-manager",
-    "findings",
-    "versions",
-    "samples",
-    "donations",
-    "feedback",
-    "notices",
-    "optional-assets",
-    "sequences",
-    "dashboard",
-    "profile",
-    "creative",
-    "sources",
-    "import",
-    "quality",
-    "variants",
-    "family",
-    "matching",
-    "ancestry",
-    "health",
-    "reports",
-    "jobs",
-    "tools",
-    "plugins",
-    "ai",
-    "settings",
-    "agents",
-]
+from app_control_v1 import ROUTES as ROUTES
+
 GUARD = threading.RLock()
 REQUESTS = {}
 S = {"type": "string"}

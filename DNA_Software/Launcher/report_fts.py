@@ -212,7 +212,7 @@ def _sync(db, path, person, document):
     rows = _document_rows(document)
     db.executemany(
         "INSERT INTO report_fts(job, task, body) VALUES (?, ?, ?)",
-        [(row["job"], row["task"], row["body"]) for row in rows],
+        ((row["job"], row["task"], row["body"]) for row in rows),
     )
     db.executemany(
         "INSERT INTO meta(key, value) VALUES(?, ?) "

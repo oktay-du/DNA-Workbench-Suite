@@ -73,6 +73,9 @@ def configure(root=ROOT):
         "APPDATA": base / "AppData/Roaming",
         "LOCALAPPDATA": base / "AppData/Local",
     }
+    # Keep the catalog readable when portable caches replace LOCALAPPDATA.
+    if os.environ.get("LOCALAPPDATA"):
+        os.environ.setdefault("DNA_SHARED_LOCALAPPDATA", os.environ["LOCALAPPDATA"])
     for key, path in paths.items():
         path.mkdir(parents=True, exist_ok=True)
         os.environ[key] = str(path)

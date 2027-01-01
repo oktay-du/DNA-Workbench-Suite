@@ -1,19 +1,19 @@
 {
   "schema": 1,
-  "app_version": "2.1.7",
+  "app_version": "2.1.10",
   "release_repository": "oktay-du/DNA-Workbench-Suite",
   "items": [
     {
       "id": "python-windows",
-      "name": "cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-      "version": "3.12.16",
-      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-      "relative_path": "DNA_Software/Downloads/cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-      "expected_bytes": 22379892,
-      "expected_sha256": "952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97",
-      "source": "https://github.com/astral-sh/python-build-standalone",
+      "name": "python-3.14.11-amd64.zip",
+      "version": "3.14.11",
+      "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.zip",
+      "relative_path": "DNA_Software/Downloads/python-3.14.11-amd64.zip",
+      "expected_bytes": 33331552,
+      "expected_sha256": "3cc72b5a42e613a1927f9fcf8c595760164fb488ec86db37bda4d6c6f0e75d6e",
+      "source": "https://www.python.org/",
       "group": "core",
-      "target": "DNA_Software/Windows/Python/cpython-3.12.16-windows-x86_64-none"
+      "target": "DNA_Software/Windows/Python/cpython-3.14.11-amd64"
     },
     {
       "id": "webview2-runtime",

@@ -1,3 +1,4 @@
+from test_loopback import local_request
 import tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -189,7 +190,7 @@ class FamilyTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             url = "http://127.0.0.1:" + str(server.server_port)
-            with urllib.request.urlopen(url) as r:
+            with local_request(url) as r:
                 self.assertIn(b"synthetic-test-token", r.read())
             req = urllib.request.Request(
                 url + "/lines",
@@ -199,12 +200,11 @@ class FamilyTests(unittest.TestCase):
                     "Content-Type": "application/json",
                 },
             )
-            with urllib.request.urlopen(req) as r:
+            with local_request(req) as r:
                 self.assertEqual(json.load(r)["maternal"], ["c"])
-            with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(
-                    urllib.request.Request(url + "/lines", data=b"{}")
-                )
+            with self.assertRaises(urllib.error.HTTPError) as http_error:
+                local_request(urllib.request.Request(url + "/lines", data=b"{}"))
+            self.addCleanup(http_error.exception.close)
         finally:
             server.shutdown()
             server.server_close()
@@ -231,7 +231,7 @@ class FamilyTests(unittest.TestCase):
                         },
                     )
                     with patch("agent_control.route", return_value=payload):
-                        with urllib.request.urlopen(req, timeout=5) as response:
+                        with local_request(req, timeout=5) as response:
                             self.assertEqual(response.headers["Connection"], "close")
                             body = response.read()
                             self.assertEqual(
@@ -269,7 +269,7 @@ class FamilyTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             url = "http://127.0.0.1:" + str(server.server_port)
-            with urllib.request.urlopen(
+            with local_request(
                 url + "/quality-report/P1/job_fastp/multiqc_report.html"
             ) as response:
                 body = response.read().decode()
@@ -280,24 +280,25 @@ class FamilyTests(unittest.TestCase):
                 self.assertNotIn("allow-same-origin", csp)
                 self.assertIn("connect-src 'none'", csp)
                 self.assertIn("base-uri 'none'", csp)
-            with urllib.request.urlopen(
+            with local_request(
                 url + "/quality-report/P1/job_fastp/sarek/multiqc/multiqc_report.html"
             ) as response:
                 self.assertEqual(int(response.headers["Content-Length"]), len(payload))
                 self.assertEqual(response.read(), payload)
                 self.assertEqual(response.headers["Content-Security-Policy"], csp)
             with self.assertRaises(urllib.error.HTTPError) as other:
-                urllib.request.urlopen(
+                local_request(
                     url + "/quality-report/P1/job_fastp/other/multiqc_report.html"
                 )
+            self.addCleanup(other.exception.close)
             self.assertEqual(other.exception.code, 404)
             with self.assertRaises(urllib.error.HTTPError) as missing:
-                urllib.request.urlopen(url + "/quality-report/P1/job_fastp/secret.txt")
+                local_request(url + "/quality-report/P1/job_fastp/secret.txt")
+            self.addCleanup(missing.exception.close)
             self.assertEqual(missing.exception.code, 404)
             with self.assertRaises(urllib.error.HTTPError) as escaped:
-                urllib.request.urlopen(
-                    url + "/quality-report/P1/job_fastp/../../secret.txt"
-                )
+                local_request(url + "/quality-report/P1/job_fastp/../../secret.txt")
+            self.addCleanup(escaped.exception.close)
             self.assertEqual(escaped.exception.code, 404)
         finally:
             server.shutdown()
@@ -315,7 +316,8 @@ class FamilyTests(unittest.TestCase):
                 headers={"Host": "foreign.example"},
             )
             with self.assertRaises(urllib.error.HTTPError) as result:
-                urllib.request.urlopen(req)
+                local_request(req)
+            self.addCleanup(result.exception.close)
             self.assertEqual(result.exception.code, 403)
         finally:
             server.shutdown()

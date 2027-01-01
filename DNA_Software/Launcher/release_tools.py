@@ -62,7 +62,7 @@ set -eu
 cd "$(dirname "$0")/../../.."
 PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PATH
-PYTHON=$(command -v python3.12 || command -v python3 || true)
+PYTHON=$(command -v python3.14 || command -v python3 || true)
 if [ -z "$PYTHON" ] || ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
     /usr/bin/osascript -e 'display alert "DNA Workbench needs Python 3.12 or later."'
     exit 1

@@ -3,7 +3,6 @@
 import argparse, sys
 import portable_json as json
 from pathlib import Path
-import command_bus
 from app_control_v1 import ACTIONS
 from mcp_dna import common
 from agent_client import Client, SessionClient, MAX_REQUEST_BYTES, request_frames
@@ -21,6 +20,8 @@ def emit(value):
 
 
 def rpc(message, client=None):
+    import command_bus
+
     if not isinstance(message, dict):
         raise ValueError("JSON object required")
     id = message.get("id")
@@ -106,6 +107,8 @@ def main(argv=None):
             args.command is None or args.command in ACTIONS
         ):
             return common().cli(["schema"] + ([args.command] if args.command else []))
+        if args.action in ("commands", "schema", "openapi"):
+            import command_bus
         if args.action == "commands":
             result = command_bus.manifest()
             result["commands"] = [
@@ -220,4 +223,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    from app_control_v1 import prefer_registered_python
+
+    prefer_registered_python("dna_cli", Path(__file__).resolve().parent)
     sys.exit(main())

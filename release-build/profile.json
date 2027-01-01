@@ -1,0 +1,25 @@
+{
+  "Id": "dna",
+  "Name": "DNA Workbench Suite",
+  "Version": "2.1.10",
+  "Folder": "DNA-Workbench-Suite",
+  "Entry": "DNA_Launcher.exe",
+  "Licenses": [
+    "LICENSE",
+    "THIRD_PARTY.md",
+    "DNA_Software/Launcher/Public/LICENSE",
+    "DNA_Software/Launcher/Public/THIRD_PARTY.md",
+    "DNA_Software/Launcher/WebView2/SDK-LICENSE.txt",
+    "DNA_Software/Windows/Python/cpython-3.14.11-amd64/LICENSE.txt"
+  ],
+  "Preserve": [
+    "DNA_Software/UserData",
+    "Profiles",
+    "Projects",
+    "References",
+    "DNA_Archiv"
+  ],
+  "AllowMove": false,
+  "Components": null,
+  "BuildRevision": 3
+}

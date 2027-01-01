@@ -1,0 +1,7 @@
+{
+  "cffi-2.1.1-cp314-cp314-win_amd64.whl": "3222ba5d678f80a030e6afbcc33dc1ae5cb45facabb61cee2c7016b8432fde48",
+  "cryptography-51.0.1-cp311-abi3-win_amd64.whl": "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854",
+  "isal-1.9.1-cp314-cp314-win_amd64.whl": "242b472da5e9613acdbb51c4b42e15f62c64758c600fd094196c2b83ad5e461f",
+  "msgspec-0.23.0-cp314-cp314-win_amd64.whl": "2830b00aa61857a306e692ea3579bc6dc59b3957dd3dedac9f143ea922a555cb",
+  "pycparser-3.12-py3-none-any.whl": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+}

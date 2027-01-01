@@ -23,7 +23,7 @@ def run(
 ):
     if build == target or {build, target} != {"GRCh37", "GRCh38"}:
         raise ValueError("Select GRCh37 and GRCh38 as different builds.")
-    packages = source_store.ROOT / "DNA_Software/Windows/PythonPackages"
+    packages = source_store.ROOT / "DNA_Software/Windows/PythonPackages-cp314"
     if str(packages) not in sys.path:
         sys.path.insert(0, str(packages))
     try:

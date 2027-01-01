@@ -1,6 +1,10 @@
 # Shared portable paths. Dot-source this file, then call Initialize-DnaPortable.
 function Initialize-DnaPortable([string]$AppRoot){
  $script:DnaRoot=[IO.Path]::GetFullPath($AppRoot);$base=Join-Path $script:DnaRoot 'DNA_Software/UserData'
+ if(!$env:DNA_SHARED_LOCALAPPDATA -and $env:LOCALAPPDATA){$env:DNA_SHARED_LOCALAPPDATA=$env:LOCALAPPDATA}
+ if ($env:PYTHON_JIT -ne '0') { $env:PYTHON_JIT='1' }
+ $env:PYTHONHOME=$null
+ $env:PYTHONPATH=$null
  $dirs=@{TEMP='Temp';TMP='Temp';TMPDIR='Temp';XDG_CACHE_HOME='Cache';XDG_DATA_HOME='Data';XDG_CONFIG_HOME='Config';PIP_CACHE_DIR='Cache/pip';UV_CACHE_DIR='Cache/uv';HF_HOME='Cache/huggingface';TORCH_HOME='Cache/torch';MPLCONFIGDIR='Cache/matplotlib';npm_config_cache='Cache/npm';APPDATA='AppData/Roaming';LOCALAPPDATA='AppData/Local';JUPYTER_CONFIG_DIR='Jupyter/config';JUPYTER_DATA_DIR='Jupyter/data';JUPYTER_RUNTIME_DIR='Jupyter/runtime'}
  foreach($key in $dirs.Keys){$path=Join-Path $base $dirs[$key];New-Item -ItemType Directory -Path $path -Force|Out-Null;[Environment]::SetEnvironmentVariable($key,$path,'Process')}
  $env:DNA_SUITE_ROOT=$script:DnaRoot;$env:PYTHONNOUSERSITE='1'

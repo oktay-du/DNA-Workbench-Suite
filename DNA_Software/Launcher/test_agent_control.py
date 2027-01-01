@@ -350,6 +350,7 @@ class AgentControlTests(unittest.TestCase):
         )
         with self.assertRaises(urllib.error.HTTPError) as error:
             opener.open(request, timeout=10)
+        self.addCleanup(error.exception.close)
         self.assertEqual(error.exception.code, 403)
 
     def test_mcp_tool_names_unique_and_notifications_do_not_execute(self):

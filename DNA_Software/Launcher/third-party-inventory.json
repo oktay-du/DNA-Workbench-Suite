@@ -898,10 +898,10 @@
     },
     {
       "name": "ctranslate2",
-      "version": "4.8.5",
-      "source": "https://pypi.org/project/ctranslate2/4.8.5/",
+      "version": "4.9.5",
+      "source": "https://pypi.org/project/ctranslate2/4.9.5/",
       "license": "MIT",
-      "license_url": "https://pypi.org/project/ctranslate2/4.8.5/",
+      "license_url": "https://pypi.org/project/ctranslate2/4.9.5/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
@@ -2356,10 +2356,10 @@
     },
     {
       "name": "plotly",
-      "version": "7.1.0",
-      "source": "https://pypi.org/project/plotly/7.1.0/",
+      "version": "7.3.0",
+      "source": "https://pypi.org/project/plotly/7.3.0/",
       "license": "MIT",
-      "license_url": "https://pypi.org/project/plotly/7.1.0/",
+      "license_url": "https://pypi.org/project/plotly/7.3.0/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
@@ -2500,10 +2500,10 @@
     },
     {
       "name": "PuLP",
-      "version": "4.2.0",
-      "source": "https://pypi.org/project/PuLP/4.2.0/",
+      "version": "4.4.0",
+      "source": "https://pypi.org/project/PuLP/4.4.0/",
       "license": "MIT",
-      "license_url": "https://pypi.org/project/PuLP/4.2.0/",
+      "license_url": "https://pypi.org/project/PuLP/4.4.0/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
@@ -2532,18 +2532,18 @@
     },
     {
       "name": "pyarrow",
-      "version": "26.0.0",
-      "source": "https://pypi.org/project/pyarrow/26.0.0/",
+      "version": "27.0.0",
+      "source": "https://pypi.org/project/pyarrow/27.0.0/",
       "license": "Apache-2.0",
-      "license_url": "https://pypi.org/project/pyarrow/26.0.0/",
+      "license_url": "https://pypi.org/project/pyarrow/27.0.0/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
       "name": "pyarrow",
-      "version": "26.0.1",
-      "source": "https://pypi.org/project/pyarrow/26.0.1/",
+      "version": "27.0.0",
+      "source": "https://pypi.org/project/pyarrow/27.0.0/",
       "license": "Apache-2.0",
-      "license_url": "https://pypi.org/project/pyarrow/26.0.1/",
+      "license_url": "https://pypi.org/project/pyarrow/27.0.0/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
@@ -2636,10 +2636,10 @@
     },
     {
       "name": "Pygments",
-      "version": "2.21.0",
-      "source": "https://pypi.org/project/Pygments/2.21.0/",
+      "version": "2.21.1",
+      "source": "https://pypi.org/project/Pygments/2.21.1/",
       "license": "BSD-2-Clause",
-      "license_url": "https://pypi.org/project/Pygments/2.21.0/",
+      "license_url": "https://pypi.org/project/Pygments/2.21.1/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
@@ -2780,10 +2780,10 @@
     },
     {
       "name": "regex",
-      "version": "2026.9.29",
-      "source": "https://pypi.org/project/regex/2026.9.29/",
+      "version": "2026.12.23",
+      "source": "https://pypi.org/project/regex/2026.12.23/",
       "license": "Apache-2.0 AND CNRI-Python",
-      "license_url": "https://pypi.org/project/regex/2026.9.29/",
+      "license_url": "https://pypi.org/project/regex/2026.12.23/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {
@@ -3214,10 +3214,10 @@
     },
     {
       "name": "truvari",
-      "version": "5.5.0",
-      "source": "https://pypi.org/project/truvari/5.5.0/",
+      "version": "5.6.0",
+      "source": "https://pypi.org/project/truvari/5.6.0/",
       "license": "MIT",
-      "license_url": "https://pypi.org/project/truvari/5.5.0/",
+      "license_url": "https://pypi.org/project/truvari/5.6.0/",
       "scope": "Pinned Python dependency; may be optional or development-only"
     },
     {

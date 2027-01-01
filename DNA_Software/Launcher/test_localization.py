@@ -40,11 +40,9 @@ class LocalizationTests(unittest.TestCase):
                     + ")"
                 )
                 values = ["0/1"] * 79 + ["DNA_Projekte/Ergebnisse/report.txt"]
+                placeholders = ",".join("?" for _ in values)
                 db.execute(
-                    "INSERT INTO metadata VALUES("
-                    + ",".join("?" for _ in values)
-                    + ")",
-                    values,
+                    "".join(("INSERT INTO metadata VALUES(", placeholders, ")")), values
                 )
                 db.commit()
                 layout_migration.database(db, root)
@@ -117,14 +115,11 @@ class LocalizationTests(unittest.TestCase):
                 "workspace/DNA_Projekte/Ergebnisse/b.txt",
             ]
             db.executemany("INSERT INTO metadata VALUES(?)", ((v,) for v in values))
-            where, parameters = layout_migration.path_candidates(["value"], "Workspace")
+            query, parameters = layout_migration.candidate_query(
+                "metadata", ["value"], "Workspace"
+            )
             self.assertEqual(
-                [
-                    r[0]
-                    for r in db.execute(
-                        "SELECT value FROM metadata WHERE " + where, parameters
-                    )
-                ],
+                [r[1] for r in db.execute(query, parameters)],
                 values,
             )
 

@@ -1,17 +1,19 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 set "DNA_SUITE_ROOT=%~dp0"
-cd /d "%~dp0"
-set "DNA_PY="
-for /d %%P in ("%~dp0DNA_Software\Windows\Python\cpython-*") do if exist "%%~fP\python.exe" set "DNA_PY=%%~fP\python.exe"
+cd /d "%~dp0" || exit /b 1
+if not "%PYTHON_JIT%"=="0" set "PYTHON_JIT=1"
+set "PYTHONHOME="
+set "PYTHONPATH="
+set "DNA_PY=%~dp0DNA_Software\Windows\Python\cpython-3.14.11-amd64\python.exe"
 if /I "%PROCESSOR_ARCHITECTURE%"=="ARM64" goto arm64_python
 if /I "%PROCESSOR_ARCHITEW6432%"=="ARM64" goto arm64_python
 goto selected_python
 :arm64_python
-for /d %%P in ("%~dp0DNA_Software\Windows\Python-arm64\cpython-*") do if exist "%%~fP\python.exe" set "DNA_PY=%%~fP\python.exe"
+set "DNA_PY=%~dp0DNA_Software\Windows\Python-arm64\cpython-3.14.11-arm64\python.exe"
 :selected_python
-if not defined DNA_PY (
-  echo Portable Python fehlt. Bitte zuerst DNA_Launcher.exe einrichten. 1>&2
+if not exist "%DNA_PY%" (
+  echo Portable Python 3.14.11 is missing. Run DNA_Launcher.exe to install Core. 1>&2
   exit /b 1
 )
 set "PYTHONIOENCODING=utf-8"

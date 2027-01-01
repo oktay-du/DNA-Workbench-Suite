@@ -1,15 +1,15 @@
 {
   "python-windows": {
     "id": "python-windows",
-    "name": "cpython-3.12.16+20261026-aarch64-pc-windows-msvc-install_only_stripped.tar.gz",
-    "version": "3.12.16",
-    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.12.16%2B20261026-aarch64-pc-windows-msvc-install_only_stripped.tar.gz",
-    "relative_path": "DNA_Software/Downloads/cpython-3.12.16+20261026-aarch64-pc-windows-msvc-install_only_stripped.tar.gz",
-    "expected_bytes": 21057339,
-    "expected_sha256": "3b2e4da9209cec3e0eaf4db31176977a88df32d598ff94a7899c34cd8304db04",
-    "source": "https://github.com/astral-sh/python-build-standalone",
+    "name": "python-3.14.11-arm64.zip",
+    "version": "3.14.11",
+    "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-arm64.zip",
+    "relative_path": "DNA_Software/Downloads/python-3.14.11-arm64.zip",
+    "expected_bytes": 32496448,
+    "expected_sha256": "4aebca86f3c049fbea42fc3b22991b5e8db01e6f9ec705e9d7b1253c649039af",
+    "source": "https://www.python.org/",
     "group": "core",
-    "target": "DNA_Software/Windows/Python-arm64/cpython-3.12.16-windows-aarch64"
+    "target": "DNA_Software/Windows/Python-arm64/cpython-3.14.11-arm64"
   },
   "ubuntu-wsl": {
     "name": "Ubuntu-24.04-WSL",

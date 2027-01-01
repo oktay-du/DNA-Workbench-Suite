@@ -2,8 +2,8 @@
 
 import sys
 import portable_json as json
-import command_bus
-from app_control_v1 import Control
+from pathlib import Path
+from app_control_v1 import Control, ROUTES
 from agent_client import SessionClient, request_frames
 
 ALIASES = {
@@ -27,18 +27,18 @@ def common(client=None):
     return Control(
         "DNA-Workbench-Suite",
         json.loads(
-            (command_bus.suite_api.APP / "install-lock.json").read_text(
-                encoding="utf-8"
-            )
+            Path(__file__).with_name("install-lock.json").read_text(encoding="utf-8")
         )["app_version"],
         "dna",
-        command_bus.ROUTES,
+        ROUTES,
         navigate,
         scope="desktop",
     )
 
 
 def definitions():
+    import command_bus
+
     tools = []
     for c in command_bus.definitions():
         tools.append(
@@ -91,6 +91,8 @@ def definitions():
 
 
 def call(name, args, client=None):
+    import command_bus
+
     if name in ("preview_workflow", "run_workflow"):
         id = "workflow." + str(args.get("task", ""))
         arguments = {k: v for k, v in args.items() if k != "task"}
@@ -112,6 +114,8 @@ def call(name, args, client=None):
 
 
 def respond(message, client=None):
+    import command_bus
+
     if not isinstance(message, dict) or not isinstance(message.get("method"), str):
         raise ValueError("Invalid JSON-RPC request")
     method = message["method"]

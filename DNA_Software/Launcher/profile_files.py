@@ -1,6 +1,5 @@
-import security_sql
-
 """Profile-owned file inventory and reviewed reversible edits. No arbitrary path deletion."""
+
 from pathlib import Path
 import contextlib, datetime, hashlib, json, os, re, secrets, sqlite3, uuid
 import source_store, family, profile_documents, profile_identity
@@ -420,20 +419,15 @@ def foreign_refs(person):
         with contextlib.closing(
             sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
         ) as db:
-            condition = (
-                " AND NOT EXISTS(SELECT 1 FROM file_tombstones t WHERE t.file_id=f.id)"
-                if db.execute(
-                    "SELECT 1 FROM sqlite_master WHERE name='file_tombstones'"
-                ).fetchone()
-                else ""
+            with_tombstones = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='file_tombstones'"
+            ).fetchone()
+            query = (
+                "SELECT b.stored_rel FROM files f JOIN blobs b ON f.sha256=b.sha256 WHERE NOT EXISTS(SELECT 1 FROM file_tombstones t WHERE t.file_id=f.id)"
+                if with_tombstones
+                else "SELECT b.stored_rel FROM files f JOIN blobs b ON f.sha256=b.sha256"
             )
-            paths.update(
-                str((root() / r[0]).resolve())
-                for r in db.execute(
-                    "SELECT b.stored_rel FROM files f JOIN blobs b ON f.sha256=b.sha256 WHERE 1=1"
-                    + condition
-                )
-            )
+            paths.update(str((root() / r[0]).resolve()) for r in db.execute(query))
     return paths
 
 
@@ -1398,15 +1392,24 @@ def clean_export_database(path):
             "SELECT 1 FROM sqlite_master WHERE name='file_tombstones'"
         ).fetchone():
             return
-        for table in ("calls", "file_annotations", "file_operations"):
+        for table, deletion in (
+            (
+                "calls",
+                "DELETE FROM calls WHERE file_id IN (SELECT file_id FROM file_tombstones)",
+            ),
+            (
+                "file_annotations",
+                "DELETE FROM file_annotations WHERE file_id IN (SELECT file_id FROM file_tombstones)",
+            ),
+            (
+                "file_operations",
+                "DELETE FROM file_operations WHERE file_id IN (SELECT file_id FROM file_tombstones)",
+            ),
+        ):
             if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name=?", (table,)
             ).fetchone():
-                db.execute(
-                    "DELETE FROM "
-                    + security_sql.identifier(table)
-                    + " WHERE file_id IN (SELECT file_id FROM file_tombstones)"
-                )
+                db.execute(deletion)
         db.execute(
             "DELETE FROM files WHERE id IN (SELECT file_id FROM file_tombstones)"
         )

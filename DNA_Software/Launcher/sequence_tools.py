@@ -6,7 +6,7 @@ import fast_gzip as gzip
 from tool_contracts import sequence_format
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages"))
+sys.path.insert(0, str(ROOT / "DNA_Software/Windows/PythonPackages-cp314"))
 ALPHABET = set("ACGTURYSWKMBDHVN-.")
 _NUCLEOTIDE_DELETE = str.maketrans("", "", "".join(ALPHABET))
 _PHRED33_DELETE = str.maketrans("", "", "".join(chr(v) for v in range(33, 127)))

@@ -1,3 +1,4 @@
+from test_loopback import local_request
 import json, tempfile, unittest, threading, urllib.request, urllib.error
 from pathlib import Path
 from unittest.mock import patch
@@ -158,20 +159,19 @@ class ResearchTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = "http://127.0.0.1:" + str(server.server_port)
         try:
-            html = urllib.request.urlopen(url + "/research").read().decode()
+            html = local_request(url + "/research").read().decode()
             self.assertRegex(html, r'DNA_RESEARCH_TOKEN\s*=\s*"test-token"')
-            self.assertIn(
-                b"function show", urllib.request.urlopen(url + "/matching.js").read()
-            )
+            self.assertIn(b"function show", local_request(url + "/matching.js").read())
             req = urllib.request.Request(
                 url + "/research/gedcom-index",
                 data=b"{}",
                 headers={"X-DNA-Token": "test-token"},
             )
-            self.assertEqual(json.load(urllib.request.urlopen(req))["people"], [])
+            self.assertEqual(json.load(local_request(req))["people"], [])
             req = urllib.request.Request(url + "/research/analysis", data=b"{}")
-            with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(req)
+            with self.assertRaises(urllib.error.HTTPError) as http_error:
+                local_request(req)
+            self.addCleanup(http_error.exception.close)
         finally:
             server.shutdown()
             server.server_close()

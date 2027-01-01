@@ -1,3 +1,4 @@
+from test_loopback import local_request
 import json, tempfile, threading, unittest, urllib.request, urllib.error
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -509,7 +510,7 @@ class SuiteTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = "http://127.0.0.1:" + str(server.server_port)
         try:
-            with urllib.request.urlopen(url + "/app", timeout=10) as response:
+            with local_request(url + "/app", timeout=10) as response:
                 self.assertRegex(
                     response.read().decode(), r'DNA_SUITE_TOKEN\s*=\s*"synthetic-suite"'
                 )
@@ -518,18 +519,19 @@ class SuiteTests(unittest.TestCase):
                 data=b'{"language":"en","theme":"dark"}',
                 headers={"X-DNA-Token": "synthetic-suite"},
             )
-            with urllib.request.urlopen(req, timeout=10) as response:
+            with local_request(req, timeout=10) as response:
                 self.assertEqual(json.load(response)["theme"], "dark")
             req = urllib.request.Request(url + "/suite/snapshot", data=b"{}")
-            with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(req, timeout=10)
+            with self.assertRaises(urllib.error.HTTPError) as http_error:
+                local_request(req, timeout=10)
+            self.addCleanup(http_error.exception.close)
             for arguments in ({}, {"include_context": False}):
                 req = urllib.request.Request(
                     url + "/visual-data",
                     data=json.dumps(arguments).encode("utf-8"),
                     headers={"X-DNA-Token": "synthetic-suite"},
                 )
-                with urllib.request.urlopen(req, timeout=10) as response:
+                with local_request(req, timeout=10) as response:
                     visual = json.load(response)
                 self.assertEqual(visual["people"][0]["id"], "P001_Test")
                 self.assertIn("P001_Test", visual["statuses"])

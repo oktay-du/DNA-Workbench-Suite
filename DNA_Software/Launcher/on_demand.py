@@ -43,25 +43,25 @@ LOG = ROOT / "DNA_Software/UserData/Launcher/Needed"
 PIP = {
     "peddy": "peddy==0.4.8",
     "whatshap": "whatshap==2.8",
-    "truvari": "truvari==5.5.0",
+    "truvari": "truvari==5.6.0",
     "snps": "snps==2.12.1",
     "pysam": "pysam==0.24.1",
     "multiqc": "multiqc==1.35",
-    "plotly": "plotly==7.2.0",
+    "plotly": "plotly==7.3.0",
     "open-cravat": "open-cravat==3.2.4",
     "yhaplo": "yhaplo[vcf,plot]==2.1.17",
 }
 PIP["pyliftover"] = "pyliftover==0.4.1"
 PIP.update(
     {
-        "storybook-pdf": "reportlab==5.1.3 / pypdf==7.2.0",
+        "storybook-pdf": "reportlab==5.1.3 / pypdf==7.4.2",
         "helix-3d": "manifold3d==3.5.5 / numpy==2.5.5",
     }
 )
 PIP["sequence-python"] = "biopython==1.88 / pyfastx==2.3.1 / numpy==2.5.5"
 PIP.update({"biopython": "biopython==1.88", "pyfastx": "pyfastx==2.3.1"})
 PIP["seqviz"] = "seqviz==3.10.26"
-PIP["document-reader"] = "pypdf==7.2.0"
+PIP["document-reader"] = "pypdf==7.4.2"
 TOOLS = {
     "document-translation": (
         "https://github.com/argosopentech/argos-translate",
@@ -1006,10 +1006,10 @@ def status(task, filename="", *, allow_kiri=True):
                 if tool == "gramps"
                 else (base / "JBrowse-4.3.0/jbrowse-desktop.exe").is_file()
                 if tool == "jbrowse"
-                else (base / "PythonPackages/jupyterlab").is_dir()
+                else (base / "PythonPackages-cp314/jupyterlab").is_dir()
             )
             if tool == "pyliftover":
-                known = (base / "PythonPackages/pyliftover/__init__.py").is_file()
+                known = (base / "PythonPackages-cp314/pyliftover/__init__.py").is_file()
             if tool == "document-translation":
                 known = bool(
                     list(
@@ -1019,24 +1019,24 @@ def status(task, filename="", *, allow_kiri=True):
                     )
                 )
             if tool == "document-reader":
-                known = (base / "PythonPackages/pypdf/__init__.py").is_file()
+                known = (base / "PythonPackages-cp314/pypdf/__init__.py").is_file()
             if tool == "storybook-pdf":
                 known = all(
-                    (base / "PythonPackages" / m).is_dir()
+                    (base / "PythonPackages-cp314" / m).is_dir()
                     for m in ("reportlab", "pypdf", "PIL")
                 )
             if tool == "helix-3d":
-                known = (base / "PythonPackages/numpy").is_dir() and bool(
-                    list((base / "PythonPackages").glob("manifold3d*.pyd"))
+                known = (base / "PythonPackages-cp314/numpy").is_dir() and bool(
+                    list((base / "PythonPackages-cp314").glob("manifold3d*.pyd"))
                 )
             if tool == "sequence-python":
-                known = (base / "PythonPackages/Bio").is_dir() and bool(
-                    list((base / "PythonPackages").glob("pyfastx*.pyd"))
+                known = (base / "PythonPackages-cp314/Bio").is_dir() and bool(
+                    list((base / "PythonPackages-cp314").glob("pyfastx*.pyd"))
                 )
             if tool == "biopython":
-                known = (base / "PythonPackages/Bio").is_dir()
+                known = (base / "PythonPackages-cp314/Bio").is_dir()
             if tool == "pyfastx":
-                known = bool(list((base / "PythonPackages").glob("pyfastx*.pyd")))
+                known = bool(list((base / "PythonPackages-cp314").glob("pyfastx*.pyd")))
             if tool == "seqviz":
                 import visual_tools
 
@@ -1959,12 +1959,12 @@ def _install(tool, license_reviewed=False):
         if tool == "storybook-pdf":
             args = [
                 "reportlab==5.1.3",
-                "pypdf==7.2.0",
+                "pypdf==7.4.2",
                 "pillow==13.0.0",
-                "charset-normalizer==3.5.2",
+                "charset-normalizer==3.5.3",
             ]
         if tool == "document-reader":
-            args = ["pypdf==7.2.0"]
+            args = ["pypdf==7.4.2"]
         if tool == "helix-3d":
             args = ["manifold3d==3.5.5", "numpy==2.5.5"]
         if tool in ("sequence-python", "biopython", "pyfastx"):
@@ -1981,7 +1981,7 @@ def _install(tool, license_reviewed=False):
                 "pip",
                 "install",
                 "--target",
-                str(ROOT / "DNA_Software/Windows/PythonPackages"),
+                str(ROOT / "DNA_Software/Windows/PythonPackages-cp314"),
                 *args,
             ],
             capture_output=True,

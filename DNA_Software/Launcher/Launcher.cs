@@ -128,6 +128,10 @@ namespace DnaWorkbench
         [STAThread]
         public static void Main(string[] args)
         {
+            if (Environment.GetEnvironmentVariable("PYTHON_JIT") != "0") Environment.SetEnvironmentVariable("PYTHON_JIT", "1");
+            Environment.SetEnvironmentVariable("PYTHONHOME", null);
+            Environment.SetEnvironmentVariable("PYTHONPATH", null);
+            Environment.SetEnvironmentVariable("PYTHONNOUSERSITE", "1");
             bool bootstrapOnly = args.Contains("--bootstrap-check");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -252,7 +256,7 @@ namespace DnaWorkbench
             if (!File.Exists(Path.Combine(appdir, "catalog.json")))
                 throw new FileNotFoundException("Launcher resources missing. Please leave the EXE in the root folder of the DNA SSD.");
             catalog = json.Deserialize<Catalog>(File.ReadAllText(Path.Combine(appdir, "catalog.json"), Encoding.UTF8));
-            python = Directory.GetFiles(Path.Combine(root, "DNA_Software", "Windows", PortableEnvironment.PythonFolder), "python.exe", SearchOption.AllDirectories).First();
+            python = Path.Combine(root, "DNA_Software", "Windows", PortableEnvironment.PythonFolder, PortableEnvironment.PythonVersionFolder, "python.exe");
             Directory.CreateDirectory(jobsroot);
             if (startup != null)
             {

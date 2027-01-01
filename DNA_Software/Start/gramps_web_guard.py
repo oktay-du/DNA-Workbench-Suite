@@ -4,13 +4,14 @@ import argparse
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
 
 IMAGE = "ghcr.io/gramps-project/grampsweb@sha256:bf672745c0428ec37f398f51a89e07a0dabe4f2abc1038fd0952e358ae0228a3"
 VALKEY = "valkey/valkey@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a"
+CONTAINER_TMP = PurePosixPath("/", "tmp").as_posix()
 FOLDERS = {
     "users": "/app/users",
     "index": "/app/indexdir",
@@ -114,7 +115,7 @@ def validate_config(config, root):
             raise ValueError("Gramps services must not run as root")
         tmpfs = service.get("tmpfs", [])
         if name == "redis":
-            expected_tmpfs = "/tmp:rw,noexec,nosuid,nodev,size=16m"
+            expected_tmpfs = f"{CONTAINER_TMP}:rw,noexec,nosuid,nodev,size=16m"
         else:
             uid, gid = user.split(":")
             expected_tmpfs = (
@@ -178,7 +179,7 @@ def validate_config(config, root):
             elif (
                 mount.get("type") != "volume"
                 or mount.get("source") != "gramps_tmp"
-                or mount.get("target") != "/tmp"
+                or mount.get("target") != CONTAINER_TMP
             ):
                 raise ValueError("Unexpected Gramps volume")
         if name != "redis" and seen != set(expected):

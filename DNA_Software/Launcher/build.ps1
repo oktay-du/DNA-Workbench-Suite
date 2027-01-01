@@ -22,7 +22,9 @@ $taskStream=[IO.File]::Create((Join-Path $PSScriptRoot 'dna.ico'))
 $taskIcon.Save($taskStream);$taskStream.Close();$taskGraphics.Dispose();$taskBitmap.Dispose()
 $taskCompiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $taskPythonPath=$null;$taskPythonDir=Join-Path $taskRoot 'DNA_Software/Windows/Python'
-if(Test-Path $taskPythonDir){$taskPythonPath=Get-ChildItem -LiteralPath $taskPythonDir -Filter python.exe -Recurse|Where-Object FullName -NotMatch '\\venv\\'|Select-Object -First 1 -ExpandProperty FullName}
+if ($env:PYTHON_JIT -ne '0') { $env:PYTHON_JIT='1' }
+$localPython=Join-Path $taskPythonDir 'cpython-3.14.11-amd64/python.exe'
+if(Test-Path -LiteralPath $localPython -PathType Leaf){$taskPythonPath=$localPython}
 if(-not$taskPythonPath){$taskPythonCommand=Get-Command python.exe -ErrorAction SilentlyContinue;if($taskPythonCommand){$taskPythonPath=$taskPythonCommand.Source}}
 if(-not$taskPythonPath){throw "Python is needed for building."}
 if ($Architecture -eq 'arm64') {

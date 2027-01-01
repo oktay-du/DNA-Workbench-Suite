@@ -14,7 +14,7 @@ class SecurityPathTests(unittest.TestCase):
     def test_managed_ids_reject_traversal_and_windows_devices(self):
         for value in (
             "../Other",
-            "/tmp/other",
+            str(Path.home() / "other"),
             "C:\\Other",
             "..",
             "x/y",

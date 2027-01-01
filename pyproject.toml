@@ -10,7 +10,7 @@ select = ["F"]
 line-ending = "lf"
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 follow_imports = "skip"
 warn_unused_ignores = true
 files = "DNA_Software/Launcher/security_paths.py,DNA_Software/Launcher/security_sql.py,DNA_Software/Launcher/network_io.py"

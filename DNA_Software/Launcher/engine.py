@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath as ContainerPath
 from system_tools import (
     DEEPVARIANT_GPU_PROBE,
     desktop_tool_command,
@@ -2722,12 +2723,17 @@ class Job:
             if gpu:
                 args.extend(["--gpus", "1"])
             if action in {"gatk_validate", "rfmix"}:
-                args.extend(["--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777"])
+                args.extend(
+                    [
+                        "--tmpfs",
+                        str(ContainerPath("/") / "tmp") + ":rw,nosuid,nodev,mode=1777",
+                    ]
+                )
             if action == "opencravat_run":
                 args.extend(
                     [
                         "--tmpfs",
-                        "/tmp:rw,nosuid,nodev,mode=1777",
+                        str(ContainerPath("/") / "tmp") + ":rw,nosuid,nodev,mode=1777",
                         "--tmpfs",
                         "/usr/local/lib/python3.12/site-packages/cravat/workspace:rw,nosuid,nodev,mode=1777",
                         "--tmpfs",

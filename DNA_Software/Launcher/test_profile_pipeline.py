@@ -281,7 +281,8 @@ class ProfilePipelineTests(unittest.TestCase):
 
     def test_liftover_reverse_strand_preserves_alleles(self):
         packages = (
-            Path(__file__).resolve().parents[2] / "DNA_Software/Windows/PythonPackages"
+            Path(__file__).resolve().parents[2]
+            / "DNA_Software/Windows/PythonPackages-cp314"
         )
         sys.path.insert(0, str(packages))
         try:
@@ -309,7 +310,8 @@ class ProfilePipelineTests(unittest.TestCase):
 
     def test_multiple_liftover_hits_are_rejected(self):
         packages = (
-            Path(__file__).resolve().parents[2] / "DNA_Software/Windows/PythonPackages"
+            Path(__file__).resolve().parents[2]
+            / "DNA_Software/Windows/PythonPackages-cp314"
         )
         sys.path.insert(0, str(packages))
         try:
@@ -340,7 +342,7 @@ class ProfilePipelineTests(unittest.TestCase):
             0,
             str(
                 Path(__file__).resolve().parents[2]
-                / "DNA_Software/Windows/PythonPackages"
+                / "DNA_Software/Windows/PythonPackages-cp314"
             ),
         )
         try:

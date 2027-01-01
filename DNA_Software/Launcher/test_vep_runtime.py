@@ -1,5 +1,6 @@
 """VEP image pull and optional start. The GRCh38 cache is not downloaded here."""
 
+from pathlib import PurePosixPath as ContainerPath
 import json
 import os
 import platform
@@ -76,7 +77,7 @@ def vep_help_command(prefix, route, output):
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
         "--tmpfs",
-        "/tmp:rw,nosuid,nodev,mode=1777",
+        str(ContainerPath("/") / "tmp") + ":rw,nosuid,nodev,mode=1777",
         "--mount",
         f"type=bind,source={output},target=/output",
         "--workdir",
