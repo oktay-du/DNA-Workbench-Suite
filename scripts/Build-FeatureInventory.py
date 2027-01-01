@@ -278,7 +278,9 @@ def main():
         help="Fail if docs/reference/FEATURES.md is stale, without writing",
     )
     mode.add_argument(
-        "--write-docs", action="store_true", help="Regenerate docs/reference/FEATURES.md"
+        "--write-docs",
+        action="store_true",
+        help="Regenerate docs/reference/FEATURES.md",
     )
     mode.add_argument(
         "--json", action="store_true", help="Print the complete JSON inventory"
