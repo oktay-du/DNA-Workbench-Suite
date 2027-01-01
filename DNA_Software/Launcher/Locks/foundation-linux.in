@@ -1,4 +1,4 @@
-open-cravat==3.2.4
+open-cravat==3.2.5
 snps==2.12.1
 multiqc==1.35
 jupyterlab==4.7.0

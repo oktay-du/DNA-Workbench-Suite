@@ -1,5 +1,5 @@
 Pillow==13.0.0
-reportlab==5.1.3
+reportlab==5.2.0
 pypdf==7.4.2
 packaging==26.4
 defusedxml==0.7.1
