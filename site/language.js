@@ -1,4 +1,16 @@
 (() => {
+  const tour = document.getElementById("tour-language");
+  const link = document.getElementById("tour-link");
+  if (tour && link) {
+    const updateTour = () => {
+      link.href = "guide.html?lang=" + encodeURIComponent(tour.value) + "#tour";
+    };
+    tour.addEventListener("change", updateTour);
+    updateTour();
+    document.getElementById("tour-language-control").hidden = false;
+    return;
+  }
+
   const picker = document.getElementById("site-language");
   if (!picker) return;
 

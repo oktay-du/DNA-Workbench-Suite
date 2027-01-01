@@ -284,3 +284,14 @@ output {
     font-size: 2.05rem;
   }
 }
+
+#tour-language {
+  margin-inline-start: 0.4rem;
+  max-width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.55rem;
+}

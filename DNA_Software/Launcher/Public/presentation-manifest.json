@@ -734,13 +734,13 @@
     },
     {
       "path": "site/index.html",
-      "sha256": "93ce9bb50ad558d8f803efd581cf966b6e1f098438027fbc1ab031113ea5cddb",
-      "bytes": 9061
+      "sha256": "732c9188daf351a9e255eac0fb7677bc63fea73b847b4d085be4249497f8ee74",
+      "bytes": 11946
     },
     {
       "path": "site/language.js",
-      "sha256": "a12d5967ccf13a4df45c6dab30d0210daf526d06ae50720b71da94e127242be0",
-      "bytes": 3254
+      "sha256": "5cefb7287eef9d60f6ab590112c858bd3bc391258d70b674f5e688a87d40d0cd",
+      "bytes": 3658
     },
     {
       "path": "site/legal.html",
@@ -754,8 +754,8 @@
     },
     {
       "path": "site/style.css",
-      "sha256": "403b7f0620c8cd9774f55218760e2c5c9c79e681f0ff77b17c38bd4f80ba104e",
-      "bytes": 4358
+      "sha256": "e9c147c5e14bc1b214205a22a630db09d7c9886172e4e85e3553e8e05f08c645",
+      "bytes": 4581
     },
     {
       "path": "docs/RELEASE_VALIDATION.md",
