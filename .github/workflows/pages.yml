@@ -48,7 +48,7 @@ jobs:
           mkdir -p site/phi-silica-rtx-app/images
           cp websites/phi/docs/index.html websites/phi/docs/style.css site/phi-silica-rtx-app/
           cp websites/phi/docs/images/phi-*.png websites/phi/docs/images/phi-tour.gif websites/phi/docs/images/phi-walkthrough.gif site/phi-silica-rtx-app/images/
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
 
