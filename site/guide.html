@@ -1,0 +1,308 @@
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta
+      content="Switch themes, change the interface language, and open the profile file manager."
+      data-i18n-content="t14"
+      name="description"
+    />
+    <meta content="App tour" data-i18n-content="t02" property="og:title" />
+    <meta
+      content="https://oktay-du.github.io/DNA-Workbench-Suite/images/workspace-cover.png"
+      property="og:image"
+    />
+    <title data-i18n="t02">App tour</title>
+    <link href="guide.css" rel="stylesheet" />
+    <script defer="" src="language.js"></script>
+    <meta
+      property="og:description"
+      content="Switch themes, change the interface language, and open the profile file manager."
+    />
+  </head>
+  <body class="landing">
+    <div class="wrap">
+      <nav aria-label="Primary" data-i18n-aria-label="t55">
+        <a href="index.html" class="brand"><span aria-hidden="true">←</span> DNA Workbench Suite</a>
+        <a data-i18n="t02" href="#tour">App tour</a>
+        <a data-i18n="t03" href="#languages">Languages</a>
+        <a data-i18n="t04" href="index.html">Downloads</a>
+        <a href="https://github.com/oktay-du/DNA-Workbench-Suite">GitHub</a>
+        <div class="site-language"
+          ><label data-i18n="t05" for="site-language">Website language</label
+          ><select id="site-language"
+            ><option dir="ltr" lang="de" value="de">Deutsch</option
+            ><option dir="ltr" lang="en" selected="" value="en">English</option
+            ><option dir="ltr" lang="tr" value="tr">Türkçe</option
+            ><option dir="ltr" lang="es" value="es">Español</option
+            ><option dir="ltr" lang="fr" value="fr">Français</option
+            ><option dir="ltr" lang="pt" value="pt">Português</option
+            ><option dir="ltr" lang="it" value="it">Italiano</option
+            ><option dir="ltr" lang="nl" value="nl">Nederlands</option
+            ><option dir="ltr" lang="sv" value="sv">Svenska</option
+            ><option dir="ltr" lang="el" value="el">Ελληνικά</option
+            ><option dir="ltr" lang="cs" value="cs">Čeština</option
+            ><option dir="ltr" lang="ro" value="ro">Română</option
+            ><option dir="ltr" lang="hu" value="hu">Magyar</option
+            ><option dir="ltr" lang="pl" value="pl">Polski</option
+            ><option dir="ltr" lang="uk" value="uk">Українська</option
+            ><option dir="ltr" lang="ru" value="ru">Русский</option
+            ><option dir="rtl" lang="ar" value="ar">العربية</option
+            ><option dir="rtl" lang="fa" value="fa">فارسی</option
+            ><option dir="rtl" lang="ur" value="ur">اردو</option
+            ><option dir="ltr" lang="hi" value="hi">हिन्दी</option
+            ><option dir="ltr" lang="ne" value="ne">नेपाली</option
+            ><option dir="ltr" lang="ka" value="ka">ქართული</option
+            ><option dir="ltr" lang="hy" value="hy">Հայերեն</option
+            ><option dir="ltr" lang="mn" value="mn">Монгол</option
+            ><option dir="ltr" lang="zh-Hans" value="zh-Hans">简体中文</option
+            ><option dir="ltr" lang="ja" value="ja">日本語</option
+            ><option dir="ltr" lang="ko" value="ko">한국어</option
+            ><option dir="ltr" lang="id" value="id">Bahasa Indonesia</option
+            ><option dir="ltr" lang="ms" value="ms">Bahasa Melayu</option
+            ><option dir="ltr" lang="vi" value="vi">Tiếng Việt</option
+            ><option dir="ltr" lang="th" value="th">ไทย</option
+            ><option dir="ltr" lang="fil" value="fil">Filipino</option
+            ><option dir="ltr" lang="am" value="am">አማርኛ</option
+            ><option dir="ltr" lang="sw" value="sw">Kiswahili</option
+            ><option dir="ltr" lang="so" value="so">Soomaali</option
+            ><option dir="ltr" lang="ha" value="ha">Hausa</option></select
+          ></div
+        ></nav
+      ><p data-i18n="t06" hidden="" id="language-status" role="status"
+        >The selected language could not be loaded.</p
+      >
+      <main>
+        <header class="hero" id="tour">
+          <div>
+            <span class="edition" data-i18n="t02">App tour</span>
+            <h1 data-i18n="t13">See the workspace in action.</h1>
+            <p data-i18n="t14"
+              >Switch themes, change the interface language, and open the profile file manager.</p
+            >
+            <div class="actions">
+              <a class="button primary" href="images/workspace-demo.gif" data-i18n="t15"
+                >View the animated tour</a
+              >
+              <a
+                class="button"
+                href="https://github.com/oktay-du/DNA-Workbench-Suite/blob/main/docs/reference/FEATURES.md"
+                >CLI / MCP</a
+              >
+            </div>
+          </div>
+          <figure>
+            <video
+              aria-label="Silent tour showing the theme switch, language picker, and synthetic sample files"
+              controls=""
+              data-i18n-aria-label="t57"
+              playsinline=""
+              poster="images/workspace-preview.webp"
+              preload="none"
+            >
+              <source src="images/workspace-demo.webm" type="video/webm" />
+              <a data-i18n="t15" href="images/workspace-demo.gif">View the animated tour</a>
+            </video>
+            <figcaption data-i18n="t12">Workspace overview with synthetic sample data</figcaption>
+          </figure>
+        </header>
+        <div class="gallery">
+          <figure>
+            <a href="images/workspace-files.webp"
+              ><img
+                alt="Profile file manager listing synthetic DNA example files"
+                data-i18n-alt="t58"
+                height="850"
+                loading="lazy"
+                src="images/workspace-files.webp"
+                width="1320"
+            /></a>
+            <figcaption data-i18n="t16">Browse sample files by profile</figcaption>
+          </figure>
+          <figure>
+            <a href="images/workspace-languages.webp"
+              ><img
+                alt="DNA Workbench language picker with flags and language names in their own scripts"
+                data-i18n-alt="t59"
+                height="850"
+                loading="lazy"
+                src="images/workspace-languages.webp"
+                width="1320"
+            /></a>
+            <figcaption data-i18n="t17">Change language from the toolbar</figcaption>
+          </figure>
+        </div>
+        <section id="features">
+          <div class="section-heading"
+            ><h2 data-i18n="t18">From files to reusable evidence.</h2></div
+          >
+          <div class="grid">
+            <article class="card"
+              ><h3 data-i18n="t19">Import and organize</h3
+              ><p data-i18n="t20"
+                >Review providers, formats and reference builds before copying or moving files.</p
+              ></article
+            >
+            <article class="card"
+              ><h3 data-i18n="t21">Compare sources</h3
+              ><p data-i18n="t22"
+                >Check source quality and conflicts. Keep measured values distinct from estimated
+                values, and record when variants have been assigned to chromosome copies.</p
+              ></article
+            >
+            <article class="card"
+              ><h3 data-i18n="t23">Follow a workflow</h3
+              ><p data-i18n="t24"
+                >Explore family connections and variants with optional tools. Save results and
+                export reports with source information.</p
+              ></article
+            >
+          </div>
+        </section>
+        <section class="language-section" id="languages">
+          <div class="section-heading">
+            <h2 data-i18n="t25">36 interface languages, offline.</h2>
+            <p data-i18n="t26"
+              >Choose a language in the app toolbar. The language packs ship with the workspace.</p
+            >
+          </div>
+          <ul
+            aria-label="Available interface languages"
+            class="language-grid"
+            data-i18n-aria-label="t60"
+          >
+            <li
+              ><a href="?lang=de#languages" hreflang="de"><bdi lang="de">Deutsch</bdi></a></li
+            >
+            <li
+              ><a href="?lang=en#languages" hreflang="en"><bdi lang="en">English</bdi></a></li
+            >
+            <li
+              ><a href="?lang=tr#languages" hreflang="tr"><bdi lang="tr">Türkçe</bdi></a></li
+            >
+            <li
+              ><a href="?lang=es#languages" hreflang="es"><bdi lang="es">Español</bdi></a></li
+            >
+            <li
+              ><a href="?lang=fr#languages" hreflang="fr"><bdi lang="fr">Français</bdi></a></li
+            >
+            <li
+              ><a href="?lang=pt#languages" hreflang="pt"><bdi lang="pt">Português</bdi></a></li
+            >
+            <li
+              ><a href="?lang=it#languages" hreflang="it"><bdi lang="it">Italiano</bdi></a></li
+            >
+            <li
+              ><a href="?lang=nl#languages" hreflang="nl"><bdi lang="nl">Nederlands</bdi></a></li
+            >
+            <li
+              ><a href="?lang=sv#languages" hreflang="sv"><bdi lang="sv">Svenska</bdi></a></li
+            >
+            <li
+              ><a href="?lang=el#languages" hreflang="el"><bdi lang="el">Ελληνικά</bdi></a></li
+            >
+            <li
+              ><a href="?lang=cs#languages" hreflang="cs"><bdi lang="cs">Čeština</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ro#languages" hreflang="ro"><bdi lang="ro">Română</bdi></a></li
+            >
+            <li
+              ><a href="?lang=hu#languages" hreflang="hu"><bdi lang="hu">Magyar</bdi></a></li
+            >
+            <li
+              ><a href="?lang=pl#languages" hreflang="pl"><bdi lang="pl">Polski</bdi></a></li
+            >
+            <li
+              ><a href="?lang=uk#languages" hreflang="uk"><bdi lang="uk">Українська</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ru#languages" hreflang="ru"><bdi lang="ru">Русский</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ar#languages" hreflang="ar"><bdi lang="ar">العربية</bdi></a></li
+            >
+            <li
+              ><a href="?lang=fa#languages" hreflang="fa"><bdi lang="fa">فارسی</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ur#languages" hreflang="ur"><bdi lang="ur">اردو</bdi></a></li
+            >
+            <li
+              ><a href="?lang=hi#languages" hreflang="hi"><bdi lang="hi">हिन्दी</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ne#languages" hreflang="ne"><bdi lang="ne">नेपाली</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ka#languages" hreflang="ka"><bdi lang="ka">ქართული</bdi></a></li
+            >
+            <li
+              ><a href="?lang=hy#languages" hreflang="hy"><bdi lang="hy">Հայերեն</bdi></a></li
+            >
+            <li
+              ><a href="?lang=mn#languages" hreflang="mn"><bdi lang="mn">Монгол</bdi></a></li
+            >
+            <li
+              ><a href="?lang=zh-Hans#languages" hreflang="zh-Hans"
+                ><bdi lang="zh-Hans">简体中文</bdi></a
+              ></li
+            >
+            <li
+              ><a href="?lang=ja#languages" hreflang="ja"><bdi lang="ja">日本語</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ko#languages" hreflang="ko"><bdi lang="ko">한국어</bdi></a></li
+            >
+            <li
+              ><a href="?lang=id#languages" hreflang="id"
+                ><bdi lang="id">Bahasa Indonesia</bdi></a
+              ></li
+            >
+            <li
+              ><a href="?lang=ms#languages" hreflang="ms"><bdi lang="ms">Bahasa Melayu</bdi></a></li
+            >
+            <li
+              ><a href="?lang=vi#languages" hreflang="vi"><bdi lang="vi">Tiếng Việt</bdi></a></li
+            >
+            <li
+              ><a href="?lang=th#languages" hreflang="th"><bdi lang="th">ไทย</bdi></a></li
+            >
+            <li
+              ><a href="?lang=fil#languages" hreflang="fil"><bdi lang="fil">Filipino</bdi></a></li
+            >
+            <li
+              ><a href="?lang=am#languages" hreflang="am"><bdi lang="am">አማርኛ</bdi></a></li
+            >
+            <li
+              ><a href="?lang=sw#languages" hreflang="sw"><bdi lang="sw">Kiswahili</bdi></a></li
+            >
+            <li
+              ><a href="?lang=so#languages" hreflang="so"><bdi lang="so">Soomaali</bdi></a></li
+            >
+            <li
+              ><a href="?lang=ha#languages" hreflang="ha"><bdi lang="ha">Hausa</bdi></a></li
+            >
+          </ul>
+        </section>
+      </main>
+      <footer>
+        <p data-i18n="t48"
+          >© 2026 Oktay Du / OD · Research software, not a clinical diagnostic system.</p
+        >
+        <p
+          ><a data-i18n="t49" href="privacy.html">Privacy</a>
+          <a data-i18n="t50" href="legal.html">Research and license</a>
+          <a
+            data-i18n="t51"
+            href="https://github.com/oktay-du/DNA-Workbench-Suite/issues/new/choose"
+            >Feedback</a
+          >
+          <a data-i18n="t52" href="mailto:oktaydu@proton.me">Contact</a></p
+        >
+      </footer>
+    </div>
+  </body>
+</html>

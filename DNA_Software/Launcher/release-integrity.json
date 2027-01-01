@@ -211,7 +211,7 @@
     },
     {
       "path": "DNA_Software/Launcher/public_package.py",
-      "sha256": "293a31486844a79c7384150bcd5814e07506dd9063ba7bce5b9314796e7adf3f"
+      "sha256": "e97d656272b1f267b6ce5687123fff7214de27063f97bd53520db9784e8ee958"
     },
     {
       "path": "DNA_Software/Launcher/test_family.py",
@@ -875,7 +875,7 @@
     },
     {
       "path": "DNA_Software/Launcher/Public/presentation-manifest.json",
-      "sha256": "b53b13d28bac00ee59dfa4b694edb587167e702a65e881333970f7a0d655db22"
+      "sha256": "027a94662c515e17d8ca725046ebdb97b9d30a39cc60be0a520c653324f8f54b"
     },
     {
       "path": "DNA_Software/Launcher/Public/.gitattributes",

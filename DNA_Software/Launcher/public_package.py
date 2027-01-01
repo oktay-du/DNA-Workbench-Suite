@@ -524,6 +524,8 @@ def presentation_entries():
                 "CONTRIBUTING.md",
                 "AI_CONTRIBUTING.md",
                 "docs/examples/combined-research.pdf",
+                "site/guide.css",
+                "site/guide.html",
                 "site/index.html",
                 "site/privacy.html",
                 "site/legal.html",

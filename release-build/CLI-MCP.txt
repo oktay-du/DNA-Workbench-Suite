@@ -1,0 +1,7 @@
+DNA-Workbench-Suite 2.1.10
+
+PowerShell · from the installation folder
+& ".\DNA.cmd" commands
+& ".\DNA.cmd" mcp
+
+https://github.com/oktay-du/DNA-Workbench-Suite

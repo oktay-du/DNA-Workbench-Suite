@@ -24,8 +24,8 @@
     },
     {
       "path": "README.de.md",
-      "sha256": "b28113e3d3eba0cd3f9f14717b0bd05a114b451f25c12caa8ae919862083f074",
-      "bytes": 8666
+      "sha256": "dd8bd38251f25de90bd3c22ff37632965578a2ee9454b163be2a71ba0ccef442",
+      "bytes": 4425
     },
     {
       "path": "docs/AGENTS.md",
@@ -723,9 +723,19 @@
       "bytes": 3665
     },
     {
+      "path": "site/guide.css",
+      "sha256": "ba16cc70aab36281cea659bf4f8d0ec8dd5afb45881bc085002549b3c8de2e3d",
+      "bytes": 5617
+    },
+    {
+      "path": "site/guide.html",
+      "sha256": "28fc4b2304e3d95a87200fbc16d4ec5e80646d333ff581ad2a9a3dd744874339",
+      "bytes": 13658
+    },
+    {
       "path": "site/index.html",
-      "sha256": "aa6feadf90a392d3ad158e35b4d592c951cb71da9f9ff819df136ef58dfe24ae",
-      "bytes": 22809
+      "sha256": "93ce9bb50ad558d8f803efd581cf966b6e1f098438027fbc1ab031113ea5cddb",
+      "bytes": 9061
     },
     {
       "path": "site/language.js",
@@ -744,8 +754,8 @@
     },
     {
       "path": "site/style.css",
-      "sha256": "87fe459eec94a31183c392813389bd1348c8e78cb4c655bf7161820c62f50f55",
-      "bytes": 7977
+      "sha256": "403b7f0620c8cd9774f55218760e2c5c9c79e681f0ff77b17c38bd4f80ba104e",
+      "bytes": 4358
     },
     {
       "path": "docs/RELEASE_VALIDATION.md",
