@@ -1506,8 +1506,8 @@ numpy==2.5.5 \
     #   multiqc
     #   pandas
     #   snps
-open-cravat==3.2.4 \
-    --hash=sha256:1cf4a59aec23ee373397393b2b98448be3f257de26fc70985aacf5a8df6d5dcd
+open-cravat==3.2.5 \
+    --hash=sha256:8f6872c1df4bf6dd84e2760485981aa5b7cad4db7ed3047785bc51f960017f7e
     # via -r foundation-linux.in
 openpyxl==3.1.5 \
     --hash=sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2 \
